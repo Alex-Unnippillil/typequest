@@ -293,16 +293,23 @@ export function drawRunner(ctx, {x, y, height, stride = 0, pose = 'run', t = 0})
   c.clearRect(-112,-154,224,164);
   const run = pose === 'run' ? 1 : pose === 'land' ? 1 - ease(t,0,.32) : 0;
   const brake = pose === 'land' ? ease(t,0,.33) - ease(t,.33,.96) : 0;
-  const windup = pose === 'slash' ? ease(t,0,.33) - ease(t,.33,.52) : 0;
-  const cut = pose === 'slash' ? ease(t,.33,.55) - ease(t,.6,1) : 0;
+  const attacking = ['attack','special','slash'].includes(pose);
+  const recoil = pose === 'hurt' ? sin(Math.PI*t)*(1-t*.5) : 0;
+  const breath = pose === 'idle' ? sin(t*tau) : 0;
+  // Quick cuts reach the contact pose earlier. A charged swing starts with
+  // the sword held further overhead and carries more weight on the front foot.
+  const swing = pose === 'attack' ? t < .34 ? t*.5/.34 : .5+(t-.34)*.5/.66 : t;
+  const power = pose === 'special' ? 1.14 : pose === 'attack' ? .76 : 1;
+  const windup = attacking ? (ease(swing,0,.31)-ease(swing,.31,.51))*power : 0;
+  const cut = attacking ? (ease(swing,.31,.55)-ease(swing,.6,1))*power : 0;
   const gait = stride*tau;
   const sway = cos(gait-.22)*run;
   const bounce = sin(gait*2-.52)*run;
-  const lean = .08 + .31*run + .032*bounce + .35*brake - .26*windup + .29*cut;
-  const hx = -2 - 4*windup + 8*cut;
-  const hy = -43 + 2.6*bounce + 8*brake + 4*windup + 7*cut;
+  const lean = .08 + .31*run + .032*bounce + .35*brake - .26*windup + .29*cut - .22*recoil + .022*breath;
+  const hx = -2 - 4*windup + 8*cut - 5*recoil;
+  const hy = -43 + 2.6*bounce + 8*brake + 4*windup + 7*cut + 5*recoil + 1.15*breath;
   const sx = hx + 25*sin(lean), sy = hy - 25*cos(lean);
-  const wind = run + brake*.9 + cut;
+  const wind = run + brake*.9 + cut + .64*recoil;
   // Keep the cloth moving after the boots stop. Land and slash share a
   // boundary phase so the crest and embroidered hem never jump at the cut.
   const flutter = gait*2 + (pose === 'land' ? t*2.4 : pose === 'slash' ? 2.4+t*2.8 : 0);
@@ -317,7 +324,7 @@ export function drawRunner(ctx, {x, y, height, stride = 0, pose = 'run', t = 0})
   place(c,helmet,nx,ny,tilt);
   const upper = .08 + .31*run + .79*sway + .57*brake - 1.42*windup - 1.18*cut;
   const lower = -1.18 + .52*sway + .77*brake - 1.39*windup + .3*cut;
-  const blade = -.72 + .62*run + .39*sway + 1.05*brake - 1.72*windup + 1.35*cut;
+  const blade = -.72 + .62*run + .39*sway + 1.05*brake - 1.72*windup + 1.35*cut - .5*recoil + breath*.036;
   arm(c,sx-3-2*sway,sy+1,upper,lower,blade);
   const unit = height/100;
   ctx.save();
