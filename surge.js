@@ -10,6 +10,8 @@ const palettes = {
 };
 const shattered = ['#f22250','#ff525c','#ffd6b8'];
 const capacity = 320;
+const ember = 0, star = 1, needle = 2, shard = 3;
+const slash = 4, spiral = 5, leaf = 6, firework = 7;
 
 export function streakTier(streak) {
   return streak >= 50 ? 5 : streak >= 35 ? 4 : streak >= 20 ? 3 :
@@ -31,10 +33,11 @@ export function createSurge(canvas, motion) {
   let pending=0, last=0, count=0, overwrite=0, slow=0;
   let tier=0, hero='', colors, light, edge;
   let strike=0, wave=0, boss='', power=0, dirty=false;
+  let soft=false, energy=0, flow=0;
 
   function reset() {
     if (pending) cancelAnimationFrame(pending);
-    pending = count = overwrite = tier = last = power = 0;
+    pending = count = overwrite = tier = last = power = energy = flow = 0;
     if (dirty) c.clearRect(left,top,width,height);
     dirty = false;
   }
@@ -95,11 +98,62 @@ export function createSurge(canvas, motion) {
 
   // Typed letters, side jets and shattering fragments share this hard cap.
   // Recycle slots in place, prioritizing new feedback under rapid input.
-  function emit(x,y,vx,vy,size,life,color,shape,gravity,side) {
+  function emit(x,y,vx,vy,size,life,color,shape,gravity,side,spin=random()*tau) {
     const p = count < capacity ? pool[count++] : pool[(overwrite++)%capacity];
     p.x=x; p.y=y; p.vx=vx; p.vy=vy; p.size=size; p.life=life; p.color=color;
     p.shape=shape; p.gravity=gravity; p.side=side; p.start=strike;
-    p.spin = random()*tau;
+    p.spin = spin;
+  }
+
+  // A span of the actual launch path forms the glowing tail. Project the
+  // curl behind the caret so the player always has a clear view ahead.
+  function curl(p,t) {
+    if (p.shape===spiral) return p.gravity*sin(PI*t)*cos(p.spin+t*tau*1.22);
+    if (p.shape===leaf) return p.gravity*sin(t*PI*1.65)*sin(PI*t);
+    return p.gravity*t*(1-t);
+  }
+  function wake(p,t,size,opacity) {
+    const end = 1-(1-t)**2;
+    const start = max(0,end-.43*(1-t));
+    const mid = (start+end)*.5;
+    const x0 = p.x+start*p.vx+curl(p,start);
+    const y0 = p.y+start*p.vy;
+    const x = p.x+end*p.vx+curl(p,end);
+    const y = p.y+end*p.vy;
+    const cx = 2*(p.x+mid*p.vx+curl(p,mid))-(x+x0)*.5;
+    c.globalAlpha = opacity*.64;
+    c.strokeStyle = p.color;
+    c.lineWidth = max(.55,size*.35);
+    c.beginPath();
+    c.moveTo(x0,y0);
+    c.quadraticCurveTo(cx,p.y+mid*p.vy,x,y);
+    c.stroke();
+    c.globalAlpha = opacity;
+    const glow = size*3.2;
+    c.drawImage(bloom,x-glow,y-glow,glow*2,glow*2);
+    c.beginPath();
+    if (p.shape===spiral) {
+      const s = size*(.87+.34*cos(t*11));
+      c.moveTo(x,y-s*1.6);
+      c.lineTo(x+s*.22,y-s*.22);
+      c.lineTo(x+s,y);
+      c.lineTo(x+s*.22,y+s*.22);
+      c.lineTo(x,y+s*1.6);
+      c.lineTo(x-s*.22,y+s*.22);
+      c.lineTo(x-s,y);
+      c.lineTo(x-s*.22,y-s*.22);
+    } else if (p.shape===leaf) {
+      const a = p.spin+t*5;
+      const dx = size*cos(a), dy = size*sin(a);
+      c.moveTo(x+dx,y+dy);
+      c.quadraticCurveTo(x-.8*dy,y+.8*dx,x-dx,y-dy);
+      c.quadraticCurveTo(x+1.2*dy,y-1.2*dx,x+dx,y+dy);
+    } else {
+      c.moveTo(x0,y0);
+      c.quadraticCurveTo(cx-size,p.y+mid*p.vy,x,y-size);
+      c.quadraticCurveTo(cx+size*.7,p.y+mid*p.vy+size,x0,y0);
+    }
+    c.fill();
   }
 
   function sparks(now) {
@@ -112,32 +166,40 @@ export function createSurge(canvas, motion) {
         pool[count] = p;
         continue;
       }
-      const x = p.x + age*p.vx;
-      const y = p.y + age*(p.vy + age*p.gravity);
       const size = p.size*(1-t*t);
-      const k = p.side ? clamp(1.2 - min(x,width-x)/margin) : 1;
-      if (k<=0) continue;
-      c.globalAlpha = k*(1-t);
+      const opacity = (1-t)*(soft ? .52 : .93);
       c.fillStyle = p.color;
-      if (p.shape===1 || p.shape===3 || !p.side && p.size>3) {
+      if (p.shape>=slash && p.shape<=leaf) {
+        wake(p,t,size,opacity);
+        continue;
+      }
+      // Radial bursts lose speed before the embers start to fall.
+      const flight = p.shape===firework ? 1-(1-t)**3 : age;
+      const x = p.x + flight*p.vx;
+      const y = p.y + flight*p.vy + age*age*p.gravity;
+      const k = p.side ? clamp(1.35 - min(x,width-x)/margin) : 1;
+      if (k<=0) continue;
+      c.globalAlpha = k*opacity;
+      if (p.shape===star || p.shape===shard || p.shape===firework || !p.side && p.size>3) {
         const r = size*(p.side ? 3.6 : 2.2);
         c.drawImage(bloom,x-r,y-r,2*r,2*r);
       }
-      if (p.shape===0) {
+      if (p.shape===ember) {
         c.fillRect(x-size*.42,y-size*.42,size,size);
         continue;
       }
       c.beginPath();
-      if (p.shape===1) {
+      if (p.shape===star) {
         // A four-point glint, twinkling as it fades.
         const r = size*(1.2+.6*cos(t*9+p.spin)), d = r*.2;
         c.moveTo(x,y-r*1.3);
         c.lineTo(x+d,y-d); c.lineTo(x+r,y); c.lineTo(x+d,y+d);
         c.lineTo(x,y+r*1.3);
         c.lineTo(x-d,y+d); c.lineTo(x-r,y); c.lineTo(x-d,y-d);
-      } else if (p.shape===2) {
+      } else if (p.shape===needle || p.shape===firework) {
         // Hot needle with its tail aligned to instantaneous velocity.
-        const dx = p.vx*.03, dy = (p.vy+age*2*p.gravity)*.03;
+        const rate = p.shape===firework ? .09*(1-t)**2/p.life : .03;
+        const dx = p.vx*rate, dy = p.vy*rate+age*.06*p.gravity;
         c.moveTo(x+dx*.55,y+dy*.55);
         c.lineTo(x-dy*.12,y+dx*.12);
         c.lineTo(x-dx,y-dy);
@@ -167,7 +229,7 @@ export function createSurge(canvas, motion) {
       const f = now*(.58+j*.082)+j*1.381+side*.26;
       const tip = height*(1.22-1.73*(f%1));
       const reach = height*(.2 + .045*tier);
-      const span = margin*(.34+.54*(j+1)/layers);
+      const span = margin*(.27+.5*(j+1)/layers+.105*flow);
       const center = span*(.52+.2*sin(3*f));
       const flame = hero==='vanguard';
       c.beginPath();
@@ -292,7 +354,7 @@ export function createSurge(canvas, motion) {
     c.translate(left,top);
     const age = max(0,now-strike);
     const pulse = power && clamp((now-wave)/(.55+power*.048));
-    const strength = clamp((1.35-age)*1.3)*(.75+.25*clamp(1-age*5));
+    const strength = soft ? 0 : clamp((1.35-age)*1.3)*(.69+.17*energy+.14*clamp(1-age*5));
     if (tier && strength) {
       trails(now,0,strength);
       trails(now,1,strength);
@@ -308,46 +370,103 @@ export function createSurge(canvas, motion) {
     else reset();
   }
 
-  function hit({hero:id='vanguard',streak=0,magic,x,y,miss=false,special=false,final=false}) {
+  // Give every key a distinct rising stroke. The life and spread follow
+  // typing cadence, while only a few lead sparks carry a long curved tail.
+  function launch(px,py,beat,interval,boost,rare,density) {
+    const kind = hero==='arcanist' ? spiral : hero==='ranger' ? leaf : slash;
+    const count = soft ? 1 : slow>.7 ? 2 : 3 + Number(boost);
+    const gain = unit*(soft ? .59 : 1+.17*energy);
+    const life = .21 + min(.15,interval*.00038) + .06*flow;
+    for (let i=0;i<count;i++) {
+      const turn = (beat+i)%2 ? 1 : -1;
+      const depth = (i+.5)/count;
+      const reach = gain*(boost ? 50 : 36)*(.96+.35*depth);
+      const sweep = kind===slash ? 38 : kind===spiral ? 9 : 17;
+      emit(px,py,-reach*(.05+.89*depth),-reach*(1.22-depth*.54),
+        gain*(kind===slash ? 4 : 5.2),life*(1+.14*i),
+        i===0 ? light : i%2 ? colors[1] : rare,kind,turn*sweep*gain,false,turn*PI*.5);
+    }
+    const amount = (7+tier*1.4+(boost ? 6 : 0)+energy*3)*density;
+    for (let i=0;i<amount;i++) {
+      const angle = random()*1.58-.18;
+      const v = gain*(78+random()*(132+tier*15));
+      const color = i%5===0 ? rare : i%5===1 ? boss : colors[i%3];
+      emit(px,py,-v*sin(angle),-v*cos(angle),gain*(1.7+random()*2.3),
+        .21+random()*.21,color,i%4===0 ? star : i%3 ? ember : needle,gain*71,false);
+    }
+  }
+
+  function fireworks(side,beat,density) {
+    const n = Math.ceil((13+power*2)*density);
+    const center = margin*.41;
+    const y = height*(.26+.18*sin(.87*beat+side*1.4));
+    for (let i=0;i<n;i++) {
+      const a = i*tau/n+beat*.53;
+      const reach = min(margin*.47,unit*64)*(i%2 ? 1 : .61);
+      emit(side ? width-center : center,y,cos(a)*reach,sin(a)*reach*.94,
+        unit*(i%2 ? 3.3 : 2.7),.5+random()*.27,i%4===0 ? boss : colors[i%3],
+        firework,unit*93,true);
+    }
+  }
+
+  function hit({hero:id='vanguard',streak=0,magic,x,y,miss=false,special=false,final=false,
+    space=false,intensity='full',rhythm}) {
     if (document.hidden || !motion()) return reset();
     if (!width) fit();
     if (!width || !height) return;
     strike = performance.now()*.001;
+    if (soft !== (intensity==='soft')) count = 0;
+    soft = intensity==='soft';
+    energy = clamp(rhythm?.energy ?? 0);
+    flow = clamp(rhythm?.flow ?? 0);
+    const beat = rhythm?.beat || streak;
+    const interval = min(800,max(70,rhythm?.interval ?? 160));
+    const downbeat = flow>.52 && beat>0 && beat%4===0;
     const next = miss ? 0 : streakTier(streak);
     const rise = next>tier;
     const broken = miss ? tier : 0;
-    if (miss) { count = 0; power = 0; }
+    if (miss) count = 0;
+    if (miss || soft) power = 0;
     if (hero!==(miss ? 'break' : id)) palette(id,miss);
     tier = next;
     boss = magic?.color || light;
     const rare = magic?.accent || light;
     const burst = !miss && (rise || special || final);
-    if (burst) {
+    if (burst && !soft) {
       power = final ? 7 : tier + (special ? 1 : 0);
       wave = strike;
     }
     const px = x>=left && x<=left+width ? x-left : width*.5;
     const py = y>=top && y<=top+height ? y-top : height*.67;
-    const density = (1-slow*.54)*(width<760 ? .78 : 1);
-    const local = (miss ? 8 : 5+tier*1.7+(burst ? 8 : 0))*density;
-    for (let i=0;i<local;i++) {
-      const a = (random()-.5)*(miss ? 3.5 : 2.5);
-      const v = unit*(74+random()*(124+tier*18));
-      const color = miss ? shattered[i%3] : i%4===0 ? rare : i%4===1 ? boss : colors[i%3];
-      emit(px,py,v*sin(a),-v*cos(a),unit*(2.4+random()*2.8),.23+random()*.25,
-        color,miss ? 3 : i%4===0 ? 1 : i%3===0 ? 2 : 0,unit*126,false);
+    const density = (1-slow*.54)*(width<760 ? .78 : 1)*(soft ? .48 : 1);
+    const boost = burst || space || downbeat;
+    if (miss) {
+      for(let i=0;i<12*density;i++) {
+        const a=(random()-.5)*2.85;
+        const v=unit*(72+random()*114);
+        emit(px,py-unit*6,v*sin(a),-v*cos(a),unit*(2.6+random()*2.9),
+          .22+random()*.19,shattered[i%3],shard,unit*148,false);
+      }
+    } else {
+      launch(px,py-unit*6,beat,interval,boost,rare,density);
     }
-    const amount = miss ? broken*4 : 2*tier+(burst ? 9+power*3 : 0);
+    const amount = miss ? 4+broken*3 : 5+2*tier+3*energy+(boost ? 4+power : 0);
     for (let side=0;side<2;side++) {
+      if (soft) break;
+      if (!miss && (rise || final || (tier===5 && special))) fireworks(side,beat,density);
+      // Two mirrored jets take off at the active baseline. Spaces and
+      // regular fourth strokes add a second stream from a higher ledge.
+      const jetY = min(height*.94,max(height*.26,py))+margin*.15*sin(beat*1.72);
+      const jetX = margin*(.13+.05*cos(beat*1.57+side));
       for (let i=0;i<amount*density;i++) {
-        const offset = margin*(.04+random()*(miss ? .66 : .38));
-        const y0 = height*(burst && i%2 ? .58+.08*random() : random());
-        const vx = (side ? -1 : 1)*margin*(burst ? 1.42 : .72)*random();
-        const vy = (miss ? 1 : -1)*unit*(86+random()*(141+tier*41+(burst?204:0)));
-        const signature = hero==='arcanist' ? 1 : hero==='ranger' ? 3 : 0;
-        const shape = miss ? 3 : i%5===0 ? 1 : i%3 ? 2 : signature;
-        emit(side ? width-offset : offset,y0,vx,vy,unit*(3.1+random()*5.7),
-          .29+random()*.47,miss ? shattered[i%3] : i%3 ? colors[i%3] : boss,
+        const offset = !miss && i<4 ? jetX+unit*random()*6 : margin*(.04+random()*(miss ? .66 : .38));
+        const y0 = i<4 ? jetY+random()*unit*12 : height*(boost && i%2 ? .36+.08*random() : random());
+        const vx = (side ? -1 : 1)*margin*(boost ? 1.42 : .86)*random();
+        const vy = (miss ? 1 : -1)*unit*(129+random()*(193+tier*38+(boost?158:0)));
+        const signature = hero==='arcanist' ? star : hero==='ranger' ? shard : ember;
+        const shape = miss ? shard : i%5===0 ? star : i%3 ? needle : signature;
+        emit(side ? width-offset : offset,y0,vx,vy,unit*(3.1+random()*4.9),
+          .29+random()*.42,miss ? shattered[i%3] : i%3 ? colors[i%3] : boss,
           shape,miss ? unit*117 : unit*55,true);
       }
     }

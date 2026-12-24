@@ -20,7 +20,7 @@ test('a missing drawing surface never blocks typing', () => {
 
 // Track canvas commands so the tests exercise the actual emission and
 // frame loop without needing a browser, snapshots or random pixel matches.
-function setup(t) {
+function setup(t, trace) {
   let now=1000, motion=true, next=null, serial=0;
   const calls = [];
   const context = new Proxy({}, {
@@ -28,6 +28,7 @@ function setup(t) {
       if (key==='createLinearGradient'||key==='createRadialGradient') return () => ({addColorStop(){}});
       return (...args)=>{
         for (const n of args) if (typeof n==='number') assert.ok(Number.isFinite(n),key);
+        trace?.push([key,...args]);
         calls.push(key);
       };
     },
@@ -61,6 +62,51 @@ function setup(t) {
     },
   };
 }
+
+test('each hero opens with a distinct rising stroke and sparks on both edges', t => {
+  const trace = [], paths = new Set();
+  const {fx,frame} = setup(t,trace);
+  for (const hero of ['vanguard','arcanist','ranger']) {
+    fx.reset();
+    trace.length=0;
+    fx.hit({hero,streak:1,x:1800,y:1200});
+    frame(85);
+    const curves = trace.filter(([key])=>key==='quadraticCurveTo');
+    assert.ok(curves.length>0);
+    paths.add(JSON.stringify(curves));
+    const glints = trace.filter(([key])=>key==='drawImage')
+      .map(([,image,x,y,w,h])=>[x+w/2,y+h/2]);
+    assert.ok(glints.some(([x])=>x<500));
+    assert.ok(glints.some(([x])=>x>3300));
+    assert.ok(glints.some(([x])=>x>1500&&x<1850));
+    assert.ok(glints.every(([x,y])=>x<500||x>3300||y<1200));
+  }
+  assert.equal(paths.size,3);
+});
+
+test('spaces and regular fourth beats get an accent, soft mode clears both margins', t => {
+  const trace = [];
+  const {fx,frame} = setup(t,trace);
+  function stroke(options) {
+    fx.reset();
+    fx.hit({hero:'ranger',streak:4,...options});
+    return frame().filter(key=>key==='fill'||key==='fillRect').length;
+  }
+  const normal = stroke();
+  assert.ok(stroke({space:true})>normal);
+  const rhythm = {energy:.7,flow:.9,interval:115};
+  const regular = stroke({rhythm:{...rhythm,beat:3}});
+  const accent = stroke({rhythm:{...rhythm,beat:4}});
+  assert.ok(accent>regular && regular>normal);
+  trace.length=0;
+  fx.hit({hero:'ranger',streak:5,intensity:'soft',special:true});
+  const soft = frame();
+  assert.ok(soft.includes('quadraticCurveTo'));
+  assert.ok(soft.filter(key=>key==='fill'||key==='fillRect').length<normal);
+  for (const [key,image,x] of trace) {
+    if (key==='drawImage') assert.ok(x>500&&x<3300);
+  }
+});
 
 test('all archetypes escalate their particles, then a miss breaks the edge effects', t => {
   const {fx,frame,active} = setup(t);
