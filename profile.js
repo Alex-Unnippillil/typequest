@@ -6,11 +6,15 @@ const fresh = () => ({
   level: 0, unlocked: 0, xp: 0, plays: 0, wins: 0, team: 0,
   best: {}, history: [], sound: true, exact: false, motion: true, pacer: true,
   autoNext: true, cutscenes: true, hero: null, particles: true,
+  focus: false, contrast: false, textSize: 'normal', intensity: 'full', bestFlow: 0,
 });
 
 export function loadProfile() {
   try {
-    return { ...fresh(), ...JSON.parse(localStorage.getItem(key)) };
+    const data = { ...fresh(), ...JSON.parse(localStorage.getItem(key)) };
+    if (!['normal','large','xl'].includes(data.textSize)) data.textSize = 'normal';
+    if (!['soft','full'].includes(data.intensity)) data.intensity = 'full';
+    return data;
   } catch {
     return fresh();
   }
