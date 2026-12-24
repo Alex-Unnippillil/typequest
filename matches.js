@@ -1,139 +1,315 @@
 import { openRoom } from './rooms.js';
 import { quotes } from './quotes.js';
-import { passage } from './engine.js';
+import { splitPassage } from './engine.js';
 
-const validLevel = n => Number.isInteger(n) && n >= 0 && n < quotes.length;
-const validMode = m => ['versus', 'coop'].includes(m);
-const bounded = (n, max) => Number.isFinite(n) && n >= 0 && n <= max;
-const version = 1;
+const version = 2;
+const guestId = id => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id);
+const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+const validLevel = n => integer(n, 0, quotes.length - 1);
+const validSettings = s => validLevel(s.level) && ['versus', 'coop'].includes(s.mode) &&
+  integer(s.maxPlayers, 1, 4) && integer(s.countdown, 0, 10);
 
-// Server time is never assumed to equal wall time on either computer.
-// The host measures the round trip before each countdown and compensates for transit.
+function cleanName(value) {
+  if (typeof value !== 'string') return '';
+  return Array.from(value.slice(0, 120).normalize('NFC')
+    .replace(/[^\p{L}\p{M}\p{N} _.'-]/gu, '').trim().replace(/ +/g, ' ')).slice(0, 20).join('');
+}
+function player(id, name) {
+  return { id, name, score: null, left: false };
+}
+function readRoster(data, self, limit) {
+  if (!Array.isArray(data) || !integer(data.length, 1, limit)) return;
+  const ids = new Set();
+  const roster = [];
+  for (const [i, p] of data.entries()) {
+    if (!p || (i === 0 ? p.id !== 'host' : !guestId(p.id)) || ids.has(p.id) || !cleanName(p.name)) return;
+    ids.add(p.id);
+    roster.push(player(p.id, cleanName(p.name)));
+  }
+  if (ids.has(self)) return roster;
+}
+
+// Metrics only. Never forward the user's key events or any extra message fields.
+function readScore(data, limit, previous) {
+  if (!data || previous?.correct === limit) return;
+  const { correct, wpm, accuracy, elapsed, longest = 0, streak = 0, errors = 0 } = data;
+  if (!integer(correct, previous?.correct ?? 0, limit) || !integer(wpm, 0, 10000) ||
+      !integer(accuracy, 0, 100) || !Number.isFinite(elapsed) || elapsed < (previous?.elapsed ?? 0) ||
+      elapsed > 86_400_000 || !integer(errors, 0, 1_000_000) ||
+      !integer(longest, 0, correct) || !integer(streak, 0, longest)) return;
+  return { correct, wpm, accuracy, elapsed, longest, streak, errors };
+}
+
 export class Match {
-  constructor({ id, mode, level, ui, peer = false }) {
-    this.peer = peer;
+  constructor({ id, name, mode = 'versus', level = 0, maxPlayers = 4, countdown = 3, peer = false, ui }) {
     this.host = !id;
+    this.peer = peer;
+    this.ui = ui;
+    this.name = cleanName(name) || (this.host ? 'Host' : 'Guest');
     this.mode = mode;
     this.level = level;
-    this.ui = ui;
-    this.round = 0;
+    this.maxPlayers = maxPlayers;
+    this.countdown = countdown;
+    this.round = this.host ? 1 : 0;
     this.state = 'joining';
+    this.pending = new Map();
+    this.players = this.host ? [player('host', this.name)] : [];
     this.room = openRoom({
-      id, peer, onMessage: m => this.receive(m),
-      onStatus: (s, reason) => this.status(s, reason),
+      id, peer,
+      onMessage: (message, from) => this.receive(message, from),
+      onStatus: (status, reason) => this.status(status, reason),
+      onEnter: key => this.expect(key),
+      onLeave: key => this.depart(key),
     });
   }
   get title() { return this.mode === 'coop' ? 'Co-op' : 'Versus'; }
   get invite() { return this.room.inviteBase + '#room=' + this.room.id + (this.peer ? '&direct=1' : ''); }
-  get length() { return passage(quotes[this.level].text, this.mode, !this.host).length; }
-  send(action, fields = {}) { this.room.send({ action, round: this.round, ...fields }); }
+  get index() { return this.players.findIndex(p => p.id === this.room.self); }
+  passage(index) { return splitPassage(quotes[this.level].text, this.mode, index, this.players.length); }
+  get text() { return this.passage(this.index); }
+  lengthFor(index) { return this.passage(index).length; }
+
+  send(action, fields = {}, to) {
+    this.room.send({ round: this.round, action, ...fields }, to);
+  }
+  clearRound() {
+    clearTimeout(this.deadline);
+    clearTimeout(this.flush);
+    this.mine = null;
+    this.lastSent = -Infinity;
+  }
   close() {
     this.state = 'closed';
-    clearTimeout(this.timeout);
+    this.clearRound();
+    for (const timer of this.pending.values()) clearTimeout(timer);
+    this.pending.clear();
     this.room.close();
+  }
+  fail(reason) {
+    if (this.state === 'closed') return;
+    this.close();
+    this.ui.error(reason || 'Connection lost.');
   }
   status(status, reason) {
     if (status === 'waiting') {
-      this.state = status;
-      this.ui.waiting();
+      if (!validSettings(this)) return this.fail('Invalid room settings.');
+      this.state = 'lobby';
+      this.ui.lobby();
     } else if (status === 'connected') {
-      this.state = 'handshake';
-      if (this.host) this.offer(this.level);
-      else this.deadline();
+      this.send('join', { version, name: this.name });
+      this.deadline = setTimeout(() => this.fail('The host did not respond.'), 15_000);
     } else this.fail(reason);
   }
-  deadline() {
-    clearTimeout(this.timeout);
-    this.timeout = setTimeout(() => this.fail('Your friend did not respond in time.'), 15000);
+
+  // Transport seats have short admission deadlines. A guest cannot reserve a
+  // slot forever by opening a connection without completing the join.
+  expect(id) {
+    this.pending.set(id, setTimeout(() => {
+      this.pending.delete(id);
+      this.room.drop(id, 'Join timed out. Try your invite again.');
+    }, 12_000));
   }
-  fail(message) {
-    if (this.state === 'closed') return;
-    this.close();
-    this.ui.error(message || 'Connection lost.');
+  uniqueName(value, id) {
+    const base = cleanName(value) || (id === 'host' ? 'Host' : 'Guest');
+    let name = base, suffix = 2;
+    while (this.players.some(p => p.id !== id && p.name.toLowerCase() === name.toLowerCase())) {
+      name = Array.from(base).slice(0, 18).join('') + ' ' + suffix++;
+    }
+    return name;
   }
-  offer(level) {
-    if (!this.host || !['handshake','done'].includes(this.state) || !validLevel(level)) return;
-    this.prepare(level, this.mode);
-    this.send('offer', { level, mode: this.mode, version });
-    this.deadline();
+  admit(id, message) {
+    if (!this.pending.has(id)) return;
+    clearTimeout(this.pending.get(id));
+    this.pending.delete(id);
+    if (message.version !== version) return this.room.drop(id, 'Game versions differ. Refresh both pages.');
+    if (this.state !== 'lobby') return this.room.drop(id, 'A round is in progress. Try again when the host opens the lobby.');
+    if (this.players.length >= this.maxPlayers) return this.room.drop(id, 'This room is full.');
+    this.players.push(player(id, this.uniqueName(message.name, id)));
+    this.publish();
   }
-  prepare(level, mode) {
-    this.round++;
-    this.level = level;
-    this.mode = mode;
-    this.me = this.other = this.mine = this.theirs = null;
-    this.state = 'lobby';
-    this.localReady = this.remoteReady = false;
-    this.ui.lobby();
+  publish(reason = '') {
+    const { mode, level, maxPlayers, countdown } = this;
+    this.send('lobby', {
+      version, level, mode, maxPlayers, countdown, reason,
+      players: this.players.map(({ id, name }) => ({ id, name })),
+    });
+    this.ui.lobby(reason);
   }
-  ready() {
-    if (this.state !== 'lobby' || this.localReady) return;
-    this.localReady = true;
-    this.send('ready');
-    this.checkReady();
+  configure(changes) {
+    if (this.state !== 'lobby') return false;
+    if (!this.host) {
+      if (!cleanName(changes.name)) return false;
+      this.send('rename', { name: cleanName(changes.name) });
+      return true;
+    }
+    const { mode = this.mode, level = this.level, countdown = this.countdown, maxPlayers = this.maxPlayers } = changes;
+    const next = { mode, level, countdown, maxPlayers };
+    if (!validSettings(next) || maxPlayers < this.players.length) return false;
+    Object.assign(this, next);
+    if (cleanName(changes.name)) this.name = this.players[0].name = this.uniqueName(changes.name, 'host');
+    this.publish();
+    return true;
   }
-  checkReady() {
-    this.ui.lobby();
-    if (!this.localReady || !this.remoteReady) return;
-    this.state = 'sync';
-    this.deadline();
-    if (this.host) {
-      this.pingAt = performance.now();
-      this.send('ping');
+  kick(id) {
+    if (!this.host || this.state !== 'lobby' || !guestId(id) || !this.players.some(p => p.id === id)) return false;
+    this.room.drop(id, 'The host removed you from the room.');
+    this.depart(id);
+    return true;
+  }
+  depart(id) {
+    clearTimeout(this.pending.get(id));
+    this.pending.delete(id);
+    const index = this.players.findIndex(p => p.id === id);
+    if (index < 1 || this.players[index].left) return;
+    const p = this.players[index];
+    p.left = true;
+    const reason = p.name + ' left the room.';
+    if (this.state === 'lobby') {
+      this.players.splice(index, 1);
+      return this.publish(reason);
+    }
+    if (this.state === 'sync' || (this.state === 'playing' && this.mode === 'coop' &&
+        p.score?.correct !== this.lengthFor(index))) {
+      return this.reset(this.level, reason + ' Start again with the remaining players.');
+    }
+    this.send('left', { id });
+    if (this.state === 'playing') {
+      this.ui.progress();
+      this.settle();
     }
   }
-  start(delay) {
-    clearTimeout(this.timeout);
-    this.state = 'playing';
-    this.ui.start(this.level, performance.now() + delay);
+
+  // Each lobby generation has a new round number. This also invalidates any
+  // old score update arriving after a host reset or a co-op interruption.
+  reset(level = this.level, reason = '') {
+    if (!this.host || ['closed','joining'].includes(this.state) || !validLevel(level)) return false;
+    this.clearRound();
+    this.level = level;
+    this.round++;
+    this.state = 'lobby';
+    this.players = this.players.filter(p => !p.left).map(p => player(p.id, p.name));
+    this.publish(reason);
+    return true;
   }
+  start() {
+    if (!this.host || !['lobby','done'].includes(this.state)) return false;
+    if (this.state === 'done') this.reset();
+    this.clearRound();
+    if (this.players.length === 1) {
+      this.begin(this.countdown * 1000);
+      return true;
+    }
+    this.state = 'sync';
+    this.transit = new Map();
+    this.ui.lobby();
+    this.pingAt = performance.now();
+    this.send('sync');
+    this.deadline = setTimeout(() => this.reset(this.level, 'A player did not respond. Check the roster and try again.'), 10_000);
+    return true;
+  }
+  pong(id) {
+    this.transit.set(id, Math.min(1000, (performance.now() - this.pingAt) / 2));
+    if (this.transit.size !== this.players.length - 1) return;
+    const ms = this.countdown * 1000;
+    const delays = this.players.map(p => Math.max(0, ms - (this.transit.get(p.id) || 0)));
+    this.send('start', { delays });
+    this.begin(ms);
+  }
+  begin(delay) {
+    clearTimeout(this.deadline);
+    this.state = 'playing';
+    this.started = performance.now() + delay;
+    this.ui.start(this.level, this.started);
+  }
+
+  // Keep local feedback immediate. Coalesce network updates to ~12 Hz while
+  // always sending the final character and the first progress update promptly.
   update(metrics) {
-    if (this.state !== 'playing' || this.mine) return;
-    const { correct, wpm, accuracy, elapsed } = metrics;
-    const full = passage(quotes[this.level].text, this.mode, this.host).length;
-    this.send('progress', { correct, wpm, accuracy, elapsed });
-    if (correct === full) this.mine = metrics;
-    this.settle();
+    if (this.state !== 'playing' || this.mine || performance.now() < this.started) return;
+    const me = this.players[this.index];
+    const length = this.text.length;
+    const score = readScore(metrics, length, me.score);
+    if (!score) return;
+    me.score = score;
+    if (score.correct === length) this.mine = score;
+    const wait = 80 - (performance.now() - this.lastSent);
+    clearTimeout(this.flush);
+    const push = () => {
+      this.lastSent = performance.now();
+      this.send('score', { id: me.id, score });
+      if (this.host) this.settle();
+    };
+    if (this.mine || wait <= 0) push();
+    else this.flush = setTimeout(push, wait);
+  }
+  score(id, metrics) {
+    const index = this.players.findIndex(p => p.id === id);
+    if (index < 0 || index === this.index || this.players[index].left) return;
+    const score = readScore(metrics, this.lengthFor(index), this.players[index].score);
+    if (!score) return;
+    this.players[index].score = score;
+    if (this.host) this.send('score', { id, score });
+    this.ui.progress();
+    if (this.host) this.settle();
   }
   settle() {
-    if (!this.mine || !this.theirs) return;
+    if (this.state !== 'playing' || !this.mine || !this.players.every((p, i) =>
+      (this.mode === 'versus' && p.left) || p.score?.correct === this.lengthFor(i))) return;
     this.state = 'done';
-    this.ui.finish(this.mine, this.theirs);
+    if (this.host) this.send('done');
+    this.ui.finish(this.mine, this.players);
   }
-  receive(m) {
-    if (!this.host && m.action === 'offer' && ['handshake','done'].includes(this.state) && m.round === this.round + 1) {
-      if (!validLevel(m.level) || !validMode(m.mode) || m.version !== version)
-        return this.fail('Game versions differ. Refresh both pages and make a new room.');
-      clearTimeout(this.timeout);
-      this.prepare(m.level, m.mode);
-      this.send('accept');
+
+  receive(m, from) {
+    if (this.state === 'closed') return;
+    if (this.host) {
+      if (m.action === 'join') return this.admit(from, m);
+      const p = this.players.find(member => member.id === from && !member.left);
+      if (!p || from === 'host' || m.round !== this.round) return;
+      if (m.action === 'rename' && this.state === 'lobby' && cleanName(m.name)) {
+        p.name = this.uniqueName(m.name, from);
+        this.publish();
+      }
+      if (m.action === 'pong' && this.state === 'sync') this.pong(from);
+      if (m.action === 'score' && this.state === 'playing') this.score(from, m.score);
       return;
+    }
+    if (from !== 'host' || !Number.isSafeInteger(m.round) || m.round < this.round) return;
+    if (m.action === 'lobby') {
+      if (m.round === this.round && this.state !== 'lobby') return;
+      if (m.version !== version || !validSettings(m)) return this.fail('Incompatible room settings. Try a new invite.');
+      const roster = readRoster(m.players, this.room.self, m.maxPlayers);
+      if (!roster) return;
+      this.clearRound();
+      this.players = roster;
+      this.name = roster[this.index].name;
+      this.mode = m.mode;
+      this.maxPlayers = m.maxPlayers;
+      this.countdown = m.countdown;
+      this.level = m.level;
+      this.round = m.round;
+      this.state = 'lobby';
+      return this.ui.lobby(typeof m.reason === 'string' ? m.reason.slice(0, 140) : '');
     }
     if (m.round !== this.round) return;
-    if (m.action === 'accept' && this.host && this.state === 'lobby') clearTimeout(this.timeout);
-    if (m.action === 'ready' && this.state === 'lobby') {
-      this.remoteReady = true;
-      return this.checkReady();
+    if (m.action === 'sync' && this.state === 'lobby') {
+      this.state = 'sync';
+      this.send('pong');
+      this.deadline = setTimeout(() => this.fail('The host did not start the game.'), 18_000);
+      return this.ui.lobby();
     }
-    if (this.state === 'sync') {
-      if (!this.host && m.action === 'ping') this.send('pong');
-      if (this.host && m.action === 'pong') {
-        const transit = Math.min(1000, (performance.now() - this.pingAt) / 2);
-        this.send('start', { delay: 3000 - transit });
-        this.start(3000);
-      } else if (!this.host && m.action === 'start' && bounded(m.delay, 3000) && m.delay >= 2000) {
-        this.start(m.delay);
-      }
+    if (m.action === 'start' && this.state === 'sync') {
+      const delay = m.delays?.[this.index];
+      if (Number.isFinite(delay) && delay >= 0 && delay <= this.countdown * 1000) this.begin(delay);
       return;
     }
-    if (this.state !== 'playing' || this.theirs || m.action !== 'progress') return;
-    const {correct, wpm, accuracy, elapsed} = m;
-    if (!Number.isInteger(correct) || !bounded(correct, this.length) ||
-        correct < (this.other?.correct ?? 0) || !bounded(wpm, 10000) ||
-        !bounded(accuracy, 100) || !bounded(elapsed, 86400000)) return;
-    this.other = {correct, wpm: Math.round(wpm), accuracy: Math.round(accuracy), elapsed};
-    if (correct === this.length) this.theirs = this.other;
-    this.ui.progress();
-    this.settle();
+    if (m.action === 'left' && guestId(m.id)) {
+      const p = this.players.find(member => member.id === m.id);
+      if (p) p.left = true;
+      if (this.state === 'playing') this.ui.progress();
+    }
+    if (this.state !== 'playing') return;
+    if (m.action === 'score') this.score(m.id, m.score);
+    if (m.action === 'done') this.settle();
   }
 }

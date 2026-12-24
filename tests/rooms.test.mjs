@@ -26,16 +26,16 @@ async function launch(t) {
 function client(t, id) {
   const statuses = [];
   const messages = [];
+  const joined = [], departures = [];
   const room = openRoom({
     id,
-    onStatus(status) {
-      statuses.push(status);
-      if (status === 'connected') room.send({ command: 'hello' });
-    },
-    onMessage(message) { messages.push(message); },
+    onStatus(status) { statuses.push(status); },
+    onMessage(message, from) { messages.push({ message, from }); },
+    onEnter(player) { joined.push(player); },
+    onLeave(player) { departures.push(player); },
   });
   t.after(() => room.close());
-  return { room, statuses, messages };
+  return { room, statuses, messages, joined, departures };
 }
 
 async function until(predicate) {
@@ -46,7 +46,7 @@ async function until(predicate) {
   assert.fail('Timed out waiting for room event');
 }
 
-test('LAN room admits one guest, keeps message order and closes with either player', async t => {
+test('LAN routes ordered messages through the owner and recycles only vacant seats', async t => {
   const base = await launch(t);
   const host = client(t);
   assert.equal(host.room.send({ premature: true }), false);
@@ -54,32 +54,36 @@ test('LAN room admits one guest, keeps message order and closes with either play
   assert.match(host.room.id, /^[0-9a-f]{32}$/);
   assert.equal(host.room.inviteBase, base.replace('127.0.0.1', '192.168.1.12'));
 
-  const guest = client(t, host.room.id);
-  await until(() => guest.messages.length && host.messages.length);
-  assert.deepEqual(host.statuses, ['waiting', 'connected']);
-  assert.deepEqual(guest.statuses, ['connected']);
-  assert.deepEqual(guest.messages[0], { command: 'hello' });
-
-  const intruder = client(t, host.room.id);
-  await until(() => intruder.statuses.includes('error'));
+  const guests = Array.from({length: 3}, () => client(t, host.room.id));
+  await until(() => host.joined.length === 3 && guests.every(g => g.statuses.includes('connected')));
+  const extra = client(t, host.room.id);
+  await until(() => extra.statuses.includes('error'));
   const burst = Array.from({ length: 25 }, (_, score) => ({ score, label: 'Émilie' }));
-  for (const item of burst) assert.ok(guest.room.send(item));
-  await until(() => host.messages.length === burst.length + 1);
-  assert.deepEqual(host.messages.slice(1), burst);
-  assert.equal(intruder.messages.length, 0);
+  const first = guests[0].room;
+  for (const item of burst) assert.ok(first.send(item));
+  await until(() => host.messages.length === burst.length);
+  assert.deepEqual(host.messages, burst.map(message => ({ message, from: first.self })));
+  assert.ok(guests.every(g => !g.messages.length));
+  assert.equal(first.send({ forged: true }, guests[1].room.self), false);
 
-  guest.room.close();
-  await until(() => host.statuses.includes('disconnected'));
-  assert.equal(host.room.send({ stale: true }), false);
+  host.room.send({ description: 'target' }, first.self);
+  host.room.send({ description: 'broadcast' });
+  await until(() => guests.every(g => g.messages.at(-1)?.message.description === 'broadcast'));
+  assert.deepEqual(guests.map(g => g.messages.length), [2, 1, 1]);
+  assert.equal(guests[0].messages[0].from, 'host');
+  assert.equal(extra.messages.length, 0);
+
+  first.close();
+  await until(() => host.departures.includes(first.self));
+  const replacement = client(t, host.room.id);
+  await until(() => replacement.statuses.includes('connected'));
+  host.room.close();
+  await until(() => [...guests.slice(1), replacement].every(g => g.statuses.includes('disconnected')));
   const late = client(t, host.room.id);
   await until(() => late.statuses.includes('error'));
   const retry = client(t);
   await until(() => retry.statuses.includes('waiting'));
   assert.notEqual(retry.room.id, host.room.id);
-  const friend = client(t, retry.room.id);
-  await until(() => friend.statuses.includes('connected'));
-  retry.room.close();
-  await until(() => friend.statuses.includes('disconnected'));
 });
 
 test('server only serves public assets and rejects invalid room writes', async t => {

@@ -1,0 +1,100 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { webcrypto } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Match } from '../matches.js';
+
+globalThis.crypto ??= webcrypto;
+
+// Preserve the browser encryption, queueing, admission and match code. Only the
+// external broadcast service is replaced, so the test suite runs offline.
+function installRouter(t) {
+  const previous = globalThis.WebSocket;
+  const sockets = new Set();
+  const frames = [];
+  globalThis.location = new URL('https://example.github.io/typequest/');
+  globalThis.WebSocket = class TestSocket {
+    static OPEN = 1;
+    readyState = 0;
+    bufferedAmount = 0;
+    constructor(url) {
+      this.url = url;
+      sockets.add(this);
+      queueMicrotask(() => {
+        if (this.readyState) return;
+        this.readyState = 1;
+        this.onopen();
+      });
+    }
+    send(bytes) {
+      const data = bytes.slice().buffer;
+      frames.push(data);
+      for (const peer of sockets) {
+        if (peer.url === this.url && peer.readyState === 1) peer.onmessage({ data });
+      }
+    }
+    close() {
+      this.readyState = 3;
+      sockets.delete(this);
+      this.onclose();
+    }
+  };
+  t.after(() => {
+    for (const socket of sockets) socket.close();
+    globalThis.WebSocket = previous;
+    delete globalThis.location;
+  });
+  return { sockets, frames };
+}
+
+async function until(check) {
+  for (let i = 0; i < 200; i++) {
+    if (check()) return;
+    await delay(10);
+  }
+  throw new Error('Timed out waiting for relay');
+}
+
+test('encrypted broadcast routes four players, a rejected visitor and a replacement guest', async t => {
+  const { sockets, frames } = installRouter(t);
+  const errors = [], matches = [];
+  const ui = { lobby(){}, start(){}, finish(){}, progress(){}, error: reason => errors.push(reason) };
+  const connect = (name, id) => {
+    const client = new Match({ name, id, ui, countdown: 0 });
+    matches.push(client);
+    return client;
+  };
+  t.after(() => matches.forEach(m => m.close()));
+
+  const host = connect('CloudHost');
+  await until(() => host.state === 'lobby');
+  const guests = [1,2,3].map(i => connect('CloudGuest' + i, host.room.id));
+  await until(() => guests.every(g => g.players.length === 4));
+  const late = connect('Too many', host.room.id);
+  await until(() => late.state === 'closed');
+  assert.match(errors.pop(), /full/);
+  assert.ok(host.kick(guests[1].room.self));
+  await until(() => guests[1].state === 'closed');
+  assert.match(errors.pop(), /removed/);
+
+  guests[1] = connect('CloudGuest4', host.room.id);
+  await until(() => guests.every(g => g.players.some(p => p.name === 'CloudGuest4')));
+  assert.ok(host.start());
+  await until(() => guests.every(g => g.state === 'playing'));
+  for (const match of [host, ...guests]) {
+    for (let i = 1; i <= match.text.length; i++) {
+      match.update({ correct: i, accuracy: 100, wpm: 100 + match.index, elapsed: i * 35 });
+    }
+  }
+  await until(() => guests.every(g => g.state === 'done'));
+  assert.ok(frames.length > 0);
+  assert.ok(frames.every(f => f instanceof ArrayBuffer && !Buffer.from(f).includes('CloudGuest')));
+  for (const socket of sockets) assert.ok(!socket.url.includes(host.room.id));
+  for (const match of [host, ...guests]) {
+    assert.deepEqual(match.players.map(p => p.score.wpm), [100,101,102,103]);
+  }
+  assert.deepEqual(errors, []);
+  host.close();
+  await until(() => matches.every(m => m.state === 'closed') && sockets.size === 0);
+  assert.equal(errors.length, 3);
+});

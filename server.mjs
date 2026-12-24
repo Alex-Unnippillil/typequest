@@ -1,4 +1,4 @@
-// Optional two-player LAN server, no npm dependencies or public signaling needed.
+// Optional four-seat LAN server, no npm dependencies or public signaling needed.
 import { createServer } from 'node:http';
 import { readFile, realpath } from 'node:fs/promises';
 import { isIPv4 } from 'node:net';
@@ -67,41 +67,60 @@ export function createGameServer(address = lanIP()) {
   function endRoom(room) {
     if (rooms.get(room.id) !== room) return;
     rooms.delete(room.id);
-    for (const stream of room.players.values()) stream.end();
+    for (const { stream } of room.players.values()) stream.end();
+    room.players.clear();
   }
-  function connect(res, { id, token, host }) {
+  function disconnect(room, token) {
+    const player = room.players.get(token);
+    if (!player) return;
+    if (player.self === 'host') return endRoom(room);
+    room.players.delete(token);
+    room.owner.write(JSON.stringify({ status: 'left', player: player.self }) + '\n');
+  }
+  function connect(res, { id, token, host, self }) {
     let room = rooms.get(id);
     if (host) {
+      if (self !== 'host') return finish(res, 400);
       if (room) return finish(res, 409);
       if (rooms.size >= 64) return finish(res, 503);
-      room = { id, players: new Map(), started: Date.now() };
+      room = { id, owner: res, players: new Map() };
       rooms.set(id, room);
     } else {
       if (!room) return finish(res, 404);
-      if (room.players.size !== 1 || room.players.has(token)) return finish(res, 409);
+      if (typeof self !== 'string' || !/^[0-9a-f]{32}$/.test(self)) return finish(res, 400);
+      if (room.players.size >= 4 || room.players.has(token) ||
+          [...room.players.values()].some(p => p.self === self)) return finish(res, 409);
     }
-    room.players.set(token, res);
-    res.on('close', () => endRoom(room));
+    room.players.set(token, { self, stream: res });
+    res.on('close', () => disconnect(room, token));
     res.writeHead(200, {
       'Content-Type': 'application/x-ndjson',
       'X-Accel-Buffering': 'no',
     });
-    for (const player of room.players.values()) {
-      player.write(JSON.stringify({ status: host ? 'waiting' : 'connected' }) + '\n');
-    }
+    if (!host) room.owner.write(JSON.stringify({ status: 'join', player: self }) + '\n');
+    res.write('{"status":"connected"}\n');
   }
-  function forward(res, { id, token, message }) {
+  function forward(res, { id, token, message, drop, to, reason }) {
     const room = rooms.get(id);
-    if (!room?.players.has(token)) return finish(res, 403);
-    if (!message || typeof message !== 'object' || Array.isArray(message)) return finish(res, 400);
-    if (room.players.size !== 2) return finish(res, 409);
-    for (const [key, player] of room.players) {
-      if (key !== token) {
-        if (player.writableLength > 64_000) {
-          endRoom(room);
-          return finish(res, 503);
-        }
-        player.write(JSON.stringify({ message }) + '\n');
+    const source = room?.players.get(token);
+    if (!source) return finish(res, 403);
+    const host = source.self === 'host';
+    if (!host && (drop || to)) return finish(res, 403);
+    if (drop) {
+      if (typeof to !== 'string' || !to || typeof reason !== 'string') return finish(res, 400);
+    } else if (!message || typeof message !== 'object' || Array.isArray(message)) return finish(res, 400);
+
+    for (const [key, { self, stream }] of room.players) {
+      if (token === key || (host ? to && self !== to : self !== 'host')) continue;
+      if (stream.writableLength > 64_000) {
+        stream.destroy();
+        continue;
+      }
+      if (drop) {
+        room.players.delete(key);
+        stream.end(JSON.stringify({ status: 'reject', reason: reason.slice(0, 150) }) + '\n');
+      } else {
+        stream.write(JSON.stringify({ message, from: source.self }) + '\n');
       }
     }
     finish(res, 204);
@@ -135,11 +154,7 @@ export function createGameServer(address = lanIP()) {
 
   const heartbeat = setInterval(() => {
     for (const room of rooms.values()) {
-      if (room.players.size === 1 && Date.now() - room.started > 20 * 60_000) {
-        endRoom(room);
-      } else {
-        for (const player of room.players.values()) player.write('\n');
-      }
+      for (const { stream } of room.players.values()) stream.write('\n');
     }
   }, 10_000);
   heartbeat.unref();
