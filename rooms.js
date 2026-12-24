@@ -9,7 +9,7 @@ const full = 'Two players are already in this room.';
 const unavailable = 'Could not connect. Check your network or try a new room.';
 const isObject = obj => obj && typeof obj === 'object' && !Array.isArray(obj);
 
-export function openRoom({ id, onStatus, onMessage }) {
+export function openRoom({ id, onStatus, onMessage, peer = false }) {
   const host = !id;
   if (host) id = randomId();
   const base = new URL(location.href);
@@ -66,7 +66,9 @@ export function openRoom({ id, onStatus, onMessage }) {
         return relay(session);
       }
     }
-    return direct(session);
+    if (peer || !crypto.subtle) return direct(session);
+    const {socketRoom} = await import('./socket.js');
+    return socketRoom(session);
   }
 
   deadline(22_000, 'Connection timed out. Try a new room or a different network.');

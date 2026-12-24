@@ -10,7 +10,8 @@ const version = 1;
 // Server time is never assumed to equal wall time on either computer.
 // The host measures the round trip before each countdown and compensates for transit.
 export class Match {
-  constructor({ id, mode, level, ui }) {
+  constructor({ id, mode, level, ui, peer = false }) {
+    this.peer = peer;
     this.host = !id;
     this.mode = mode;
     this.level = level;
@@ -18,12 +19,12 @@ export class Match {
     this.round = 0;
     this.state = 'joining';
     this.room = openRoom({
-      id, onMessage: m => this.receive(m),
+      id, peer, onMessage: m => this.receive(m),
       onStatus: (s, reason) => this.status(s, reason),
     });
   }
   get title() { return this.mode === 'coop' ? 'Co-op' : 'Versus'; }
-  get invite() { return this.room.inviteBase + '#room=' + this.room.id; }
+  get invite() { return this.room.inviteBase + '#room=' + this.room.id + (this.peer ? '&direct=1' : ''); }
   get length() { return passage(quotes[this.level].text, this.mode, !this.host).length; }
   send(action, fields = {}) { this.room.send({ action, round: this.round, ...fields }); }
   close() {

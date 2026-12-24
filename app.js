@@ -1,5 +1,5 @@
 import { quotes } from './quotes.js';
-import { Run, passage, reward, timeString } from './engine.js';
+import { Run, passage, timeString } from './engine.js';
 import { loadProfile, saveProfile, record } from './profile.js';
 import { playSound, setSound } from './sounds.js';
 import { Match } from './matches.js';
@@ -19,7 +19,8 @@ const button = (action, label, symbol, style = '') =>
 
 document.querySelectorAll('[data-i]').forEach(el => el.outerHTML = icon(el.dataset.i));
 let level = profile.level;
-let run, letters, match, pauseAt, noticeTimer, promptTimer, endTimer;
+let run, letters, match, pauseAt, noticeTimer;
+let peer = !crypto.subtle;
 let selection = 'versus', state = 'idle', modal = '';
 const sceneKeys = ['rome', 'china', 'india', 'america', 'britain'];
 const scenes = [0,1,2,3,4, 4,4,1,2,1, 3,2,4,3,0, 2,4,3,3,3, 2,3,0,3,3, 3,3,1,0,4, 3,4,0,4,0, 2,4,0,4,3];
@@ -104,8 +105,6 @@ function revealCaret() {
   }
 }
 function begin(i, start = null) {
-  clearTimeout(endTimer);
-  clearTimeout(promptTimer);
   pauseAt = null;
   level = i;
   if (!match) {
@@ -172,7 +171,7 @@ function refresh() {
   $('#xp span').textContent = (profile.xp + (state === 'done' ? 0 : data.correct)) + ' XP';
 }
 function burst(el, count, big = false) {
-  if (!motion()) return;
+  if (!motion() || (!big && $('#fx').childElementCount > 72)) return;
   const rect = el.getBoundingClientRect();
   const colors = ['#ffce6c','#fff1a4','#fff7df','#ffa25a'];
   for (let i=0;i<count;i++) {
@@ -204,7 +203,6 @@ function press(key) {
   if (!result) return;
   state = 'typing';
   document.body.classList.add('playing');
-  clearTimeout(promptTimer);
   playSound(result);
   if (result === 'miss') {
     el.classList.add('wrong');
@@ -322,8 +320,10 @@ function multiplayer() {
     choice('coop','Co-op','Split a quote and finish it together.','users-duotone') +
     '<label class="level-select">Starting passage<select id="pick">' + quotes.map((item,i) =>
       '<option value="' + i + '" ' + (i === level ? 'selected' : '') + '>' + pad(i+1) + ' · ' + item.author + '</option>').join('') +
-    '</select></label>' + button('host','Create room','link-simple','primary full') +
-    '<p class="footnote">Keep this tab open while hosting. Invite someone you trust. Online rooms use a direct WebRTC connection that can reveal your IP address to the other player.</p>');
+    '</select></label>' + (location.protocol === 'https:' ?
+    '<label class="setting"><span>Direct connection<small>Use WebRTC instead of the encrypted relay</small></span><input type="checkbox" id="direct"' +
+    (peer ? ' checked' : '') + '></label>' : '') + button('host','Create room','link-simple','primary full') +
+    '<p class="footnote">Keep this tab open. Only invite someone you trust. Direct connections may share your IP address with the other player.</p>');
 }
 function lobby() {
   const status = ready => ready ? '<span class="ready">' + icon('check-circle') + ' Ready</span>' : '<span>Joined</span>';
@@ -334,11 +334,11 @@ function lobby() {
     (match.localReady ? '<p class="dim">' + (match.remoteReady ? 'Starting…' : 'Waiting for your friend…') + '</p>' :
       button('ready','Ready to play','check','primary full')) + button('leave','Leave room','sign-out','plain'));
 }
-function connect(id, i) {
+function connect(id, i, usePeer = peer) {
   if (match) return;
   if (run.start !== null && run.end === null) pauseAt ??= performance.now();
   show('joining',id ? 'Joining room' : 'Creating room','<p class="dim">Connecting…</p>' + button('leave','Cancel',null,'secondary full'));
-  match = new Match({id, mode:selection, level:i, ui:{
+  match = new Match({id, mode:selection, level:i, peer:usePeer, ui:{
     waiting() {
       show('waiting',match.title + ' room','<p class="dim">Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author +
         '</p><p>Send this invite to one friend. Keep the room open until they join.</p>' +
@@ -435,7 +435,7 @@ function act(action, el) {
     case 'copy': copyLink(el); break;
     case 'leave': leave(); break;
     case 'another': leave(); multiplayer(); break;
-    case 'join': connect(el.dataset.id); break;
+    case 'join': connect(el.dataset.id, undefined, el.dataset.direct === '1'); break;
   }
 }
 document.addEventListener('click', event => {
@@ -449,6 +449,7 @@ panel.addEventListener('click',event => {
   if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeView();
 });
 panel.addEventListener('change', event => {
+  if (event.target.id === 'direct') { peer = event.target.checked; return; }
   const pref = event.target.dataset.setting;
   if (!pref) return;
   profile[pref] = event.target.checked;
@@ -485,13 +486,15 @@ input.addEventListener('input',e => {
   if (e.inputType !== 'insertFromPaste' && data.length === 1) press(data.replace(/[‘’]/g,"'").replace(/[”“]/g,'"').replace(/[—–]/g,'-'));
 });
 function checkInvite() {
-  const id = new URLSearchParams(location.hash.slice(1)).get('room');
+  const params = new URLSearchParams(location.hash.slice(1));
+  const id = params.get('room');
   if (!id || match) return;
   history.replaceState(null,'',location.pathname + location.search);
   if (!/^[0-9a-f]{32}$/.test(id)) return notify('This invite is invalid.');
   show('invitePrompt','Join a friend?', '<p>Join this private two-player game. Only accept invites from people you trust. A direct connection may share your IP address with the host.</p>' +
     '<div class="buttons">' + button('close','Cancel',null,'secondary') + button('join','Join room','users','primary') + '</div>');
   $('[data-action="join"]').dataset.id = id;
+  $('[data-action="join"]').dataset.direct = params.get('direct') === '1' ? '1' : '0';
 }
 window.addEventListener('hashchange',checkInvite);
 for (let i=0; i<35; i++) {
