@@ -47,7 +47,7 @@ let selection = 'versus', state = 'idle', modal = '';
 const fullEffects = () => profile.particles && profile.intensity!=='soft';
 const player = createPlayer($('#ground'),$('#actor'),motion,fullEffects);
 const surge = createSurge($('#surge'),() => motion() && profile.particles && !panel.open);
-const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player);
+const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects);
 const scenery = createScenery($('#art'), backdrop);
 const battle = createBattleView(backdrop,motion,player);
 let resultsScreen, quest, pulseAnimation;
@@ -92,7 +92,7 @@ function advance(saved, fromResults = false) {
   fitOverlay();
   if (match) $('#round-results').innerHTML = saved.standings;
   cinema.play({
-    ...saved, index, hero:player.hero.id, chapter:chapterNames[Math.floor(index/8)], world:worldName(index),
+    ...saved, index, hero:player.hero.id, companion:fullEffects(), chapter:chapterNames[Math.floor(index/8)], world:worldName(index),
     author:quotes[index].author, magic:encounters[index],
     party:!!match, host:!!match?.host,
     prepare: () => begin(index,null,null,saved),
@@ -125,7 +125,7 @@ prefersStill.addEventListener('change', () => {
     dismissEntrance();
     runes.clear();
     if (cinema.active) cinema.skip();
-  }
+  } else if (profile.hero) player.prepare();
 });
 
 function notify(text) {
@@ -145,6 +145,7 @@ function applySettings() {
   document.body.classList.toggle('contrast', profile.contrast);
   document.body.dataset.size = profile.textSize;
   backdrop.refresh();
+  if (profile.hero && player.hero.id===profile.hero) player.prepare();
   $('#focus-mode').setAttribute('aria-pressed',String(profile.focus));
   $('#focus-mode').title = (profile.focus ? 'Leave' : 'Enter') + ' Focus mode (F2)';
   if (!scenesOn()) dismissEntrance();
@@ -340,7 +341,7 @@ function equip(id) {
   }
 }
 function setHero(hero) {
-  player.equip(hero.id);
+  player.equip(hero.id,!!profile.hero);
   document.body.style.setProperty('--tint',hero.color);
   document.body.style.setProperty('--fire',hero.deep);
   document.body.style.setProperty('--portrait',heroes.indexOf(hero)*50 + '%');
@@ -565,7 +566,7 @@ function press(key) {
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result);
-  battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '');
+  battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition);
   scoreView.reflect(score,award);
   reflectFlow(beat);
   showCharge(charge);

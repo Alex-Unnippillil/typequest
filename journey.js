@@ -2,6 +2,7 @@ import { stageSheet, sceneKey } from './preload.js';
 import { panorama } from './panorama.js';
 import { storyAt } from './chronicle.js';
 import { drawHero } from './player.js';
+import { spiritSprite } from './summon.js';
 import { heroFor } from './heroes.js';
 import { projectile } from './techniques.js';
 import { procession } from './procession.js';
@@ -615,9 +616,15 @@ function travel(c,w,h,ms,scene) {
   delivery(c,shot,ms,index,magic.accent);
   sparks(c,x,floor,size*.35,land,magic.color);
   wake(c,hero,shot);
-  // The panorama is deliberately pixelated. The higher resolution combat
-  // cells need filtering on small displays to prevent shimmering outlines.
   c.imageSmoothingEnabled = true;
+  // The companion runs or flies a little behind the traveller, catching
+  // up before the camera settles on the destination seal.
+  const companion = min(1,distance*4)*(1-smooth(span(distance,.68,1)));
+  if (scene.companion && companion>0) {
+    const airborne=hero.id!=='ranger';
+    const y=airborne ? floor-size*(.84+.086*sin(ms*.009)) : floor-size*.25-lift*.36;
+    spiritSprite(c,hero,ms*.001,x-size*(.96-.21*distance),y,size*.93,.94*companion);
+  }
   drawHero(c,hero.id,{x,y:feet,height:size,stride:distance*cycles,
     pose: lift>size*.105 ? 'leap' : distance<1 ? 'run' : land<1 ? 'land' : 'slash', t:land<1 ? land : slash});
   if (hero.id==='vanguard' && slash>.29 && slash<.82) {
@@ -680,7 +687,7 @@ export const cues = [[810,'slash'],[1085,'step'],[1285,'step'],[1485,'step'],[16
 export function drawJourney(canvas,ms,scene) {
   const w = canvas.clientWidth, h = canvas.clientHeight;
   if (!w || !h) return;
-  const ratio = min(devicePixelRatio || 1,2,2048/max(w,h));
+  const ratio = min(devicePixelRatio || 1,2.5,Math.sqrt(4_200_000/(w*h)));
   if (canvas.width !== Math.round(w*ratio)) canvas.width = Math.round(w*ratio);
   if (canvas.height !== Math.round(h*ratio)) canvas.height = Math.round(h*ratio);
   const c = canvas.getContext('2d');

@@ -484,6 +484,7 @@ export function createSurge(canvas, motion) {
   }
 
   window.addEventListener('resize',refresh);
+  window.addEventListener('scroll',refresh,{passive:true});
   viewport?.addEventListener('resize',refresh);
   viewport?.addEventListener('scroll',refresh);
   document.addEventListener('visibilitychange',refresh);

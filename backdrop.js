@@ -1,5 +1,7 @@
 import { heroPlacement } from './heroes.js';
 import { projectile, signature } from './techniques.js';
+import { spellTrails } from './spell-trails.js';
+import { summonTrack, drawSummon } from './summon.js';
 import { drawStageCast } from './stage-cast.js';
 
 // Decorative layer only. Nothing here controls hit detection, score or match timing.
@@ -47,7 +49,7 @@ function halo(color) {
   return texture;
 }
 
-export function createBackdrop(container, motion = () => true, covered = () => false, player) {
+export function createBackdrop(container, motion = () => true, covered = () => false, player, fullEffects = () => true) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:70%;pointer-events:none;mask-image:linear-gradient(#000 91%, transparent)';
@@ -62,6 +64,9 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   const danger = halo('#ff3f69');
   const weather = [];
   const effects = [];
+  const spirits = summonTrack();
+  const inset = document.getElementById('cut-in');
+  let intricate = false;
   // Keep the single stage art alive through high-speed Overdrive volleys,
   // which can recycle every regular projectile before the seal opens.
   let stageCast;
@@ -242,6 +247,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   // the path, keeping several simultaneous shots distinct at high typing speeds.
   function bolt(e, t) {
     const strength = e.power;
+    if (intricate && e.hero && !e.miss && !e.assist && !e.echo) spellTrails(ctx,e,t,unit);
     const u = max(0, t - .24);
     const yAt = a => e.y + (e.endY - e.y) * a - e.lift * a * (1 - a);
     const xAt = a => e.x + (e.endX - e.x) * a;
@@ -433,10 +439,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (!running()) return reset();
     // Let the final cast finish under the results sheet, then leave the
     // last frame in place until the player returns to the game.
-    if (!stageCast && !effects.length && covered()) { last = 0; return; }
+    if (!stageCast && !spirits.active && !effects.length && covered()) { last = 0; return; }
     pending = requestAnimationFrame(frame);
     // Idle drift needs fewer samples. During a run use native display timing.
-    if (!stageCast && !effects.length && last && now - last < 31) return;
+    if (!stageCast && !spirits.active && !effects.length && last && now - last < 31) return;
     const dt = last ? min(.07, (now - last) / 1000) : 0;
     time += dt;
     // Every cast nudges the nearby weather up and forward. A block blows
@@ -446,6 +452,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     gust *= Math.exp(-dt * 7);
     last = now;
     ctx.clearRect(0, 0, w, h);
+    intricate = fullEffects();
+    if (!intricate) spirits.reset();
     player?.paint(now);
     theme.vista?.paint(time, gust, wardPhase, accent, danger);
     atmosphere();
@@ -466,9 +474,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       if (age>=1) stageCast=null;
       else drawStageCast(ctx,stageCast,age,w,h);
     }
+    const spirit = spirits.advance(dt,inset && !inset.hidden);
+    if (spirit && spirit.hero!==player?.hero) spirits.reset();
+    else if (spirit) drawSummon(ctx,spirit,w,h,accent);
   }
 
   function reset() {
+    spirits.reset();
     stageCast = null;
     effects.length = 0;
     theme.vista?.reset();
@@ -540,12 +552,15 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   // Every hero combines their weapon with this encounter's spell. A miss
   // sends the boss's own counterspell back to the player's guard.
-  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, rhythm, space = false }) {
+  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false }) {
     if (!running()) return;
     const miss = !correct;
     const hero = player?.hero;
     const rig = heroPlacement(w,h,hero?.id);
     const power = final ? 3 : special || stageArt || phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
+    if (fullEffects() && hero && !assist && theme.magic) {
+      spirits.hit(hero,theme.magic,streak,ignition,stageArt,overdrive,miss);
+    }
     if (!assist) theme.vista?.front?.hit(time,correct,rhythm,power>0);
     const boundary = w * .8 - min(.21*h, .121*w);
     const x = miss ? boundary : rig.originX;
@@ -572,6 +587,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     const arc = miss || assist ? 1 : hero?.id==='arcanist' ? 1.28 : hero?.id==='ranger' ? .33 : .72;
     effects.push({ shot:true, hero, x, y, endX, endY, start:time, power, phase, color, texture, miss, assist,
+      hand:streak%2 ? 1 : -1, turn:theme.index*.87+streak*1.97, hot:overdrive,
       lift:h * arc * (.22 + .46 * rand() + .075 * power),
       duration:final ? .25 : miss ? .4 : .38 + .075 * rand() });
     if (overdrive && hero && !miss && !assist) {

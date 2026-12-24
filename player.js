@@ -111,7 +111,19 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     paint(performance.now());
   }
 
-  function equip(id) {
+  function prepare() {
+    if (!motion()) return;
+    const id = hero.id;
+    if (fullEffects()) warmPoses(hero.id+'-spirit');
+    if (!alternate) warmPoses(hero.id+'-arts').then(ok=>{
+      if(ok && hero.id===id) {
+        alternate ??= actionCostume(hero);
+        actor.dataset.arts='ready';
+      }
+    });
+  }
+
+  function equip(id, chosen = true) {
     if (hero.id!==id) {
       costume = alternate = null;
       delete actor.dataset.arts;
@@ -121,12 +133,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     overdrive = false;
     actor.dataset.hero = hero.id;
     actor.dataset.art = 'vector';
-    if (!alternate) warmPoses(hero.id+'-arts').then(ok=>{
-      if(ok && hero.id===id) {
-        alternate ??= actionCostume(hero);
-        actor.dataset.arts='ready';
-      }
-    });
+    if (chosen) prepare();
     warmPoses(hero.id).then(ok=>{
       if (ok && hero.id===id) {
         costume ??= costumeSet(hero);
@@ -149,7 +156,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
   island.src = new URL('./assets/pedestals.webp',import.meta.url);
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(actor);
   else window.addEventListener('resize',resize);
-  return { equip, paint, hit, entrance,
+  return { equip, prepare, paint, hit, entrance,
     charge(active) {
       overdrive = active;
       if (!motion()) paint(0);

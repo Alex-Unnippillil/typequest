@@ -36,12 +36,13 @@ export function warmPoses(id) {
   sheets.set(id,entry);
   const img = new Image();
   img.decoding = 'async';
-  img.fetchPriority = id==='stride' || id.endsWith('-arts') ? 'low' : 'high';
+  img.fetchPriority = id==='stride' || id.includes('-') ? 'low' : 'high';
   entry.ready = new Promise(resolve=>{
     img.onload = async () => {
       try {
         await img.decode?.();
-        if (img.naturalWidth!==1536 || img.naturalHeight!==1024) return resolve(false);
+        const [w,h]=id.endsWith('-spirit') ? [1774,887] : [1536,1024];
+        if (img.naturalWidth!==w || img.naturalHeight!==h) return resolve(false);
         // Composite the alpha mask twice to suppress the soft colored matte
         // outside the inked silhouettes. No readback on the animation path.
         const surface = document.createElement('canvas');

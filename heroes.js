@@ -1,13 +1,13 @@
 // Casting cadence influences special-attack points. Rankings and shared
 // boss HP stay rooted in the passage, including when switching heroes.
 export const heroes = [
-  { id:'vanguard', name:'Vanguard', ability:'Solar Cleave', icon:'sword-duotone',
+  { id:'vanguard', name:'Vanguard', spirit:'phoenix', ability:'Solar Cleave', icon:'sword-duotone',
     color:'#ffad56', deep:'#ff4232', cap:10, unit:'streak',
     description:'Land 10 keys in a row to send a blade of fire through the ward.' },
-  { id:'arcanist', name:'Arcanist', ability:'Starfall', icon:'sparkle-duotone',
+  { id:'arcanist', name:'Arcanist', spirit:'celestial dragon', ability:'Starfall', icon:'sparkle-duotone',
     color:'#d2a2ff', deep:'#9552ff', cap:12, unit:'keys',
     description:'Summon a meteor storm every 12 correct keys. Misses keep your charge.' },
-  { id:'ranger', name:'Ranger', ability:'Gale Volley', icon:'target-duotone',
+  { id:'ranger', name:'Ranger', spirit:'jade wolf', ability:'Gale Volley', icon:'target-duotone',
     color:'#5cffe1', deep:'#00b996', cap:3, unit:'words',
     description:'Type 3 flawless words in a row to unleash a fan of wind arrows.' },
 ];
