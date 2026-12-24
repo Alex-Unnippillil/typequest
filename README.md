@@ -18,6 +18,8 @@ On your first visit, click a portrait or press **1**, **2** or **3**. The browse
 
 Skills fire automatically and the last key always triggers a finishing move. Each hero uses the current boss’s spell design and colors. Damage, speed and leaderboard rules are identical across all three heroes.
 
+Each hero has twelve additional combat poses for rising strikes, aerial attacks, blocks and recoveries. With **Full** particles on, five clean keys call a companion. The Vanguard summons a phoenix, the Arcanist calls a celestial dragon and the Ranger releases a jade wolf. They can return every twenty clean keys, on a Stage Art or when Overdrive starts. A miss dismisses the companion. These animations leave scores and match timing unchanged.
+
 ### The Book of Voices
 
 A storm scatters a book across history. Follow a paper crane through the eight chapters to gather its 64 pages. A line of the traveller’s story plays as you approach each new passage. The story is original fiction, separate from the historical quotations.
@@ -52,6 +54,8 @@ Flow changes the visuals only. You earn the same XP and deal the same damage at 
 
 ## Boss battles
 
+![Roman amphitheatre at sunset, the first battle panorama](assets/scenes/01.webp)
+
 Each character you type correctly, including spaces and punctuation, removes **1 HP**. The HP bar has three phases. Cross each threshold to break a ring around the boss. Complete the passage to break the last ward and defeat the boss. A mistake triggers the encounter’s counterspell and resets your streak. You keep all the damage you have dealt.
 
 Correct keys send waves across the scenery. Faster typing moves them faster. Watch for rain tilting, lanterns lifting and distant flocks changing course as each wave passes. A mistake sends a pink wave back toward your hero. Recover with the right key to launch a forked mint trail.
@@ -81,7 +85,7 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 
 ### Reading and controls
 
-Open **Settings** for a live text preview, three passage sizes, high contrast and separate controls for animations, particles and cutscenes. **Full** adds edge trails and milestone bursts. **Soft** keeps smaller sparks around the typed letter. Switch off **Key particles** to keep only the arena effects. The device’s reduced motion preference takes priority.
+Open **Settings** for a live text preview, three passage sizes, high contrast and separate controls for animations, particles and cutscenes. **Full** adds streak summons, layered weapon trails, flying sparks across the sky and milestone bursts at the edges. The sky particles leave the passage clear. **Soft** keeps smaller sparks around the typed letter. Switch off **Key particles** to keep only the arena effects. The device’s reduced motion preference takes priority.
 
 | Control | Action |
 | --- | --- |
@@ -95,7 +99,7 @@ Use the search field in **Level map** to find an author, location or level numbe
 
 ### Between bosses
 
-The last key banks your score. A victory banner shows battle points, stars, WPM, accuracy and XP. Follow the folded crane to the next page, with a flock marking each new chapter. Your hero crosses one of eight chapter landscapes, trailing sparks or magic through the moving scenery. The eight lights below the scene show your position in the chapter. A close-up of your hero’s strike breaks the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
+The last key banks your score. A victory banner shows battle points, stars, WPM, accuracy and XP. Follow the folded crane to the next page, with a flock marking each new chapter. Your hero crosses the next stage’s panorama with a companion in pursuit. Each chapter adds its own passing landmarks. The eight lights below the scene show your position in the chapter. A close-up of your hero’s strike breaks the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
 
 | During a campaign transition | Action |
 | --- | --- |
@@ -206,19 +210,23 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 | `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
 | `arena.js`, `frames.js`, `preload.js` | Sprite and island placement, shield rings and decoded scene cache |
 | `heroes.js`, `heroes.css`, `player.js` | Selection, ability charge, battlefield placement and pose timing |
-| `poses.js`, `combat.js` | Indexed frames, foot pivots, interrupted attacks and independent weapon contacts |
+| `poses.js`, `combat.js`, `flourish.js` | Hero drawings, foot pivots, weapon tips, interrupted attacks and follow-through |
+| `summon.js`, `spell-trails.js` | Eight-frame companions, spell ribbons and impacts |
 | `runner.js`, `arcanist.js`, `ranger.js` | Articulated fallback heroes while a sprite sheet loads or if the image is unavailable |
 | `runes.js`, `rune-view.js`, `runes.css` | Word targets, rewards, progress markers and hero cut-ins |
-| `techniques.js`, `surge.js` | Class attacks, streak tiers and a fixed pool of 320 particles with adaptive emission |
+| `techniques.js`, `surge.js`, `spark-field.js` | Up to 320 letter and edge particles, plus 240 sky and edge sparks drawn in four batches |
 | `interlude.js`, `journey.js`, `cinema.css`, `procession.js` | Transition timing, camera movement, animated chapter landmarks and entrances |
 | `finale.js` | Campaign celebration and replay |
 | `magic-early.js`, `magic-late.js` | 64 hand-coded pairs of animated spells |
 | `quotes.js` | Campaign text, authors, dates, context and sources |
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
 | `server.mjs` | Static server and four-seat LAN relay |
-| `scenery.js`, `living-world.js`, `weather-front.js`, `backdrop.js`, `assets/world-*.webp` | 64 original panoramas, moving landmarks, ambient creatures, weather and spells |
+| `scenery.js`, `panorama.js`, `detail-worker.js`, `assets/scenes/` | 64 original panoramas, device-scale framing and off-thread sharpening |
+| `living-world.js`, `weather-front.js`, `backdrop.js` | Animated landmarks, ambient creatures, weather and spells |
 | `leaderboard.js` | Opt-in signed scores and public relay access |
 | `sounds.js`, `audio/` | Decoded keyboard and reward sound effects |
+
+The opening two scenes each use a 2,172 × 724 WebP. From level 3 onward, each 1,774 × 887 file contains two full-width scenes. The renderer crops inside the shared seam, follows device pixel density up to a six-megapixel plate and moves the camera in whole display pixels. On larger displays the game enlarges these sources. When enlargement exceeds 12%, compatible browsers restore edge contrast once per crop in a worker. Weather and spells render on separate surfaces. The cache keeps the current and neighboring landscape sheets, and travel reuses the destination image. Older `assets/world-*.webp` sheets load only if the corresponding HD image fails.
 
 GitHub Pages publishes the root of `gh-pages`. After testing a release on `main`, fast-forward the publishing branch to the same revision with `git push origin main:gh-pages`. Confirm the Pages deployment succeeded and play a round at the public URL.
 
@@ -230,4 +238,4 @@ The passage collection is a curated selection. Historical dates may be approxima
 - Outfit, JetBrains Mono, Pixelify Sans and Vollkorn via [Fontsource](https://fontsource.org/), with license files under `assets/`.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools) 2.26.1 with Noble Curves and Hashes 2.0.1. Bundled notices are in [vendor/nostr.LICENSE](vendor/nostr.LICENSE).
 - PeerJS 1.5.5, MIT, bundled in `vendor/` for direct mode.
-- Original pixel-art landscapes, islands, portraits, chapter books, combat and running sprites, and close-up illustrations generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into three audio sprites. See [audio credits](audio/credits.txt).
+- Original painted panoramas, pixel-art islands, portraits, chapter books, combat and running sprites, magical companions and close-up illustrations generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into three audio sprites. See [audio credits](audio/credits.txt).

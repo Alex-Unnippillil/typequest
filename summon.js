@@ -155,4 +155,3 @@ export function drawSummon(c,a,w,h,halo) {
   }
   c.restore();
 }
-

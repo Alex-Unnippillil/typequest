@@ -86,6 +86,47 @@ export function createScenery(canvas, backdrop) {
   const bounds = canvas.parentElement;
   let current = -1, magic, artwork, legacy, drawn, activeTheme;
 
+  // Keep the browser-rendered image on screen while the worker runs.
+  // At most one native-sized crop is in flight. An interrupted transition
+  // or failed optional pass must leave the current scene intact.
+  let detail, pending;
+  function cancelDetail() {
+    clearTimeout(pending);
+    detail?.terminate();
+    detail=null;
+    delete canvas.dataset.enhanced;
+  }
+
+  function enhance(image,{sx,sy,sw,sh},scale,stamp) {
+    if (scale<=1.12 || typeof Worker==='undefined' || typeof OffscreenCanvas==='undefined' ||
+      typeof createImageBitmap==='undefined') return;
+    pending=setTimeout(async()=>{
+      let crop;
+      try {
+        crop=await createImageBitmap(image,sx,sy,sw,sh);
+        if (drawn!==stamp) return;
+        const worker=detail=new Worker(new URL('./detail-worker.js',import.meta.url),{type:'module'});
+        worker.onmessage=({data})=>{
+          if (data && worker===detail && drawn===stamp) {
+            context.drawImage(data,0,0,canvas.width,canvas.height);
+            canvas.dataset.enhanced='true';
+          }
+          data?.close();
+          worker.terminate();
+          if(worker===detail) detail=null;
+        };
+        worker.onerror=event=>{
+          event.preventDefault();
+          if(worker===detail) cancelDetail();
+        };
+        worker.postMessage({crop,scale},[crop]);
+        crop=null;
+      } catch {
+        if (drawn===stamp) cancelDetail();
+      } finally { crop?.close(); }
+    },65);
+  }
+
   function render() {
     const w = bounds.clientWidth || canvas.clientWidth;
     const h = bounds.clientHeight || canvas.clientHeight;
@@ -96,6 +137,7 @@ export function createScenery(canvas, backdrop) {
     const quality = loaded ? legacy ? 'fallback' : 'hd' : failed ? 'missing' : 'loading';
     const stamp = geometry + '/' + quality;
     if (drawn === stamp) return;
+    cancelDetail();
     drawn = stamp;
     canvas.dataset.scene = quality;
     const {padX,padY,width,height,pixelsX,pixelsY} = surface(w,h,ratio);
@@ -113,6 +155,7 @@ export function createScenery(canvas, backdrop) {
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = 'high';
       context.drawImage(image,sx,sy,sw,sh,0,0,pixelsX,pixelsY);
+      if (!legacy) enhance(image,crop,pixelsX/sw,stamp);
     } else {
       delete canvas.dataset.sourceWidth;
       context?.clearRect(0,0,canvas.width,canvas.height);
