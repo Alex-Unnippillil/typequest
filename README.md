@@ -18,6 +18,16 @@ On your first visit, click a portrait or press **1**, **2** or **3**. The browse
 
 Skills fire automatically and the last key always triggers a finishing move. Each hero uses the current boss’s spell design and colors. Damage, speed and leaderboard rules are identical across all three heroes.
 
+### Gold words and Overdrive
+
+Each passage has three gold words, marked by diamonds on the progress bar. Type a marked word without a mistake to collect its rune, cast your hero’s special attack and earn **5 bonus XP**. The first rune triggers a short close-up above the passage. Keep typing through it. An error outside the marked word still breaks your streak but leaves the rune intact.
+
+Collect all three in one run to activate **Overdrive**. A ring lights up at your feet and each remaining strike fires two projectiles. You still deal one damage per correct character. Neither changing heroes nor turning off cutscenes changes these rewards. A missed rune can be retried on the next run.
+
+**Level map** shows your best rune count from a single run on each passage. **Stats** adds those bests toward a collection of 192 runes. In a split co-op passage each seat has one personal rune, worth 5 XP and a local Overdrive. Co-op preserves your full-passage records.
+
+![Solar Cleave, Starfall and Gale Volley illustrated close-ups](assets/cutins.webp)
+
 ### Streak effects
 
 The five diamonds under **Streak** light up at 5, 10, 20, 35 and 50 consecutive correct keys. Each tier adds sparks, color and motion at the edges of the screen. A miss breaks the streak. In **Settings**, turn off **Combo particles** to keep arena animations without screen-wide effects. The system reduced-motion setting also turns off these effects.
@@ -25,6 +35,8 @@ The five diamonds under **Streak** light up at 5, 10, 20, 35 and 50 consecutive 
 ## Boss battles
 
 Each character you type correctly, including spaces and punctuation, removes **1 HP**. The HP bar has three phases. Cross each threshold to break a ring around the boss. Complete the passage to break the last ward and defeat the boss. A mistake triggers the encounter’s counterspell and resets your streak. You keep all the damage you have dealt.
+
+The scenery responds to your pace. Wind carries flocks, kites, lanterns and airships past the arena. Light moves across water and falls, observatories trace orbits and wrong keys push the wind back. Reduce motion in Settings to keep the still paintings.
 
 The 64 stages pair a landscape with a new illustrated island, a still boss portrait, and a pair of animated spells. Select the author's name during a solo run to see the spells and the historical source. In Newton’s hall, orbits and a prism trace the battle. On the lunar surface, a leap meets a meteor shower. Open **Level map** to preview the opponents. In **Multiplayer**, the host can pick any of the 64 passages.
 
@@ -51,13 +63,15 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 
 ### Between bosses
 
-The last key banks your score. A victory banner shows your stars, WPM, accuracy and XP. Your hero then crosses one of eight chapter landscapes and breaks the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
+The last key banks your score. A victory banner shows your stars, WPM, accuracy and XP. Your hero crosses one of eight chapter landscapes, trailing sparks or magic through the moving scenery. The eight lights below the scene show your position in the chapter. A close-up of your hero’s strike breaks the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
 
 | During a campaign transition | Action |
 | --- | --- |
 | Type the first letter of the next passage | Skip, count the letter and start the timer |
 | Press **Enter**, **Space** or **Esc**, or tap **Skip** | Go to the next passage with the timer at zero |
 | Select **Results** before starting the next passage | Review the last run, retry it, read the source or share a qualifying score |
+
+Clear all 64 levels to see the three heroes reunite at dawn. Reopen **Stats** to replay the celebration. With reduced motion you see the final illustration.
 
 Turn off **Battle cutscenes** in Settings for immediate transitions. Turn off **Auto-advance** if you prefer to see results after every boss. Daily quests, pace races and the campaign finale keep their results screen. During solo play, **Esc** restarts the current passage. Use the speaker button to mute effects. The game respects the device’s reduced-motion setting.
 
@@ -103,7 +117,7 @@ Allow inbound access on the private network if your firewall prompts. The local 
 | WPM | Correct characters divided by five, divided by elapsed minutes. Spaces and punctuation count. |
 | Accuracy | Correct presses divided by all attempted characters, rounded down to a whole percent. |
 | Stars | One for a finish, two at 95% accuracy, three at 100%. |
-| XP | One per correct character, 15 per additional star, five per complete group of ten in your longest streak. XP is banked on completion. |
+| XP | One per correct character, 15 per additional star, five per complete group of ten in your longest streak, and five per rune captured. XP is banked on completion. |
 | Personal best | Highest WPM on a full passage. Co-op sections earn XP and stay out of full-passage records. |
 
 Solo timing starts on the first attempted character. Opening an in-game panel pauses solo timing. Multiplayer uses a host start, round-trip timing estimate and optional countdown. Each browser measures elapsed time with a monotonic clock. These are friendly matches with client-reported results.
@@ -136,14 +150,17 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 | `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
 | `arena.js`, `frames.js`, `preload.js` | Sprite and island placement, shield rings and decoded scene cache |
 | `heroes.js`, `heroes.css`, `player.js` | Selection, ability charge, battlefield placement and pose timing |
-| `runner.js`, `arcanist.js`, `ranger.js` | Articulated hero sprites for combat and travel |
+| `poses.js` | Indexed combat and running frames, foot pivots and timed pose selection |
+| `runner.js`, `arcanist.js`, `ranger.js` | Articulated fallback heroes while a sprite sheet loads or if the image is unavailable |
+| `runes.js`, `rune-view.js`, `runes.css` | Word targets, rewards, progress markers and hero cut-ins |
 | `techniques.js`, `surge.js` | Class attacks, streak tiers and a fixed pool of 320 particles with adaptive emission |
-| `interlude.js`, `journey.js`, `cinema.css` | Transition timing, panoramic routes and entrances |
+| `interlude.js`, `journey.js`, `cinema.css`, `procession.js` | Transition timing, camera movement, animated chapter landmarks and entrances |
+| `finale.js` | Campaign celebration and replay |
 | `magic-early.js`, `magic-late.js` | 64 hand-coded pairs of animated spells |
 | `quotes.js` | Campaign text, authors, dates, context and sources |
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
 | `server.mjs` | Static server and four-seat LAN relay |
-| `scenery.js`, `backdrop.js`, `assets/world-*.webp` | 64 original panoramas, weather and spell effects |
+| `scenery.js`, `living-world.js`, `backdrop.js`, `assets/world-*.webp` | 64 original panoramas, moving landmarks, ambient creatures, weather and spells |
 | `leaderboard.js` | Opt-in signed scores and public relay access |
 | `sounds.js`, `audio/` | Decoded keyboard and reward sound effects |
 
@@ -157,4 +174,4 @@ The passage collection is a curated selection. Historical dates may be approxima
 - Outfit, JetBrains Mono, Pixelify Sans and Vollkorn via [Fontsource](https://fontsource.org/), with license files under `assets/`.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools) 2.26.1 with Noble Curves and Hashes 2.0.1. Bundled notices are in [vendor/nostr.LICENSE](vendor/nostr.LICENSE).
 - PeerJS 1.5.5, MIT, bundled in `vendor/` for direct mode.
-- Original pixel-art landscapes, islands and portraits generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into three audio sprites. See [audio credits](audio/credits.txt).
+- Original pixel-art landscapes, islands, portraits, combat and running sprites, and close-up illustrations generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into three audio sprites. See [audio credits](audio/credits.txt).

@@ -75,6 +75,7 @@ export function samplePose(id,pose,t,stride=0) {
     const s = stride-Math.floor(stride);
     return {frame:Math.floor(s*6),dx:0,lift:.034*Math.sin(s*tau)**2};
   }
+  if (pose==='leap') return {frame:9,dx:0,lift:0};
   if (pose==='land') return {frame:t<.5 ? 4 : 7,dx:0,lift:0};
   if (pose==='hurt') return {frame:t<.72 ? 8 : 7,dx:-.126*arc(t),lift:.032*arc(t*1.35)};
   if (pose==='victory') return {frame:11,dx:0,lift:0};
@@ -83,15 +84,16 @@ export function samplePose(id,pose,t,stride=0) {
     return {frame:[0,1,2,3,2,1][Math.floor(cycle*6)],dx:0,lift:mage ? .02*(1-Math.cos(cycle*tau)) : 0};
   }
   if (pose==='special' || pose==='slash') {
-    const leap = pose==='special' && !bow;
+    const leap = pose==='special';
     const air = arc((t-.12)/.55);
     const frame = t<.1 ? 4 : t<.22 ? 5 : leap && t<.42 ? 9 : t<.76 ? 10 : t<.9 ? 6 : 7;
     const step = smooth((t-.15)/.32)-smooth((t-.71)/.29);
-    return {frame,dx:step*(bow ? .035:mage ? .079:.155),lift:leap ? air*(mage ? .135:.172) : 0};
+    return {frame,dx:step*(bow ? .035 : mage ? .079 : .155),
+      lift:leap ? air*(bow ? .083 : mage ? .135 : .172) : 0};
   }
-  const frame = t<.18 ? 4 : t<(bow ? .47:.32) ? 5 : t<.74 ? 6 : 7;
+  const frame = t<.18 ? 4 : t<(bow ? .47 : .32) ? 5 : t<.74 ? 6 : 7;
   const step = smooth((t-.19)/.23)-smooth((t-.57)/.43);
-  return {frame,dx:step*(bow ? .02:mage ? .053:.093),lift:mage ? .04*arc(t):0};
+  return {frame,dx:step*(bow ? .02 : mage ? .053 : .093),lift:mage ? .04*arc(t) : 0};
 }
 
 export function paintPose(c,id,{x,y,height,pose,t,stride}) {
@@ -99,7 +101,7 @@ export function paintPose(c,id,{x,y,height,pose,t,stride}) {
   const image = sheets.get(running ? 'stride' : id)?.image;
   if (!image) return false;
   const {frame,dx,lift} = samplePose(id,pose,t,stride);
-  const [u,v,w,h,pivot=w*.59,ref=id==='arcanist'?318:300] = (running ? strides : poses)[id][frame];
+  const [u,v,w,h,pivot=w*.59,ref=id==='arcanist' ? 318 : 300] = (running ? strides : poses)[id][frame];
   const scale = height/ref;
   const left = x+height*dx-pivot*scale;
   const top = y-height*lift-(running ? ref : h)*scale;

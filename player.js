@@ -7,7 +7,8 @@ import { paintPose, warmPoses } from './poses.js';
 const draw = { vanguard:drawRunner, arcanist:drawArcanist, ranger:drawRanger };
 export function drawHero(ctx,id,state) {
   id = heroFor(id).id;
-  if (!paintPose(ctx,id,state)) draw[id](ctx,state);
+  if (paintPose(ctx,id,state)) return;
+  draw[id](ctx,state.pose==='leap' ? {...state,pose:'run'} : state);
 }
 
 // Sprite atlas coordinates for the top, bottom and walkable surface.
@@ -95,6 +96,7 @@ export function createPlayer(ground, actor, motion) {
       if (layer.height !== Math.round(height*dpr)) layer.height = Math.round(height*dpr);
       layer.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
     }
+    c.imageSmoothingQuality = 'medium';
     base.clearRect(0,0,width,height);
     rig = heroPlacement(w,height,hero.id);
     const {x,y,height:s} = rig;
@@ -147,6 +149,9 @@ export function createPlayer(ground, actor, motion) {
     if (!motion()) return;
     const next = miss ? 'hurt' : special ? 'special' : 'attack';
     finishing = !!final;
+    // A rune can land just after a charged strike. Keep the hero airborne
+    // through both casts instead of restarting a leap in mid-flight.
+    if (next==='special' && pose==='special' && performance.now()-start<285) return;
     if (next==='attack' && pose!=='idle' && pose!=='entrance') {
       queued = true;
     } else {

@@ -493,7 +493,7 @@ function travel(c,w,h,ms,scene) {
   // cells need filtering on small displays to prevent shimmering outlines.
   c.imageSmoothingEnabled = true;
   drawHero(c,hero.id,{x,y:feet,height:size,stride:distance*cycles,
-    pose: distance<1 ? 'run' : land<1 ? 'land' : 'slash', t:land<1 ? land : slash});
+    pose: lift>size*.105 ? 'leap' : distance<1 ? 'run' : land<1 ? 'land' : 'slash', t:land<1 ? land : slash});
   if (hero.id==='vanguard' && slash>.29 && slash<.82) {
     c.save();
     c.translate(x+size*.14,floor-size*.57);
