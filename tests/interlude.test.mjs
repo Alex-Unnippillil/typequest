@@ -1,3 +1,4 @@
+import { sceneKey } from '../preload.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -110,12 +111,12 @@ test('saved preferences from earlier versions inherit the new defaults', t => {
   assert.deepEqual([p.autoNext,p.cutscenes,p.sound,p.level],[true,true,false,18]);
 });
 
-test('both route sheets have four panoramic strips and sound cues stay inside the shot',()=>{
-  for (const id of [0,1]) {
-    const image = readFileSync(new URL('../assets/road-'+id+'.webp',import.meta.url));
+test('travel uses the destination panoramas and sound cues stay inside the shot',()=>{
+  for(let i=0;i<64;i++) {
+    const image = readFileSync(new URL('../assets/'+sceneKey(i)+'.webp',import.meta.url));
     assert.equal(image.toString('ascii',8,16),'WEBPVP8 ');
-    assert.equal(image.readUInt16LE(26),1086);
-    assert.equal(image.readUInt16LE(28),1448);
+    assert.equal(image.readUInt16LE(26),i<2 ? 2172 : 1774);
+    assert.equal(image.readUInt16LE(28),i<2 ? 724 : 887);
   }
   for (const [ms] of cues) assert.ok(ms>0 && ms<duration);
 });

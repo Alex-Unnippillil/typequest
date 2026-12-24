@@ -1,5 +1,6 @@
 import { createVista } from './living-world.js';
-import { stageSheet, worldSheet } from './preload.js';
+import { panorama, surface } from './panorama.js';
+import { stageSheet } from './preload.js';
 
 // Reading order within each sheet, with the weather and spell palette for each stop.
 const places = [
@@ -77,87 +78,74 @@ const places = [
   ['The Cape of Hope', 'spores', '#fddd67', '#ff9fcb'],
 ];
 
-// Frame the panorama beyond the fixed traveller on the left of the
-// original plates. Animated heroes occupy a separate foreground layer.
 export const worldName = index => places[index][0];
 
 export function createScenery(canvas, backdrop) {
   const context = canvas.getContext('2d');
   const vista = createVista(canvas);
-  let current = -1, magic;
-  let sheet = -1;
-  let artwork;
-  let drawn = '';
-  let activeTheme = '';
+  const bounds = canvas.parentElement;
+  let current = -1, magic, artwork, legacy, drawn, activeTheme;
 
   function render() {
-    const w = canvas.clientWidth;
-    const h = canvas.clientHeight;
+    const w = bounds.clientWidth || canvas.clientWidth;
+    const h = bounds.clientHeight || canvas.clientHeight;
     if (!w || !h || current < 0) return;
-    const {image, loaded} = artwork;
-    const geometry = [current, w, h].join('/');
-    const stamp = geometry + '/' + loaded;
+    const {image, loaded, failed} = artwork;
+    const ratio = window.devicePixelRatio || 1;
+    const geometry = [current,w,h,ratio].join('/');
+    const quality = loaded ? legacy ? 'fallback' : 'hd' : failed ? 'missing' : 'loading';
+    const stamp = geometry + '/' + quality;
     if (drawn === stamp) return;
     drawn = stamp;
-
-    const [, weather, color, secondary] = places[current];
-    const columns = sheet < 2 ? 1 : 2;
-    const cell = current % (columns * 4);
-    const cellWidth = loaded ? image.naturalWidth / columns : columns === 1 ? 1086 : 768;
-    const cellHeight = loaded ? image.naturalHeight / 4 : columns === 1 ? 362 : 256;
-
-
-    // Crop inside every edge to hide the small variations in painted seams
-    // and to leave a buffer for colour bleed from WebP chroma subsampling.
-    const margin = 5;
-    const start = Math.round(cellWidth*.307);
-    const fullW = cellWidth - margin - start;
-    const fullH = cellHeight - 2 * margin;
-    const sw = Math.max(1, Math.round(Math.min(fullW, fullH * w / h)));
-    const sh = Math.max(1, Math.round(Math.min(fullH, fullW * h / w)));
-    const left = start + Math.round((fullW-sw)*.46);
-    const top = margin + Math.round((fullH-sh)*.37);
-
+    canvas.dataset.scene = quality;
+    const {padX,padY,width,height,pixelsX,pixelsY} = surface(w,h,ratio);
+    const source = loaded ? image : current<2
+      ? {naturalWidth:2172,naturalHeight:724} : {naturalWidth:1774,naturalHeight:887};
+    const crop = panorama(current,source,width,height,legacy && loaded);
+    const {sx,sy,sw,sh,left,top,cellWidth,cellHeight} = crop;
+    if (canvas.style) Object.assign(canvas.style,{
+      width:width+'px',height:height+'px',left:-padX+'px',top:-padY+'px'
+    });
     if (loaded && context) {
-      const sx = (cell % columns) * cellWidth + left;
-      const sy = Math.floor(cell / columns) * cellHeight + top;
-      // Upscale by whole pixels first, then let CSS fit the final fractional
-      // scale. This keeps small pixel details crisp without uneven pixel widths.
-      const zoom = Math.min(3, Math.max(1, Math.ceil(w / sw)));
-      if (canvas.width!==sw*zoom) canvas.width = sw*zoom;
-      if (canvas.height!==sh*zoom) canvas.height = sh*zoom;
-      context.imageSmoothingEnabled = false;
-      context.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+      canvas.dataset.sourceWidth = String(cellWidth);
+      if (canvas.width!==pixelsX) canvas.width = pixelsX;
+      if (canvas.height!==pixelsY) canvas.height = pixelsY;
+      context.imageSmoothingEnabled = true;
+      context.imageSmoothingQuality = 'high';
+      context.drawImage(image,sx,sy,sw,sh,0,0,pixelsX,pixelsY);
     } else {
-      context?.clearRect(0, 0, canvas.width, canvas.height);
+      delete canvas.dataset.sourceWidth;
+      context?.clearRect(0,0,canvas.width,canvas.height);
     }
-
-    // Loading a sheet should not erase spells fired while it was in transit.
+    const [,weather,color,secondary] = places[current];
+    vista?.configure(current,w,h,left,top,sw,sh,cellWidth,cellHeight,weather,padX,padY,legacy);
+    // Re-register landmarks after decode without cancelling in-flight casts.
     if (activeTheme === geometry) return;
     activeTheme = geometry;
-    vista?.configure(current,w,h,left,top,sw,sh,cellWidth,cellHeight,weather);
-    backdrop.level(current, {
-      color, secondary, weather, magic, vista,
-      x:.19, y:.44,
-    });
+    backdrop.level(current,{color,secondary,weather,magic,vista,x:.19,y:.44});
   }
 
-  function level(index, spells) {
-    magic = spells;
-    if (current === index) backdrop.reset();
-    current = index;
-    sheet = worldSheet(index);
-    const entry = stageSheet('world',index);
+  function select(entry, fallback) {
+    legacy = fallback;
     if (artwork !== entry) {
       artwork = entry;
-      if (!entry.loaded) entry.ready.then(() => {
-        if (entry === artwork) render();
+      if (!entry.loaded) entry.ready.then(ok => {
+        if (entry !== artwork) return;
+        if (!ok && !fallback) select(stageSheet('legacy',current),true);
+        else render();
       });
     }
     render();
   }
 
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(render).observe(canvas);
-  else window.addEventListener('resize', render);
+  function level(index,spells) {
+    magic = spells;
+    if (current===index) backdrop.reset();
+    current = index;
+    select(stageSheet('world',index),false);
+  }
+
+  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(render).observe(bounds);
+  window.addEventListener('resize',render);
   return { level };
 }

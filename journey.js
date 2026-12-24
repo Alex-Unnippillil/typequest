@@ -1,3 +1,5 @@
+import { stageSheet, sceneKey } from './preload.js';
+import { panorama } from './panorama.js';
 import { storyAt } from './chronicle.js';
 import { drawHero } from './player.js';
 import { heroFor } from './heroes.js';
@@ -15,20 +17,7 @@ const gold = '#ffcc64', ivory = '#fff6ce', night = '#0a0919';
 
 let route;
 export function warmRoute(index) {
-  const sheet = Math.floor(index / 32);
-  if (route?.sheet === sheet && !route.failed) return;
-  const image = new Image();
-  const asset = route = {image,sheet};
-  image.fetchPriority = 'low';
-  image.decoding = 'async';
-  image.onload = async () => {
-    try {
-      await image.decode?.();
-      asset.ready = true;
-    } catch { asset.failed = true; }
-  };
-  image.onerror = () => { asset.failed = true; };
-  image.src = new URL('./assets/road-' + sheet + '.webp', import.meta.url);
+  route = stageSheet('world',index,true);
 }
 
 function path(c, color, ...points) {
@@ -272,13 +261,14 @@ function victory(c, w, h, ms, scene) {
 // starfield for the whole shot, so a slow request cannot pop into view.
 function horizon(c, w, top, height, index, progress, sheet, color) {
   if (sheet) {
-    const [y,h] = bands[Math.floor(index/8)];
-    const sw = sheet.naturalWidth-6;
-    const scale = max(height/h,w*1.22/sw);
-    const crop = w/scale, tall = height/scale;
-    const focus = .22 + .22*frac(index*.618) + progress*.29;
-    c.imageSmoothingEnabled = false;
-    c.drawImage(sheet,3+(sw-crop)*focus,y+(h-tall)*.48,crop,tall,0,top,w,height);
+    const focus = .23+.18*frac(index*.618)+progress*.29;
+    // Leave room for tracking even on ultra-wide displays, with no
+    // additional transfer or decode before the handoff to combat.
+    const {sx,sy,sw,sh} = panorama(index,sheet,w,height,false,focus);
+    const scale = .86;
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(sheet,sx+sw*(1-scale)*focus,sy+sh*(1-scale)*.4,sw*scale,sh*scale,0,top,w,height);
   } else {
     beam(c,w*.58,top+height*.75,height,color);
     c.fillStyle = ivory;
@@ -385,10 +375,6 @@ function crest(c, x, y, r, t, magic, fade) {
   magic.draw(c,t,false,0);
   c.restore();
 }
-
-// Top and height of each landscape, omitting the seams in both atlases.
-const bands = [[3,354],[365,352],[726,354],[1090,355],
-               [3,354],[365,352],[729,351],[1092,353]];
 
 // Chapter landmarks pass between the far skyline and the runner. Choose
 // positions from the destination so they stay stable when frames are dropped.
@@ -596,7 +582,7 @@ function travel(c,w,h,ms,scene) {
   c.translate(w*.5*(1-zoom),(floor-size*.43)*(1-zoom));
   c.scale(zoom,zoom);
   if (scene.image === undefined) {
-    scene.image = route?.ready && route.sheet===Math.floor(index/32) ? route.image : null;
+    scene.image = route?.loaded && route.key===sceneKey(index) ? route.image : null;
   }
   horizon(c,w,top,height,index,travel*.8+progress*.2,scene.image,magic.color);
   procession(c,w,floor,size,index,progress,travel);

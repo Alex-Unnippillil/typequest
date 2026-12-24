@@ -11,77 +11,77 @@ const gold = '#fff1ad', blue = '#b2faff', pink = '#ffc0ee', ice = '#f0fcff';
 // Air traffic, light source and optional secondary feature. Each row follows
 // the corresponding world sheet in reading order.
 const scenes = [
-  [hawks,221,70,gold, colosseum,265,78,97],
-  [doves,180,13,ice, falls,226,30,11,53],
-  [lamps,282,37,pink, water,295,112,90],
-  [gulls,140,71,gold, water,246,116,107],
-  [ravens,304,2,blue, beacon,377,38,13],
-  [planets,314,47,gold, beacon,184,126,12],
-  [butterflies,161,25,gold, water,242,116,44],
-  [kites,266,24,'#ffcf81'],
+  [hawks,145,66,gold, colosseum,157,73,141],
+  [doves,114,58,ice, falls,194,68,16,66],
+  [lamps,134,18,pink, water,225,117,116],
+  [gulls,147,76,gold, water,149,119,55],
+  [ravens,305,20,blue, falls,258,95,25,49],
+  [planets,225,56,gold, beacon,103,79,10],
+  [butterflies,355,67,gold, water,262,119,101],
+  [kites,140,36,'#ffcf81'],
 
-  [lamps,212,62,gold, water,213,106,67],
-  [kites,266,13,gold],
-  [airships,196,24,gold, plume,312,50,24],
-  [doves,209,50,gold, beacon,343,27,23],
-  [ravens,248,4,'#b0cbff', water,209,127,64],
-  [butterflies,192,11,blue, falls,308,27,43,92],
-  [airships,396,20,ice, beacon,335,81,13],
-  [lamps,210,52,pink, water,276,126,45],
+  [lamps,214,75,gold, water,225,123,99],
+  [kites,226,91,gold],
+  [airships,201,39,gold, plume,290,49,19],
+  [doves,227,27,gold, beacon,225,9,10],
+  [ravens,236,74,'#b0cbff', water,227,126,96],
+  [butterflies,223,22,blue, falls,235,34,20,76],
+  [airships,353,21,ice, water,201,116,101],
+  [lamps,337,51,pink, water,224,117,51],
 
-  [hawks,231,2,gold, water,396,107,43],
-  [planets,254,43,blue, beacon,347,58,7],
-  [gulls,276,4,blue, beacon,323,15,10],
-  [butterflies,194,9,ice, falls,288,100,82,38],
-  [kites,154,68,gold],
-  [hawks,139,64,'#ffc970'],
-  [lamps,157,51,gold, water,182,100,45],
-  [doves,139,9,ice, water,259,124,105],
+  [hawks,237,14,gold, water,267,112,65],
+  [planets,159,35,blue, beacon,264,66,6],
+  [gulls,243,8,gold, water,254,125,129],
+  [butterflies,117,29,ice, falls,251,64,9,65],
+  [kites,224,21,gold],
+  [hawks,56,63,'#ffc970'],
+  [lamps,123,53,gold, water,220,117,65],
+  [doves,269,13,ice, water,226,111,111],
 
-  [doves,353,34,blue, falls,224,99,13,25],
-  [butterflies,125,7,gold, plume,399,51,14],
-  [lamps,211,25,'#abccff', beacon,344,45,12],
-  [kites,169,62,'#ffbb7f', water,170,103,39],
-  [gulls,206,8,ice, water,171,85,35],
-  [gulls,263,3,blue, plume,347,22,21],
-  [airships,337,27,'#ffe098', water,248,128,97],
-  [butterflies,222,17,pink, water,306,109,100],
+  [doves,226,29,blue, beacon,226,118,9],
+  [butterflies,93,50,gold, plume,230,29,9],
+  [lamps,215,70,'#ffdd98', beacon,215,34,6],
+  [kites,122,63,'#ffbb7f', water,230,115,95],
+  [gulls,204,12,ice],
+  [gulls,301,67,blue, water,231,112,93],
+  [airships,218,59,'#ffe098', water,204,128,77],
+  [butterflies,222,57,pink, falls,225,83,8,27],
 
-  [hawks,176,9,gold],
-  [ravens,348,31,blue, water,301,112,90],
-  [planets,299,57,gold, beacon,194,61,18],
-  [lamps,417,47,gold, water,283,103,105],
-  [ravens,186,23,ice, plume,271,56,16],
-  [butterflies,260,68,pink, plume,373,80,18],
-  [airships,318,40,gold, beacon,244,92,17],
-  [hawks,289,21,ice, falls,353,64,29,61],
+  [hawks,142,17,gold],
+  [ravens,390,16,blue, water,248,121,77],
+  [lamps,207,64,gold],
+  [lamps,301,45,gold, water,227,118,85],
+  [ravens,152,33,ice, beacon,240,95,12],
+  [butterflies,231,102,'#cdff86', plume,232,67,8],
+  [airships,225,46,gold, beacon,225,102,11],
+  [hawks,292,39,ice],
 
-  [doves,152,4,gold, falls,416,67,17,42],
-  [hawks,133,57,gold, water,200,121,47],
-  [butterflies,152,9,gold],
-  [lamps,187,24,pink, falls,393,87,26,39],
-  [gulls,140,79,gold, beacon,339,17,32],
-  [planets,325,44,'#b6cbff', beacon,264,81,12],
-  [doves,162,12,pink, falls,322,88,29,20],
-  [hawks,145,0,gold],
+  [doves,227,111,gold],
+  [hawks,403,83,gold],
+  [butterflies,222,19,gold],
+  [lamps,208,78,pink, water,235,120,86],
+  [gulls,368,109,gold, beacon,226,12,19],
+  [planets,391,20,'#b6cbff', beacon,221,52,9],
+  [doves,229,78,pink, falls,223,83,34,31],
+  [hawks,82,14,gold],
 
-  [lamps,346,22,'#e4d8ff', water,273,118,95],
-  [butterflies,174,12,gold, water,260,103,61],
-  [gulls,157,85,gold, water,182,104,43],
-  [airships,139,63,gold, water,202,86,50],
-  [butterflies,260,65,blue, falls,301,65,14,27],
-  [butterflies,219,15,pink, beacon,380,81,17],
-  [kites,200,20,gold],
-  [ravens,259,31,'#ff624c'],
+  [lamps,163,28,'#e4d8ff', water,225,125,93],
+  [butterflies,135,54,gold, falls,129,118,24,18],
+  [gulls,265,89,gold, water,348,116,41],
+  [airships,130,59,gold, water,186,120,81],
+  [butterflies,226,120,blue, falls,227,35,9,84],
+  [butterflies,224,105,pink, water,220,132,77],
+  [kites,227,123,gold],
+  [ravens,167,34,'#ff624c', beacon,331,18,8],
 
-  [gulls,150,12,ice, water,332,110,80],
-  [butterflies,275,19,pink, falls,321,95,6,21],
-  [planets,250,17,'#ffb2dc'],
-  [gulls,174,4,blue, falls,374,45,14,43],
-  [lamps,127,40,gold, water,199,117,55],
-  [planets,216,36,gold],
-  [hawks,139,91,gold, plume,337,103,32],
-  [gulls,236,3,gold, water,402,96,38],
+  [gulls,250,9,ice],
+  [butterflies,225,66,pink, falls,226,71,27,49],
+  [planets,112,31,'#ffb2dc'],
+  [gulls,217,33,blue, falls,60,28,9,90],
+  [lamps,243,65,gold, water,243,115,55],
+  [planets,227,27,gold],
+  [hawks,59,112,gold, plume,224,110,27],
+  [gulls,80,73,gold, water,220,112,119],
 ];
 
 // A prepainted soft spot is shared between fire, cloud, trail and ripple
@@ -125,30 +125,19 @@ function beacon(s,x,y,d) {
 }
 
 function colosseum(s,x,y,d) {
-  // Follow the two painted tracks of Rome's celestial clock. Restrict each
-  // spark to the part of the dial above the amphitheatre's stone wall.
-  const cx = x+d*.462, cy = y-d*.226;
-  for (let i=0;i<2;i++) {
-    const r = d*(i ? .674 : .9);
-    const a = PI+cycle(s.wind*.18+i*.37)*PI;
-    for (let j=0;j<12;j++) {
-      const at = a+(i ? 1 : -1)*.016*j;
-      const gx = cx+r*cos(at), gy = cy+r*sin(at);
-      if (gy > cy || (gx>x && gy>cy-d*(.09+.23*sin((gx-x)/d*PI)))) continue;
-      const size = d*.092*(1-j/12);
-      light(s,gx,gy,size,size,1-j/12);
-      if (!j) {
-        light(s,gx,gy,size*3,size*.14,.9);
-        light(s,gx,gy,size*.14,size*1.65,.87);
-      }
+  // Three tiers of torches follow the curved face of the amphitheatre.
+  // An input wave lights the arches in sequence as it crosses Rome.
+  for (let i=0;i<13;i++) {
+    const u = .5+.46*sin((i-6)*.22);
+    const px = x+d*u, arch = Math.pow((u-.57)*2,2);
+    const crest = s.front.sample(px/s.w);
+    const r = d*(.062+.036*abs(crest))*(1-arch*.34);
+    for (let row=0;row<3;row++) {
+      const fire = min(1,.43+.17*sin(i*27+row*6+s.t*5)+.19*s.bright+.44*abs(crest));
+      const py = y+d*((row-1)*.092+.065*arch);
+      light(s,px,py,r,r*(1.36+crest*.62),fire);
+      if (crest>.23) light(s,px,py,r*.25,r*2.1,crest);
     }
-  }
-  for (let i=0;i<12;i++) {
-    const u = (i/12)**1.35;
-    const crest = s.front.sample((x+d*u)/s.w);
-    const r = d*(.053+.058*u+.029*abs(crest));
-    const fire = min(1,.38+.17*sin(i*27+s.t*4)+.3*s.bright+.32*abs(crest));
-    light(s,x+d*u,y+d*.048*(1-u)**3-.057*r*crest,r,r*(1.42+crest*.91),fire);
   }
 }
 
@@ -450,33 +439,32 @@ export function createVista(plate) {
   plate.after(layer);
   const front = createFront();
   const s = { c, front };
-  let last, focus, feature, zoom;
+  let last, focus, feature;
   let px, py, fx, fy, d, drop;
-  function configure(index,w,h,left,top,sw,sh,cellW,cellH,weather) {
+  function configure(index,w,h,left,top,sw,sh,cellW,cellH,weather,padX=0,padY=0,legacy=false) {
     const [move,x,y,ink,spot,a,b,span,rise] = scenes[index];
     const scale = min(1.75, window.devicePixelRatio || 1, Math.sqrt(850000/(w*h)));
     const width = Math.round(w*scale), height = Math.round(h*scale);
     if(layer.width!==width) layer.width = width;
     if(layer.height!==height) layer.height = height;
     c.setTransform(width/w,0,0,height/h,0,0);
-    const dx = cellW*w/sw/450, dy = cellH*h/sh/150;
-    const toX = x => x*dx-left*w/sw;
-    const toY = y => y*dy-top*h/sh;
+    const dx = (w+2*padX)/sw, dy = (h+2*padY)/sh;
+    const toX = x => (x*cellW/450-left)*dx-padX;
+    const toY = y => (y*cellH/150-top)*dy-padY;
     px = toX(x);
     py = toY(y);
     if (spot) {
       fx = toX(a);
       fy = toY(b);
-      d = span*dx;
-      drop = rise*dy;
+      d = span*cellW/450*dx;
+      drop = rise*cellH/150*dy;
     }
     Object.assign(s,{ index, ink, weather, w,h, u:max(.53,min(1.7,w/1080,h/380)) });
     focus = move;
-    feature = spot;
+    feature = legacy ? null : spot;
   }
   function reset() {
     last = null;
-    zoom = 0;
     front.reset();
     s.wind = s.sway = s.charge = s.bright = s.counter = 0;
     c.clearRect(0,0,s.w,s.h);
@@ -496,18 +484,19 @@ export function createVista(plate) {
     // typing with a gentle push, returning smoothly when the player rests.
     s.charge += (min(1,abs(gust)*.85)-s.charge)*(1-exp(-dt*5));
     s.sway += (.013*gust-s.sway)*(1-exp(-dt*7));
-    zoom += (.015*s.charge+.003*phase-zoom)*(1-exp(-dt*4));
     s.bright = min(1,s.charge+.12*phase);
     s.counter += (Number(gust<-.05)-s.counter)*(1-exp(-dt*9));
     s.wind += dt*(1+.78*s.charge+.09*phase);
-    const tx = (.009*sin(t*.37+index)+.22*s.sway)*w;
-    const ty = (.006*cos(t*.46+index)-.004*s.charge)*h;
-    const scale = 1.033+zoom;
-    plate.style.transform = 'translate('+tx.toFixed(2)+'px,'+ty.toFixed(2)+'px) scale('+scale.toFixed(5)+')';
+    // The plate has a painted safety margin. Move it by whole device
+    // pixels so fine outlines never swim under a fractional zoom.
+    const ratio = window.devicePixelRatio || 1;
+    const snap = n => Math.round(n*ratio)/ratio;
+    const tx = snap(w*max(-.02,min(.02,.009*sin(t*.37+index)+.22*s.sway)));
+    const ty = snap((.006*cos(t*.46+index)-.004*s.charge)*h);
+    plate.style.transform = 'translate('+tx+'px,'+ty+'px)';
     c.clearRect(0,0,w,h);
     c.save();
-    c.translate(tx+(1-scale)*w*.5,ty+(1-scale)*h*.5);
-    c.scale(scale,scale);
+    c.translate(tx,ty);
     sunlight(s,px,py,s.ink);
     feature?.(s,fx,fy,d,drop);
     if (focus===planets) focus(s,px,py);

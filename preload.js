@@ -1,9 +1,14 @@
 import { sprites } from './frames.js';
 
-// The first chapter uses two four-scene panoramas. All other sheets have
-// eight frames. Keep only the current and one neighboring sheet per kind.
-export const worldSheet = index => index < 8 ? Math.floor(index / 4) : 1 + Math.floor(index / 8);
-const sheets = { world: {}, boss: {}, land: {} };
+// The first two panoramas stand alone. Subsequent levels share one
+// wide WebP per pair. The old sheets remain a cold fallback only.
+const pad = n => String(n).padStart(2, '0');
+export function sceneKey(index) {
+  const start = index - index % 2 + 1;
+  return 'scenes/' + (index < 2 ? pad(index+1) : pad(start) + '-' + pad(start+1));
+}
+const worldSheet = index => index < 8 ? Math.floor(index / 4) : 1 + Math.floor(index / 8);
+const sheets = { world: {}, boss: {}, land: {}, legacy: {} };
 
 function load(key, priority) {
   const image = new Image();
@@ -36,7 +41,8 @@ function load(key, priority) {
 // decoded sheet immediately or watch its shared promise on a cold start.
 export function stageSheet(kind, index, ahead = false) {
   const slots = sheets[kind];
-  const key = kind + '-' + (kind === 'world' ? worldSheet(index) : Math.floor(index / 8));
+  const key = kind === 'world' ? sceneKey(index) : kind === 'legacy'
+    ? 'world-' + worldSheet(index) : kind + '-' + Math.floor(index / 8);
   const entry = [slots.active, slots.neighbor].find(item => item?.key === key && !item.failed)
     ?? load(key, ahead ? 'low' : 'high');
   if (entry !== slots.active) {
@@ -53,7 +59,7 @@ export function stageSheet(kind, index, ahead = false) {
 export async function warmStage(index) {
   if (!Number.isInteger(index) || index < 0 || index >= sprites.length) return false;
   try {
-    const ready = await Promise.all(Object.keys(sheets).map(kind => stageSheet(kind, index, true).ready));
+    const ready = await Promise.all(['world', 'boss', 'land'].map(kind => stageSheet(kind, index, true).ready));
     return ready.every(Boolean);
   } catch {
     // A prefetch failure must never block the next round.
