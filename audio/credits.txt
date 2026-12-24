@@ -1,0 +1,6 @@
+TypeQuest sound effects
+
+The press.wav audio sprite contains original keyboard and interface sound effects
+generated with OpenAI Sound for TypeQuest. The recordings were cut into individual
+cues, filtered to remove low rumble, faded, level matched and converted to mono
+PCM at 24 kHz. Each keystroke uses one of three separate mechanical key recordings.
