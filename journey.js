@@ -1,3 +1,4 @@
+import { storyAt } from './chronicle.js';
 import { drawHero } from './player.js';
 import { heroFor } from './heroes.js';
 import { projectile } from './techniques.js';
@@ -73,6 +74,143 @@ function sparks(c, x, y, size, t, color) {
   c.restore();
 }
 
+// A folded page with two pleats per wing. The far wing leads on each
+// downstroke. Colour from the next seal catches the shaded paper.
+function crane(c,x,y,r,phase,fold,tilt,color) {
+  c.save();
+  c.translate(x,y);
+  c.rotate(tilt);
+  c.scale(r,r);
+  beam(c,0,0,1.6,'#ffb745');
+  if (fold<1) {
+    c.save();
+    c.scale(1-fold,1-fold*.82);
+    c.rotate(phase*.13);
+    path(c,ivory,-.61,-.78,.34,-.78,.61,-.52,.61,.78,-.61,.78);
+    path(c,gold,.34,-.78,.34,-.52,.61,-.52);
+    c.fillStyle = '#a26338';
+    for (let j=0;j<5;j++) c.fillRect(-.42,j*.18-.36,j===4 ? .44 : .83,.064);
+    c.restore();
+  }
+  if (!fold) { c.restore(); return; }
+  c.scale(fold,fold);
+  for (const near of [false,true]) {
+    const stroke=sin(phase+(near ? 0 : .75));
+    const tipX=(near ? -.68 : .19)-.14*cos(phase);
+    const tipY=-.24-.82*stroke+(near ? .23 : -.18);
+    if (near) {
+      // A pointed tail, long neck, and folded beak.
+      path(c,gold,-1.22,-.32,.15,.13,-.3,.17);
+      path(c,ivory,-1.22,-.32,-.25,-.064,.23,.13);
+      path(c,'#ffdb92',-.5,-.064,.61,-.12,.13,.27);
+      path(c,'#fffef0',-.12,.15,.79,-.59,.44,.091,.13,.27);
+      path(c,gold,.79,-.59,1.02,-.22,.67,-.37);
+    }
+    path(c,near ? '#fffef0' : gold,-.38,-.02,tipX,tipY,.18,.17);
+    path(c,near ? '#ffca67' : color,-.13,.08,tipX,tipY,.18,.17);
+    path(c,near ? color : '#a35f45',.03,.12,tipX,tipY,.18,.17);
+  }
+  c.restore();
+}
+
+// The loose page folds on the way up, sails ahead of the traveller and
+// dives into the seal at the instant of impact. A new chapter brings a
+// flock of pages from the book. All positions use the shared film clock.
+function delivery(c,shot,ms,index,color) {
+  const {top,height,target,cy,size} = shot;
+  const t=span(ms,940,2410);
+  if (!t || t>=1) return;
+  const fold=smooth(span(ms,1200,1510));
+  const dive=smooth(span(ms,2000,2410));
+  const phase=tau*(t*3.7+index*.0625);
+  const start=size*.25;
+  const x=start+(target-start)*(1-(1-t)**1.62);
+  const air=top+height*(.28+.25*(1-fold)+.024*cos(phase));
+  const y=air+(cy-air)*dive;
+  const r=size*(.182-.061*fold)*(1-dive*.9);
+  const pitch=.14*cos(phase)-.29*(1-fold)+1.12*dive;
+  c.save();
+  c.globalAlpha=smooth(span(ms,950,1190));
+  if (index%8===0) {
+    for (let j=0;j<7;j++) {
+      const u=span(ms,963+64*j,1950+j*58);
+      if (!u || u===1) continue;
+      const k=sin(u*PI);
+      const y=top+height*(.38+.038*j-.22*k);
+      crane(c,target*(1.27*u-.14),y,r*(.38+j*.027)*k,phase+j*.5,
+        smooth(span(u,.09,.55)),(u-.5)*.66,color);
+    }
+  }
+  // A brief ribbon breaks into ink glints behind the wing.
+  for (let i=1;i<22;i++) {
+    const u=i/22;
+    const s=size*(1-u)*.021;
+    const px=x-u*size*.93;
+    const py=y+size*(u*(.09-dive*.61)+sin(phase-5*u)*u*.092);
+    path(c,i%3 ? gold : ivory,px-s*2,py,px,py-s,px+s,py,px,py+s);
+  }
+  crane(c,x,y,r,phase,fold,pitch,color);
+  c.restore();
+}
+
+// Keep the line readable through the wipe. Short landscapes share the
+// bottom bar with Skip and Lobby, so reserve both corners in that case.
+function frameInset(w,h) { return min(.17*h,max(.11*h,(h-w*.43)/2)); }
+function roomForRoute(w,h,bar) { return bar>=78 || (bar>=65 && w<=700 && h<=480); }
+
+function subtitle(c,w,h,ms,index) {
+  if (ms<=245 || ms>=2500) return;
+  const bar=frameInset(w,h);
+  const stacked=roomForRoute(w,h,bar);
+  const gutter=w>700 && h>480 ? 145 : 89;
+  const limit=stacked ? w*.92 : max(w*.54,w-gutter*2);
+  const y=h-bar*(stacked ? .7 : .51);
+  const size=max(14,min(bar*.245,w*.046,34));
+  c.save();
+  c.translate(w*.5,y);
+  c.globalAlpha=smooth(span(ms,245,490))*(1-smooth(span(ms,2270,2500)));
+  const shade=c.createLinearGradient(0,-size*1.47,0,size*1.47);
+  shade.addColorStop(0,night+'00');
+  shade.addColorStop(.38,night);
+  shade.addColorStop(.62,night);
+  shade.addColorStop(1,night+'00');
+  c.fillStyle=shade;
+  c.fillRect(-w*.5,-size*1.47,w,size*2.94);
+  const text=storyAt(index);
+  lineOfType(c,text,size,0,0,limit,'#fff4d7','500');
+  const d=c.measureText(text).width*.5+size;
+  if (d+size<limit*.5) {
+    for (const sign of [-1,1]) {
+      const x=sign*d, r=size*.151;
+      path(c,gold,x-r,0,x,-r,x+r,0,x,r);
+      path(c,'#d08a4e',x+2*r*sign,-.85,x+size*sign,0,x+2*r*sign,.85);
+    }
+  }
+  c.restore();
+}
+
+function award(c,points,s,ms) {
+  if (!Number.isFinite(points) || ms<135) return;
+  const grow=ease(span(ms,135,405));
+  const unit=max(16,s*.224);
+  const u=unit*.76;
+  const half=unit*3.95;
+  c.save();
+  c.translate(0,s*.84+u*(.48+1.3*(1-grow)));
+  c.globalAlpha*=grow;
+  c.scale(.72+.28*grow,1);
+  const fill=c.createLinearGradient(0,-u,0,u);
+  fill.addColorStop(0,'#fff4bb');
+  fill.addColorStop(1,'#ffb13f');
+  path(c,fill,-half-u,0,-half,-u,half,-u,half+u,0,half,u,-half,u);
+  c.strokeStyle='#75311e';
+  c.lineWidth=max(1,u*.068);
+  c.stroke();
+  lineOfType(c,points.toLocaleString('en-US')+' PTS',unit,0,0,half*1.83,'#3c1724','800');
+  c.restore();
+}
+
+
 function victory(c, w, h, ms, scene) {
   const s = min(w*.145,h*.179);
   const enter = ease(span(ms,0,235));
@@ -108,6 +246,7 @@ function victory(c, w, h, ms, scene) {
   c.rotate(tilt);
   c.globalAlpha = span(ms,70,190);
   lineOfType(c,scene.stats,max(15,s*.2),0,s*.53,w*.9,ivory);
+  award(c,scene.points,s,ms);
   for (let i=0;i<3;i++) {
     const grow = ease(span(ms,95+i*65,255+i*65));
     if (!grow) continue;
@@ -320,7 +459,7 @@ function landmarks(c, w, top, height, index, progress, travel) {
 // Acceleration falls smoothly into the landing. The integral of the
 // braking velocity (1-land)^3 over 290ms gives .0725 of a stride track.
 export function trackingShot(w,h,ms,index) {
-  const top = min(.17*h,max(.11*h,(h-w*.43)/2));
+  const top = frameInset(w,h);
   const height = h-2*top;
   const size = min(height*.455,w*.33);
   const floor = top + height*.868;
@@ -414,13 +553,13 @@ function release(c,hero,x,y,size,t) {
 // lobby and skip buttons. It follows the destination, even on replays.
 function waypoint(c,w,h,bar,index,ms,hero) {
   const stop = index%8;
-  const gap = min(w*.043,bar*.63);
+  const gap = min(w*.043,bar*.63,max(6,(w-226)/9));
   const r = gap*.119;
   const arrive = smooth(span(ms,1270,2360));
   const glow = sin(PI*span(ms,2320,2720));
   const x = (stop-1+arrive)*gap;
   c.save();
-  c.translate(w*.5-gap*3.5,h-bar*.5);
+  c.translate(w*.5-gap*3.5,h-bar*.225);
   c.globalAlpha = smooth(span(ms,1050,1340));
   c.fillStyle = '#5a4254';
   c.fillRect(-gap,-1,gap*9,2);
@@ -487,6 +626,7 @@ function travel(c,w,h,ms,scene) {
       c.fillRect(fx,fy,(1-t)*size*.067,(1-t)*size*.016);
     }
   }
+  delivery(c,shot,ms,index,magic.accent);
   sparks(c,x,floor,size*.35,land,magic.color);
   wake(c,hero,shot);
   // The panorama is deliberately pixelated. The higher resolution combat
@@ -526,7 +666,7 @@ function travel(c,w,h,ms,scene) {
   roadside(c,w,floor,size,travel,Math.floor(index/8));
   c.restore();
   const bar = min(h*.095,w*.12);
-  waypoint(c,w,h,top,index,ms,hero);
+  if (roomForRoute(w,h,top)) waypoint(c,w,h,top,index,ms,hero);
   c.fillStyle = gold;
   c.fillRect(0,top-1,w,1);
   c.fillRect(0,h-top,w,1);
@@ -561,7 +701,7 @@ export function drawJourney(canvas,ms,scene) {
   c.setTransform(ratio,0,0,ratio,0,0);
   c.clearRect(0,0,w,h);
   if (ms<cutAt) victory(c,w,h,ms,scene);
-  if (ms<860) return;
+  if (ms<860) return subtitle(c,w,h,ms,scene.index);
   // The stage changes only while the travelling shot covers every pixel.
   const slice = min(w*.23,h*.65);
   const edge = (w+slice+8)*span(ms,860,cutAt)-3;
@@ -582,4 +722,5 @@ export function drawJourney(canvas,ms,scene) {
     path(c,ivory,x-d,0,x+d,0,x-slice+d,h,x-slice-d,h);
     path(c,gold,x+d*2,0,x+d*2.5,0,x-slice+d*3.4,h,x-slice+d*2.6,h);
   }
+  subtitle(c,w,h,ms,scene.index);
 }

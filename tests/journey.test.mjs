@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { trackingShot, duration } from '../journey.js';
+import { cutAt, drawJourney, trackingShot, duration } from '../journey.js';
 import { procession } from '../procession.js';
+import { storyAt } from '../chronicle.js';
+import { quotes } from '../quotes.js';
 
 test('camera push keeps the landing and unbroken seal in frame, including when the keyboard is open',()=>{
   for (const [w,h] of [[320,620],[390,410],[667,375],[1366,768],[3440,1440]]) {
@@ -62,4 +64,43 @@ test('every chapter moves its scenery independently of the travelling camera',()
     traces.add(first);
   }
   assert.equal(traces.size,8);
+});
+
+test('every destination has its own short caption separate from the source quote',()=>{
+  const captions=quotes.map((_,index)=>storyAt(index));
+  assert.equal(new Set(captions).size,quotes.length);
+  for (const line of captions) {
+    assert.ok(line.length>10 && line.length<=36);
+    assert.ok(line.split(' ').length<=8);
+  }
+  assert.equal(storyAt(-1),'');
+  assert.equal(storyAt(quotes.length),'');
+});
+
+test('the travel caption survives the cut while points stay on the victory banner',t=>{
+  globalThis.devicePixelRatio=1;
+  globalThis.Path2D=class {};
+  t.after(()=>{ delete globalThis.devicePixelRatio; delete globalThis.document; delete globalThis.Path2D; });
+  const labels=[];
+  let depth=0;
+  const gradient=()=>({addColorStop(){}});
+  const ctx=new Proxy({
+    save(){ depth++; }, restore(){ depth--; },
+    createLinearGradient:gradient, createRadialGradient:gradient,
+    fillText(text){labels.push(text);},
+    measureText(text){return {width:text.length*8};},
+  },{get:(o,key)=>o[key] ?? (()=>{})});
+  const canvas=ctx.canvas={clientWidth:320,clientHeight:395,getContext:()=>ctx};
+  globalThis.document={createElement:()=>({getContext:()=>ctx})};
+  const scene={index:8,chapter:'The open road',author:quotes[8].author,
+    magic:{color:'#aabbcc',accent:'#ddeeff',draw(){}},hero:'ranger',image:null,
+    points:11375,verdict:'VICTORY!',stats:'50 WPM',rating:2};
+  for (const ms of [590,1130,1220,1600,2140,2430]) {
+    labels.length=0;
+    drawJourney(canvas,ms,scene);
+    assert.equal(depth,0);
+    assert.equal(labels.filter(line=>line===storyAt(8)).length,1);
+    assert.equal(labels.includes('11,375 PTS'),ms<cutAt);
+    assert.equal(labels.includes(scene.author),ms>=860);
+  }
 });
