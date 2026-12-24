@@ -5,6 +5,7 @@ import { playSound, setSound } from './sounds.js';
 import { createBackdrop } from './backdrop.js';
 import { createScenery, worldName } from './scenery.js';
 import { createBattleView, encounters } from './encounters.js';
+import { sprites } from './frames.js';
 import { Match } from './matches.js';
 
 const $ = selector => document.querySelector(selector);
@@ -365,6 +366,21 @@ function dailyCard() {
     '<span>Daily quest · ' + quotes[i].author + '<small>' + worldName(i) + ' · ' + quotes[i].text.length + ' keys</small></span>' +
     '<b>' + (done ? profile.daily.streak + ' day streak' : '+100 XP') + '</b>' + icon('caret-right') + '</button>';
 }
+// Crop head-and-shoulders previews from the same artwork as the arena.
+// Delay fetching distant chapters until the map scrolls near them.
+function portrait(i) {
+  const [x,y,w,h] = sprites[i];
+  const d = h * .51;
+  const offset = 50 - 100*(x+w/2)/d;
+  return '<span class="bust" aria-hidden="true" style="--glint:' + encounters[i].color + '">' +
+    '<img alt="" loading="lazy" decoding="async" src="./assets/boss-' + Math.floor(i/8) + '.webp" ' +
+    'style="width:' + (100*1536/d) + '%;left:' + offset + '%;top:' + (6-100*y/d) + '%;clip-path:inset(' +
+    (y/10.24) + '% ' + ((1536-x-w)/15.36) + '% ' + ((1024-y-h)/10.24) + '% ' + (x/15.36) + '%)"></span>';
+}
+function opponent(i) {
+  return '<div class="opponent">' + portrait(i) + '<div>' + encounters[i].title +
+    '<small>' + worldName(i) + ' · ' + quotes[i].text.length + ' keys</small></div></div>';
+}
 function levelMap() {
   const rows = quotes.map((item,i) => {
     const best = profile.best[i];
@@ -373,7 +389,7 @@ function levelMap() {
     const band = i % 8 === 0 ? '<div class="chapter">' + icon('shield-star') + (c+1) + ' · ' + chapterNames[c] +
       '<span>' + chapterStars(c) + ' / 24 ' + icon('star-fill') + '</span></div>' : '';
     return band + '<button class="level-row ' + (level === i ? 'selected' : '') + '" data-action="choose" data-level="' + i +
-      '" ' + (locked ? 'disabled' : '') + '><span>' + pad(i+1) + '</span><div>' + item.author +
+      '" ' + (locked ? 'disabled' : '') + '><span>' + pad(i+1) + '</span>' + portrait(i) + '<div>' + item.author +
       '<small>' + worldName(i) + ' · ' + item.text.length + ' HP</small></div>' +
       (best ? '<div class="map-best">' + goldStars(best.stars) + '<small>' + best.wpm + ' WPM</small></div>' : '') +
       icon(locked ? 'lock-simple' : 'caret-right') + '</button>';
@@ -427,7 +443,7 @@ function multiplayer() {
     choice('versus','Versus','Race through the same passage. Fastest time wins.','sword-duotone') +
     choice('coop','Co-op','Split the passage and finish as a team.','users-duotone') +
     playerField() + '<label class="level-select">Starting passage' + chooseLevel(level,'pick') +
-    '</label>' + (location.protocol === 'https:' ?
+    '</label>' + opponent(level) + (location.protocol === 'https:' ?
     '<label class="setting"><span>Direct connection<small>Use WebRTC instead of the encrypted relay</small></span><input type="checkbox" id="direct"' +
     (peer ? ' checked' : '') + '></label>' : '') + button('host','Create room','link-simple','primary full') +
     '<p class="footnote">Keep this tab open. Only invite people you trust. Direct connections may share your IP address.</p>');
@@ -457,8 +473,9 @@ function lobby(reason = '') {
   show('lobby',match.title + ' room', invite + '<div class="online"><i></i> Party · ' + count + ' / ' + maxPlayers +
     (count === maxPlayers ? ' · Full' : '') + '</div><div class="seats">' + seats + '</div>' + options +
     (reason ? '<p id="roomReason"></p>' : '') +
-    '<p class="footnote">' + (mode === 'coop' ? 'Each player types one section. Finish together.' :
-     'Fastest finish wins.') + ' Capitals are optional.</p>' +
+    '<div class="opponent">' + portrait(match.level) + '<div>' + encounters[match.level].title + '<small>' +
+    (mode === 'coop' ? (quotes[match.level].text.length-count+1) + ' shared HP' : 'Fastest finish wins') +
+    ' · Capitals optional</small></div></div>' +
     (host && !sync ? button('start','Start with ' + count + (count === 1 ? ' player' : ' players'),'play-fill','primary full') :
       '<p class="online"><i></i>' + (sync ? 'Synchronizing clocks…' : 'Waiting for the host to start…') + '</p>') +
     button('leave',host ? 'Close room' : 'Leave room','sign-out','plain'),true);
@@ -579,6 +596,7 @@ function act(action, el) {
       selection = action;
       multiplayer();
       $('#pick').value = prior;
+      panel.querySelector('.opponent').outerHTML = opponent(Number(prior));
       $('#nickname').value = name;
       break;
     }
@@ -604,6 +622,10 @@ panel.addEventListener('click',event => {
 });
 panel.addEventListener('change', event => {
   if (event.target.id === 'direct') { peer = event.target.checked; return; }
+  if (event.target.id === 'pick') {
+    panel.querySelector('.opponent').outerHTML = opponent(Number(event.target.value));
+    return;
+  }
   if (event.target.id === 'ranking') return renderRanking();
   const key = event.target.dataset.config;
   if (match?.host && key) return match.configure({[key === 'countdownTime' ? 'countdown' : key]:key === 'mode' ? event.target.value : Number(event.target.value)});

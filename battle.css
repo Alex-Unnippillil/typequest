@@ -106,3 +106,25 @@ body:has(#race:not([hidden])) #landscape:after {
 }
 @keyframes reward-sheet {0%,62%{opacity:0;translate:0 12px}100%{opacity:1;translate:0}}
 @keyframes reward-veil {0%,52%{background:#05051b00;backdrop-filter:blur(0)}100%{background:#060715b8;backdrop-filter:blur(6px)}}
+
+.bust{position:relative;display:block;flex:none;width:43px;height:43px;overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at bottom,var(--glint),#181327 88%);border:1px solid #fff2d935}
+.bust img{position:absolute;height:auto;max-width:none;pointer-events:none}
+.opponent{display:flex;align-items:center;gap:12px;margin-top:12px;line-height:1.25;color:#ffe0a3}
+.opponent small{margin-top:4px}
+.lobby .opponent{background:#141525;padding:8px 12px;border-radius:12px}
+.lobby .level-select{margin-top:9px}
+.multi .choice{padding:14px;margin:10px 0}
+.multi .choice span{font-size:16px}
+.multi .footnote{font-size:13px}
+.level-row{padding:11px 10px}
+.level-row .bust{margin-right:3px}
+@media(min-width:701px){
+  body:has(#race:not([hidden])) #spell{top:32%;max-width:48%;font-size:clamp(15px,1.4vw,26px)}
+}
+@media(max-width:480px){
+  .level-row{gap:8px;padding:10px 4px}
+  .level-row .bust{width:35px;height:35px;margin:0;border-radius:8px}
+  .level-row .map-best .stars{font-size:10px}
+  .level-row .map-best small{font-size:10px}
+  .opponent small{font-size:13px}
+}

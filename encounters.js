@@ -97,4 +97,3 @@ export function createBattleView(backdrop, motion) {
   }
   return { begin, update, guide };
 }
-
