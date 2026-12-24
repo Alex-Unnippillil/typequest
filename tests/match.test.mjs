@@ -184,7 +184,7 @@ test('a split passage cannot replace a full run, and a replay preserves each bes
   assert.equal(profile.best[0].wpm,105);
   const improved = record(profile,{...result,wpm:130,accuracy:92,longest:22},0,40,'versus',true);
   assert.equal(improved.personalBest,true);
-  assert.deepEqual(profile.best[0],{wpm:130,stars:3,streak:68});
+  assert.deepEqual(profile.best[0],{wpm:130,stars:3,streak:68,runes:0});
   assert.equal(profile.unlocked,1);
   assert.equal(profile.wins,1);
   assert.equal(profile.team,1);
