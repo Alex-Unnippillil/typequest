@@ -1,0 +1,121 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createInterlude } from '../interlude.js';
+import { cutAt, duration, cues } from '../journey.js';
+import { loadProfile } from '../profile.js';
+import { Run } from '../engine.js';
+
+// Supply deterministic frame timestamps, including missed frames, without
+// adding a real-time delay to every test.
+function theater(t, paint = () => {}) {
+  const elements = {};
+  const root = { hidden:true, querySelector: selector => elements[selector] ??= { querySelector:() => ({}) } };
+  const start = performance.now();
+  t.mock.method(performance,'now',() => start);
+  let next;
+  globalThis.requestAnimationFrame = cb => { next=cb; return 1; };
+  globalThis.cancelAnimationFrame = () => { next=null; };
+  t.after(() => {
+    delete globalThis.requestAnimationFrame;
+    delete globalThis.cancelAnimationFrame;
+  });
+  const player = createInterlude(root,paint);
+  const log = [];
+  const scene = {prepare:() => log.push('load'), enter:() => log.push('entrance')};
+  return { root, log, player, scene, elements, render:ms => next?.(start+ms) };
+}
+
+test('a seamless handoff creates exactly one fresh, untimed passage', t => {
+  const {root,player,scene,render,log} = theater(t);
+  let run;
+  const prepare = () => { scene.prepare(); run = new Run('Test'); };
+  player.play({...scene,prepare},true);
+  render(240);
+  render(cutAt-1);
+  assert.equal(run,undefined);
+  render(cutAt);
+  render(cutAt+200);
+  render(duration);
+  assert.deepEqual(log,['load','entrance']);
+  assert.equal(run.start,null);
+  assert.equal(root.hidden,true);
+  assert.equal(player.active,null);
+  assert.equal(run.press('T',9000),'key');
+  assert.equal(run.start,9000);
+});
+
+for (const ms of [0,cutAt-10,cutAt+200]) {
+  test('skip at '+ms+' ms loads once and cancels the pending reveal', t => {
+    const {player,scene,render,log} = theater(t);
+    player.play(scene,true);
+    render(ms);
+    player.skip();
+    player.skip();
+    render(duration);
+    assert.deepEqual(log,['load']);
+    assert.equal(player.active,null);
+  });
+}
+
+test('a hidden tab resumes after the whole journey without losing the next passage', t => {
+  const {player,scene,render,log} = theater(t);
+  player.play(scene,true);
+  render(duration+30000);
+  assert.deepEqual(log,['load','entrance']);
+  assert.equal(player.active,null);
+});
+
+test('manual next bypasses the victory banner and cancellation drops stale callbacks', t => {
+  const frames = [];
+  const {player,scene,render,log} = theater(t,(_canvas,ms) => frames.push(ms));
+  player.play(scene,true,true);
+  render(15);
+  assert.ok(frames[0]>800);
+  player.cancel();
+  render(duration);
+  assert.deepEqual(log,[]);
+});
+
+test('reduced motion and renderer failure both leave solo play immediately available', t => {
+  t.mock.method(console,'warn',()=>{});
+  const {player,scene,render,log} = theater(t,() => { throw new Error('No canvas'); });
+  player.play(scene,false);
+  assert.equal(player.active,null);
+  player.play(scene,true);
+  render(50);
+  assert.equal(player.active,null);
+  assert.deepEqual(log,['load','load']);
+});
+
+test('only the room can start the next round, including on a local skip', t => {
+  const {player,scene,render,log,elements,root} = theater(t);
+  for (const motion of [true,false]) {
+    player.play({...scene,party:true},motion);
+    render(cutAt+40);
+    player.skip();
+    render(duration);
+    assert.equal(elements['.waiting'].hidden,false);
+    assert.equal(root.hidden,false);
+    player.cancel();
+    assert.equal(root.hidden,true);
+  }
+  assert.deepEqual(log,[]);
+});
+
+test('saved preferences from earlier versions inherit the new defaults', t => {
+  globalThis.localStorage = {getItem:() => '{"sound":false,"level":18}'};
+  t.after(()=>delete globalThis.localStorage);
+  const p = loadProfile();
+  assert.deepEqual([p.autoNext,p.cutscenes,p.sound,p.level],[true,true,false,18]);
+});
+
+test('both route sheets have four panoramic strips and sound cues stay inside the shot',()=>{
+  for (const id of [0,1]) {
+    const image = readFileSync(new URL('../assets/road-'+id+'.webp',import.meta.url));
+    assert.equal(image.toString('ascii',8,16),'WEBPVP8 ');
+    assert.equal(image.readUInt16LE(26),1086);
+    assert.equal(image.readUInt16LE(28),1448);
+  }
+  for (const [ms] of cues) assert.ok(ms>0 && ms<duration);
+});

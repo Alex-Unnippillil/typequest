@@ -26,14 +26,24 @@ Five passages credit a text, gathering, organization or mission. Their bosses ar
 
 Start typing the first passage. On a phone, tap the text to open the keyboard. Each correct key lights up a letter, adds XP, launches a spell and stirs the weather. A missed key breaks your shield and resets your streak. Type the highlighted character to recover. You can leave Backspace alone.
 
-- **Campaign** unlocks the next passage on completion. Collect 24 stars per chapter. A violet flag on replays tracks your best pace.
+- **Campaign** unlocks the next passage on completion and takes you straight to the next boss. Collect 24 stars per chapter. A violet flag on replays tracks your best pace.
 - **Daily quest** is in the level map and leaderboard. Everyone gets the same passage at midnight UTC. Earn 100 extra XP for the first daily clear and build a streak on consecutive days.
 - **Leaderboard** lets you pick a published time and race a flag moving at that player's average pace. Try to finish before the flag reaches the end. The daily quest and pace races preserve your campaign position.
 - **Versus** gives each player an independent boss with the same HP and passage. Lowest elapsed time wins.
 - **Co-op** divides a quote into sections at word boundaries. All players damage a single shared boss. Its HP equals the total number of assigned keys. Spaces between separate assignments are excluded. The team wins when the last section is complete.
 - **Stats** shows best speed, streaks, perfect passages, wins and recent results. The current browser saves progress and settings.
 
-Press **Esc** to restart a solo run. Press **Enter** on the result screen to continue. Use the speaker button to mute the game. Settings include strict capitals for solo play, animation controls and a pace marker toggle. The game respects the device’s reduced-motion setting.
+### Between bosses
+
+The last key banks your score. A victory banner shows your stars, WPM, accuracy and XP. The knight then crosses one of eight chapter landscapes and cuts through the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
+
+| During a campaign transition | Action |
+| --- | --- |
+| Type the first letter of the next passage | Skip, count the letter and start the timer |
+| Press **Enter**, **Space** or **Esc**, or tap **Skip** | Go to the next passage with the timer at zero |
+| Select **Results** before starting the next passage | Review the last run, retry it, read the source or share a qualifying score |
+
+Turn off **Battle cutscenes** in Settings for immediate transitions. Turn off **Auto-advance** if you prefer to see results after every boss. Daily quests, pace races and the campaign finale keep their results screen. During solo play, **Esc** restarts the current passage. Use the speaker button to mute effects. The game respects the device’s reduced-motion setting.
 
 ## Host a party
 
@@ -43,6 +53,8 @@ Press **Esc** to restart a solo run. Press **Enter** on the result screen to con
 4. Use **Copy invite** or the device share button to send a private link. Keep the host tab open. Guests open the link, enter a nickname and choose **Join room**.
 5. The host can start with any number of connected players, including just the host. A lobby can have open seats at the start.
 6. Rematch, go to the next level, or return to the lobby to switch modes, change settings or invite others using the same link. Use **Lobby** during play to end an unfinished round.
+
+Enable **Continuous rounds** in the lobby to move to the next boss automatically in Versus or Co-op. Once the party finishes, the host waits 3.4 seconds before synchronizing the next countdown. Skipping the scene reveals standings and keeps everyone on the same clock. The host can select **Lobby** to stop the sequence. The final stage always shows results. If the game reports a version mismatch, refresh the game on each device.
 
 Guests can join while the lobby is open. A player who leaves Versus before finishing is marked as having left. If a player leaves Co-op with an unfinished section, the others return to the lobby to redistribute the passage. Removing a guest ends that connection. Anyone with the link can try to reconnect. Create a new room to replace an invite. Closing the host tab ends the party.
 
@@ -106,7 +118,8 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 | `index.html`, `style.css`, `app.js` | Layout, keyboard and touch input, menus and game state |
 | `engine.js`, `profile.js` | Typing rules, scoring and local records |
 | `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
-| `arena.js`, `frames.js` | Sprite and island placement, shield rings and chapter loading |
+| `arena.js`, `frames.js`, `preload.js` | Sprite and island placement, shield rings and decoded scene cache |
+| `interlude.js`, `journey.js`, `runner.js`, `cinema.css` | Transition timing, panoramic routes, animated knight and entrances |
 | `magic-early.js`, `magic-late.js` | 64 hand-coded pairs of animated spells |
 | `quotes.js` | Campaign text, authors, dates, context and sources |
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
@@ -119,10 +132,10 @@ GitHub Pages publishes the root of `gh-pages`. After testing a release on `main`
 
 ## Sources and credits
 
-The passage collection is a curated selection. Historical dates may be approximate. Several texts use older English translations. Capitalization, punctuation and line breaks have been normalized for standard English keyboards. Click the author or open the results to inspect the source. Scenery and portraits are artistic interpretations. The historical figures are still illustrations. Animated effects depict the weather, spells and magic wards.
+The passage collection is a curated selection. Historical dates may be approximate. Several texts use older English translations. Capitalization, punctuation and line breaks have been normalized for standard English keyboards. Click the author or open the results to inspect the source. Scenery and portraits are artistic interpretations. The historical figures are still illustrations. Animations depict the player knight, weather, spells and magic wards.
 
 - [Phosphor Icons](https://phosphoricons.com/) 2.1.1, MIT. The bundled sprite contains a selection of icons.
 - Outfit, JetBrains Mono, Pixelify Sans and Vollkorn via [Fontsource](https://fontsource.org/), with license files under `assets/`.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools) 2.26.1 with Noble Curves and Hashes 2.0.1. Bundled notices are in [vendor/nostr.LICENSE](vendor/nostr.LICENSE).
 - PeerJS 1.5.5, MIT, bundled in `vendor/` for direct mode.
-- Original pixel-art landscapes, islands and portraits generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into one audio sprite. See [audio credits](audio/credits.txt).
+- Original pixel-art landscapes, islands and portraits generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into two audio sprites. See [audio credits](audio/credits.txt).
