@@ -76,20 +76,8 @@ const places = [
   ['The Cape of Hope', 'spores', '#fddd67', '#ff9fcb'],
 ];
 
-// The artist kept the same pose throughout each sheet. Coordinates are in the
-// uncropped cell, measured at the breastplate and the sword guard respectively.
-const anchors = [
-  [240, 201, 281, 245],
-  [239, 185, 274, 229],
-  [166, 134, 192, 163],
-  [152, 134, 181, 168],
-  [165, 132, 195, 163],
-  [166, 139, 189, 161],
-  [156, 135, 185, 166],
-  [175, 139, 205, 163],
-  [171, 138, 204, 163],
-];
-
+// Frame the panorama beyond the fixed traveller on the left of the
+// original plates. Animated heroes occupy a separate foreground layer.
 export const worldName = index => places[index][0];
 
 export function createScenery(canvas, backdrop) {
@@ -115,17 +103,18 @@ export function createScenery(canvas, backdrop) {
     const cell = current % (columns * 4);
     const cellWidth = loaded ? image.naturalWidth / columns : columns === 1 ? 1086 : 768;
     const cellHeight = loaded ? image.naturalHeight / 4 : columns === 1 ? 362 : 256;
-    const [heroX, heroY, bladeX, bladeY] = anchors[sheet];
+
 
     // Crop inside every edge to hide the small variations in painted seams
     // and to leave a buffer for colour bleed from WebP chroma subsampling.
     const margin = 5;
-    const fullW = cellWidth - 2 * margin;
+    const start = Math.round(cellWidth*.307);
+    const fullW = cellWidth - margin - start;
     const fullH = cellHeight - 2 * margin;
     const sw = Math.max(1, Math.round(Math.min(fullW, fullH * w / h)));
     const sh = Math.max(1, Math.round(Math.min(fullH, fullW * h / w)));
-    const left = Math.round(Math.max(margin, Math.min(cellWidth - sw - margin, heroX - sw * .18)));
-    const top = Math.round(Math.max(margin, Math.min(cellHeight - sh - margin, heroY - sh * .51)));
+    const left = start + Math.round((fullW-sw)*.46);
+    const top = margin + Math.round((fullH-sh)*.37);
 
     if (loaded && context) {
       const sx = (cell % columns) * cellWidth + left;
@@ -146,8 +135,7 @@ export function createScenery(canvas, backdrop) {
     activeTheme = geometry;
     backdrop.level(current, {
       color, secondary, weather, magic,
-      x: (heroX - left) / sw, y: (heroY - top) / sh,
-      bladeX: (bladeX - left) / sw, bladeY: (bladeY - top) / sh,
+      x:.19, y:.44,
     });
   }
 

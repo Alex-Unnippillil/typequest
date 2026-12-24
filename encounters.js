@@ -7,7 +7,7 @@ import { paintArena } from './arena.js';
 export const encounters = [...magicEarly, ...magicLate];
 const numeral = ['I', 'II', 'III'];
 
-export function createBattleView(backdrop, motion) {
+export function createBattleView(backdrop, motion, player) {
   const get = id => document.getElementById(id);
   const stage = get('landscape');
   const bar = get('boss-hp');
@@ -36,7 +36,7 @@ export function createBattleView(backdrop, motion) {
     lastShown = performance.now();
   }
 
-  function update(run, match, result) {
+  function update(run, match, result, special = false) {
     const next = match ? partyBattle(match, run) : battleState(run.text.length, run.correct, run.errors, run.streak);
     const before = status;
     status = next;
@@ -59,15 +59,18 @@ export function createBattleView(backdrop, motion) {
     const milestone = result && next.streak > 0 && next.streak % 10 === 0;
     const final = next.defeated && !before.defeated;
     const assist = !result && more;
+    if (result) player.hit(miss,special);
     backdrop.hit({
       correct:!miss, streak:assist ? 0 : next.streak, phase:next.phase, space:result === 'space',
-      phaseUp, assist, final,
+      phaseUp, assist, final, special,
     });
     if (final) {
       announce('Boss defeated', 'victory',1000);
       backdrop.finish();
     } else if (miss) {
       announce(current.counter,'counter');
+    } else if (special) {
+      announce(player.hero.ability,'signature',800);
     } else if (phaseUp) {
       announce('Phase ' + numeral[next.phase] + ' · ' + current.attack,'transition',1050);
     } else if (performance.now() - lastShown > 1080 && (before.hp === before.max || milestone || result === 'space' || assist)) {
@@ -92,7 +95,8 @@ export function createBattleView(backdrop, motion) {
   function guide() {
     return '<div class="duel-notes"><strong>' + current.title + '</strong> · ' + worldName(level) +
       '<p>Each correct key costs the boss 1 HP. Every third of the passage breaks a ward. A miss resets your streak. Type the highlighted key to strike again.</p>' +
-      '<div><span>Your spell</span><b>' + current.attack + '</b></div>' +
+      '<div><span>' + player.hero.name + '</span><b>' + player.hero.ability + '</b></div>' +
+      '<div><span>Stage spell</span><b>' + current.attack + '</b></div>' +
       '<div><span>Counterspell</span><b>' + current.counter + '</b></div></div>';
   }
   return { begin, update, guide };

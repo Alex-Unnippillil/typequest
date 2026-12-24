@@ -10,6 +10,9 @@ import { Match } from './matches.js';
 import { warmStage } from './preload.js';
 import { warmRoute } from './journey.js';
 import { createInterlude } from './interlude.js';
+import { heroes, heroFor, chargeFor } from './heroes.js';
+import { createPlayer } from './player.js';
+import { createSurge, streakTier } from './surge.js';
 
 const $ = selector => document.querySelector(selector);
 const profile = loadProfile();
@@ -30,9 +33,11 @@ let level = profile.level;
 let run, letters, match, pauseAt, noticeTimer;
 let peer = !crypto.subtle;
 let selection = 'versus', state = 'idle', modal = '';
-const backdrop = createBackdrop($('#motes'), motion, () => panel.open);
+const player = createPlayer($('#ground'),$('#actor'),motion);
+const surge = createSurge($('#surge'),() => motion() && !panel.open);
+const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player);
 const scenery = createScenery($('#art'), backdrop);
-const battle = createBattleView(backdrop,motion);
+const battle = createBattleView(backdrop,motion,player);
 let resultsScreen, quest, pulseAnimation;
 const q = () => quotes[level];
 const cinema = createInterlude($('#interlude'));
@@ -73,7 +78,7 @@ function advance(saved, fromResults = false) {
   fitOverlay();
   if (match) $('#round-results').innerHTML = saved.standings;
   cinema.play({
-    ...saved, index, chapter:chapterNames[Math.floor(index/8)], world:worldName(index),
+    ...saved, index, hero:player.hero.id, chapter:chapterNames[Math.floor(index/8)], world:worldName(index),
     author:quotes[index].author, magic:encounters[index],
     party:!!match, host:!!match?.host,
     prepare: () => begin(index,null,null,saved),
@@ -93,6 +98,7 @@ function previewNext() {
 }
 
 prefersStill.addEventListener('change', () => {
+  surge.refresh();
   if (!motion()) {
     dismissEntrance();
     if (cinema.active) cinema.skip();
@@ -107,6 +113,7 @@ function notify(text) {
 }
 function applySettings() {
   setSound(profile.sound);
+  surge.refresh();
   backdrop.refresh();
   document.body.classList.toggle('still', !profile.motion);
   const sound = $('#sound');
@@ -122,6 +129,7 @@ function focusGame() {
 }
 function show(view, title, content, wide = false) {
   if (!match && run && run.start !== null && run.end === null) pauseAt ??= performance.now();
+  surge.reset();
   modal = view;
   panel.className = view + (wide ? ' wide' : '');
   panel.innerHTML = '<div class="modal-head"><h2 id="panel-title">' + title + '</h2>' +
@@ -193,6 +201,72 @@ function revealCaret() {
     quote.scrollTop += top - (quote.clientHeight > 2.5 * el.offsetHeight ? el.offsetHeight : 0);
   }
 }
+function heroStyle(hero) {
+  return '--tint:' + hero.color + ';--fire:' + hero.deep + ';--portrait:' +
+    (heroes.indexOf(hero)*50) + '%';
+}
+function heroMenu() {
+  dismissEntrance();
+  const cards = heroes.map((hero,i) => {
+    const active = hero.id === profile.hero;
+    return '<button class="hero-choice" data-action="equip" data-hero="' + hero.id +
+      '" style="' + heroStyle(hero) + '" aria-pressed="' + active + '" aria-keyshortcuts="' + (i+1) + '">' +
+      '<span class="hero-art"></span><kbd>' + (i+1) + '</kbd>' +
+      (active ? '<span class="equipped">' + icon('check-circle-fill') + ' Equipped</span>' : '') +
+      '<span class="hero-card-body"><strong>' + hero.name + '</strong><b>' + icon(hero.icon) + hero.ability +
+      '</b><span>' + hero.description + '</span></span></button>';
+  }).join('');
+  show('heroes','Choose your hero',
+    '<div class="roster">' + cards + '</div><p class="roster-tip">Choose a hero to play. Switch in the Heroes menu during solo play.</p>');
+  panel.querySelector('[data-hero="' + player.hero.id + '"]').focus({preventScroll:true});
+}
+function equip(id) {
+  const hero = heroFor(id);
+  const first = !profile.hero;
+  profile.hero = hero.id;
+  saveProfile(profile);
+  backdrop.reset();
+  surge.reset();
+  setHero(hero);
+  hide();
+  if (first && location.hash.includes('room=')) checkInvite();
+  if (!panel.open) {
+    if (state==='idle') entrance();
+    playSound('start');
+  }
+}
+function setHero(hero) {
+  player.equip(hero.id);
+  document.body.style.cssText = heroStyle(hero);
+  $('#heroes').title = hero.name + ' · Change hero';
+  $('#power-name').innerHTML = icon(hero.icon) + hero.ability;
+  $('#power').title = hero.name + ' · ' + hero.description;
+  $('#power').disabled = !!match;
+  $('#heroes').disabled = !!match;
+  showCharge(chargeFor(hero.id,run));
+  reflectStreak(run.streak);
+}
+
+let pulseCharge;
+function showCharge({count,cap,special}) {
+  update($('#charge'),count + ' / ' + cap);
+  const bar = $('#power');
+  bar.style.setProperty('--fill', (100*count/cap)+'%');
+  if (motion() && special) {
+    pulseCharge?.cancel();
+    pulseCharge = bar.animate([{filter:'brightness(1.9)',transform:'scale(1.09)'},
+      {filter:'none',transform:'none'}],360);
+  }
+}
+function reflectStreak(streak) {
+  const tier = streakTier(streak);
+  const game = $('#game');
+  if (game.dataset.tier === String(tier)) return;
+  game.dataset.tier = tier;
+  game.style.setProperty('--intensity',tier/5);
+  for (const [i,diamond] of [...$('#combo').children].entries()) diamond.classList.toggle('lit',i<tier);
+}
+
 function begin(i, start = null, challenge = null, recap = null) {
   if (!recap) cinema.cancel();
   dismissEntrance();
@@ -211,12 +285,14 @@ function begin(i, start = null, challenge = null, recap = null) {
   level = i;
   resultsScreen = null;
   backdrop.reset();
-  $('#game').classList.remove('charged');
+  surge.reset();
+  pulseCharge?.cancel();
   if (!match && !quest) {
     profile.level = level;
     saveProfile(profile);
   }
   run = new Run(match ? match.text : q().text, start);
+  setHero(heroFor(profile.hero));
   state = start === null ? 'idle' : 'countdown';
   document.body.classList.remove('playing');
   $('#countdown').hidden = start === null;
@@ -294,25 +370,18 @@ function refresh() {
   update($('#count'), data.correct + ' / ' + run.text.length);
   update($('#xp span'), (profile.xp + (state === 'done' ? 0 : data.correct)) + ' XP');
 }
-function burst(el, count, big = false) {
-  if (!motion() || (!big && $('#fx').childElementCount > 72)) return;
-  const rect = el.getBoundingClientRect();
-  const colors = ['#ffce6c','#fff1a4','#fff7df','#ffa25a'];
-  for (let i=0;i<count;i++) {
+function celebrate() {
+  if (!motion()) return;
+  const {deep,color} = player.hero;
+  const palette = [deep,color,'#fff7df','#ffc458'];
+  for (let i=0;i<38;i++) {
     const star = document.createElement('i');
     star.className = 'spark';
-    const x = Math.random() - .5;
-    const y = Math.random();
-    Object.assign(star.style, {
-      left: rect.left + rect.width * .5 + 'px',
-      top: rect.top + rect.height * .28 + 'px',
-      background: colors[i % colors.length],
-    });
-    (big ? panel : $('#fx')).append(star);
-    if (big) { star.style.top = '92px'; star.style.left = '50%'; }
-    const to = 'translate(' + x * (big ? 480 : 38) + 'px,' + (-10 - y * (big ? 92 : 28)) + 'px) rotate(150deg)';
+    Object.assign(star.style,{left:'50%',top:'92px',background:palette[i%palette.length]});
+    panel.append(star);
+    const to = 'translate(' + (Math.random()-.5)*480 + 'px,' + (-10-Math.random()*92) + 'px) rotate(150deg)';
     star.animate([{transform:'scale(.7)',opacity:1},{transform:to,opacity:0}],
-      {duration:big ? 900 : 300, easing:'ease-out'}).onfinish = () => star.remove();
+      {duration:900,easing:'ease-out'}).onfinish = () => star.remove();
   }
 }
 function press(key) {
@@ -337,12 +406,19 @@ function press(key) {
   // Read the old position before any class or text changes. Scroll only
   // when a new word can be on a different line.
   const milestone = result !== 'miss' && run.streak % 10 === 0;
-  if (result !== 'miss') burst(el, milestone ? 12 : result === 'space' ? 6 : 3);
+  const charge = chargeFor(player.hero.id,run,result);
+  if (motion()) {
+    const rect = el.getBoundingClientRect();
+    surge.hit({hero:player.hero.id, streak:run.streak, magic:encounters[level],
+      x:rect.left+rect.width*.5, y:rect.top+rect.height*.26, miss:result==='miss',
+      final:run.end!==null, special:charge.special});
+  }
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result);
-  battle.update(run,match,result);
-  $('#game').classList.toggle('charged', run.streak >= 10);
+  battle.update(run,match,result,charge.special);
+  showCharge(charge);
+  reflectStreak(run.streak);
   if (result === 'miss') {
     el.classList.add('wrong');
     const target = run.text[run.correct];
@@ -357,9 +433,9 @@ function press(key) {
     el.className = 'letter typed' + (run.misses.has(run.correct - 1) ? ' fixed' : '');
     letters[run.correct]?.classList.add('current');
     if (result === 'space') revealCaret();
-    if (milestone && run.end === null) {
-      playSound('streak');
-      if (motion()) $('#streak').animate([{transform:'scale(1.45)',color:'#ff9b68'},{transform:'none'}], 320);
+    if ((charge.special || milestone) && run.end === null) {
+      if (charge.special) playSound('streak');
+      if (motion()) $('#streak').animate([{transform:'scale(1.42)',color:player.hero.color},{transform:'none'}], 320);
     }
     normalHint();
   }
@@ -454,7 +530,7 @@ function finish(data, players = []) {
   }
   input.blur();
   show('results', ...resultsScreen);
-  burst($('.stars'), 38, true);
+  celebrate();
 }
 
 const chapterNames = ['First light','The open road','Voices of freedom','Beyond the horizon',
@@ -529,6 +605,7 @@ function settings() {
     option('exact','Match capitals','Campaign only. Use Shift for uppercase letters.') +
     option('pacer','Race your best','A violet flag follows your best pace on replays.') +
     '<div class="guide"><h3>How to play</h3><p>Every correct key removes one boss HP, including spaces and punctuation. A missed key triggers a counterspell and resets your streak. Type the highlighted character to keep going.</p>' +
+    '<p>The five streak diamonds light up at 5, 10, 20, 35 and 50 keys. Your hero casts automatically when their meter fills. The last key always triggers a finisher.</p>' +
     '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Every ten keys in your longest streak add 5 bonus XP. Speed is measured in five-character words per minute.</p>' +
     '<p>Type the next opening letter to skip a cutscene and start the clock. Enter or Space skips without starting. Esc restarts a solo run during play.</p></div>' +
     button('close','Back to game',null,'primary full'));
@@ -626,6 +703,7 @@ function leave() {
   begin(profile.level);
 }
 function closeView() {
+  if (modal === 'heroes' && !profile.hero) return equip(heroes[0].id);
   if (['waiting','lobby','joining','offline','error'].includes(modal) || (modal === 'results' && match)) return leave();
   if (modal === 'results') return begin(quest ? profile.level : level);
   if (modal === 'publish' && state === 'done' && resultsScreen) return show('results', ...resultsScreen);
@@ -672,6 +750,8 @@ function act(action, el) {
     case 'close': closeView(); break;
     case 'recap': if (previousRun && !match) show('recap',...previousRun.screen); break;
     case 'replay': if (previousRun && !match) { begin(previousRun.index); playSound('start'); } break;
+    case 'heroes': if (!match) heroMenu(); break;
+    case 'equip': if (!match) equip(el.dataset.hero); break;
     case 'focus': focusGame(); break;
     case 'sound':
       profile.sound = !profile.sound;
@@ -763,6 +843,11 @@ document.fonts?.ready.then(revealCaret);
 window.addEventListener('keydown',event => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.key === 'Process') return;
   if (panel.open) {
+    if (modal === 'heroes' && /^[123]$/.test(event.key) && !event.repeat) {
+      event.preventDefault();
+      equip(heroes[Number(event.key)-1].id);
+      return;
+    }
     if (event.key === 'Enter' && modal === 'results' && !event.repeat && document.activeElement === panel) {
       event.preventDefault();
       panel.querySelector('.primary')?.click();
@@ -922,7 +1007,10 @@ async function publish(btn) {
 
 applySettings();
 begin(Math.min(profile.level,quotes.length-1));
-checkInvite();
+if (!heroes.some(h=>h.id===profile.hero)) {
+  profile.hero = null;
+  heroMenu();
+} else checkInvite();
 setInterval(() => {
   if (state === 'countdown' || (state === 'typing' && pauseAt == null && run.end == null)) refresh();
 },100);

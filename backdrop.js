@@ -1,3 +1,6 @@
+import { heroPlacement } from './heroes.js';
+import { projectile, signature } from './techniques.js';
+
 // Decorative layer only. Nothing here controls hit detection, score or match timing.
 const tau = 2 * Math.PI;
 const { sin, cos, min, max, abs } = Math;
@@ -43,7 +46,7 @@ function halo(color) {
   return texture;
 }
 
-export function createBackdrop(container, motion = () => true, covered = () => false) {
+export function createBackdrop(container, motion = () => true, covered = () => false, player) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:70%;pointer-events:none;mask-image:linear-gradient(#000 91%, transparent)';
@@ -255,6 +258,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     glow(e.texture, x, y, radius * 10, radius * 8, .85);
     const diameter = (34 + 8 * e.power + (e.miss ? 8 : 0)) * unit;
     glow(e.texture, x, y, diameter * 1.6,diameter * 1.5,.35);
+    if (e.hero && !e.miss && !e.assist) {
+      ctx.save();
+      ctx.translate(x,y);
+      ctx.globalAlpha = .9;
+      projectile(ctx,e.hero.id,e.hero.color,t,diameter*.55,Math.atan2(y-y0,x-x0));
+      ctx.restore();
+    }
     glyph(x,y,t,e.miss,e.phase,diameter,1);
     if (strength >= 2) {
       for (let i = 1; i <= 6; i++) {
@@ -429,6 +439,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     gust *= Math.exp(-dt * 7);
     last = now;
     ctx.clearRect(0, 0, w, h);
+    player?.paint(now);
     atmosphere();
     orbit();
     for (let i = effects.length - 1; i >= 0; i--) {
@@ -437,7 +448,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       if (t >= 1) {
         effects.splice(i, 1);
         if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e);
-      } else if (e.ward) shards(e,t);
+      } else if (e.signature) signature(ctx,e,t,w,h);
+      else if (e.ward) shards(e,t);
       else if (e.shot) bolt(e, t);
       else impact(e, t);
     }
@@ -473,7 +485,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       reset();
     }
     if (running()) pending = requestAnimationFrame(frame);
-    else reset();
+    else {
+      reset();
+      player?.paint(performance.now());
+    }
   }
 
   function level(index, config = {}) {
@@ -508,19 +523,19 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     ctx.restore();
   }
 
-  // The first spell always travels from the blade to the edge of the ward.
-  // Counterspells travel back to the shield. The figures remain still.
-  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, space = false }) {
+  // Every hero combines their weapon with this encounter's spell. A miss
+  // sends the boss's own counterspell back to the player's guard.
+  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, space = false }) {
     if (!running()) return;
     const miss = !correct;
-    const blade = (theme.bladeX ?? theme.x + .04) * w;
-    const guard = min(.649, theme.bladeY ?? theme.y) * h;
-    const power = final ? 3 : phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
+    const hero = player?.hero;
+    const rig = heroPlacement(w,h,hero?.id);
+    const power = final ? 3 : special || phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
     const boundary = w * .8 - min(.21*h, .121*w);
-    const x = miss ? boundary : blade;
-    const y = miss ? h * .45 : guard;
-    const endX = miss ? theme.x * w : boundary + .045 * h * sin(rand() * Math.PI);
-    const endY = miss ? h * min(theme.y,.59) : (.38 + rand() * .19) * h;
+    const x = miss ? boundary : rig.originX;
+    const y = miss ? h * .45 : rig.originY;
+    const endX = miss ? rig.x : boundary + .045 * h * sin(rand() * Math.PI);
+    const endY = miss ? rig.y-rig.height*.58 : (.38 + rand() * .19) * h;
     if (miss) {
       gust = -1.5;
       if (time - blockTime > .12) burst(endX, endY, 1, true);
@@ -529,11 +544,15 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       gust = min(2.1, max(0, gust) + .37 + power * .5);
     }
     const secondary = assist || power || streak % 4 === 0;
-    const color = miss ? '#ff607b' : secondary ? theme.magic.accent : theme.magic.color;
+    const color = miss ? '#ff607b' : secondary ? theme.magic.accent : hero?.color ?? theme.magic.color;
     const texture = miss ? danger : secondary ? accent : light;
     burst(x, y, miss ? 1 : 0, miss);
-    effects.push({ shot:true, x, y, endX, endY, start:time, power, phase, color, texture, miss, assist,
-      lift:h * (.22 + .46 * rand() + .075 * power),
+    if (special && hero && !miss) {
+      effects.push({signature:true,x,y,endX,endY,phase,hero,magic:theme.magic,start:time,duration:final ? .46 : .79});
+    }
+    const arc = miss || assist ? 1 : hero?.id==='arcanist' ? 1.28 : hero?.id==='ranger' ? .33 : .72;
+    effects.push({ shot:true, hero, x, y, endX, endY, start:time, power, phase, color, texture, miss, assist,
+      lift:h * arc * (.22 + .46 * rand() + .075 * power),
       duration:final ? .25 : miss ? .4 : .38 + .075 * rand() });
     if (phaseUp) burst(endX, endY, 2);
     if (effects.length > 44) effects.splice(0,effects.length - 44);

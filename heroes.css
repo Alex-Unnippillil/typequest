@@ -1,0 +1,169 @@
+/* Hero selection */
+#panel.heroes {
+  width:min(1030px,95vw);max-height:96dvh;padding:clamp(18px,3vw,39px);
+  background:radial-gradient(ellipse at 50% 0%,#28213b 0%,#151425 50%,#100f1d 100%);
+  border:1px solid #695547;box-shadow:0 0 0 5px #141221e6,0 30px 90px #040312b3;
+}
+#panel.heroes::backdrop {background:#080618cc;backdrop-filter:blur(9px)}
+.heroes .modal-head {justify-content:center;position:relative;margin-bottom:clamp(14px,3vh,28px)}
+.heroes .modal-head .tool {position:absolute;right:0;top:0}
+.heroes h2 {font:700 clamp(28px,4vw,46px)/1.12 var(--hero);letter-spacing:-.035em;text-align:center}
+.heroes h2:before,.heroes h2:after {content:"✦";color:var(--gold);display:inline-block;vertical-align:middle;font-size:.45em;margin:0 1em}
+.roster {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(10px,1.45vw,19px)}
+.hero-choice {
+  display:flex;position:relative;isolation:isolate;overflow:hidden;align-items:flex-end;text-align:left;
+  width:100%;height:clamp(360px,min(48vw,65dvh),510px);padding:0;gap:0;
+  background:#111220;border-radius:16px;border:1px solid color-mix(in srgb,var(--tint) 48%,#2b2440);
+  transition:transform .2s,border-color .2s,box-shadow .2s;
+}
+.hero-art,.portrait {
+  background-image:url(assets/heroes.webp);
+  background-size:303% auto;background-position:var(--portrait) 0;
+  background-repeat:no-repeat;
+}
+.hero-art {position:absolute;inset:0;z-index:-2;transition:transform .4s ease-out;transform-origin:50% 29%}
+.hero-choice:before {
+  content:"";position:absolute;inset:0;z-index:-1;
+  background:linear-gradient(180deg,transparent 38%,#110f231a 48%,#101020ef 74%,#10101ef5 88%,#10101f),
+    linear-gradient(0deg,var(--fire),transparent 38%);
+}
+.hero-choice:after {
+  content:"";position:absolute;z-index:-1;inset:auto 16% 0;height:2px;opacity:.85;
+  background:linear-gradient(90deg,transparent,var(--tint),transparent)
+}
+.hero-choice kbd,.equipped {
+  display:flex;align-items:center;gap:5px;position:absolute;top:14px;left:14px;
+  padding:5px 9px;font-size:13px;border-radius:7px;background:#0e0d1bda;
+  color:#fff;border:1px solid #fff6;box-shadow:0 1px 5px #0e071c70
+}
+.equipped {right:14px;left:auto;color:var(--tint);border-color:var(--tint)}
+.hero-card-body {width:100%;display:flex;flex-direction:column;padding:0 clamp(15px,1.9vw,26px) 24px;gap:9px}
+.hero-card-body strong {font:700 clamp(27px,3vw,38px)/1 var(--hero);letter-spacing:-1px;color:#fff8eb;text-shadow:0 2px 9px #070616}
+.hero-card-body b {font-size:clamp(15px,1.45vw,18px);display:flex;align-items:center;gap:8px;color:var(--tint);font-weight:600}
+.hero-card-body>span {font-size:clamp(14px,1.35vw,16px);line-height:1.4;color:#dcdbed;min-height:4.2em;text-wrap:pretty}
+.hero-choice:is(:hover,:focus-visible,[aria-pressed=true]) {border-color:var(--tint);box-shadow:0 0 24px color-mix(in srgb,var(--fire) 28%,transparent)}
+.hero-choice:focus-visible {outline-color:var(--tint);outline-offset:3px}
+@media (hover:hover) {
+  .hero-choice:hover {transform:translateY(-5px)}
+  .hero-choice:hover .hero-art {transform:scale(1.045)}
+}
+#panel .roster-tip {margin:21px 0 0;text-align:center;font-size:15px;color:#c6bfd9}
+@media (min-width:701px) and (max-height:690px) {
+  #panel.heroes {padding:20px;width:min(885px,95vw)}
+  .hero-choice {height:clamp(325px,65dvh,420px)}
+  .hero-card-body {padding-bottom:15px;gap:6px}
+  .hero-card-body>span {font-size:14px}
+  .heroes h2 {font-size:32px}
+  #panel .roster-tip {margin-top:12px}
+}
+@media (max-width:700px) {
+  #panel.heroes {width:min(485px,95vw);padding:17px 13px}
+  .heroes h2 {font-size:clamp(22px,6.6vw,29px)}
+  .heroes h2:before,.heroes h2:after,.hero-choice kbd {display:none}
+  .heroes .modal-head {padding:4px 28px;margin-bottom:14px}
+  .heroes .modal-head .tool {right:7px}
+  .roster {grid-template-columns:1fr;gap:12px}
+  .hero-choice {height:clamp(138px,23.2dvh,190px);align-items:center;border-radius:13px}
+  .hero-art {inset:0 auto 0 0;width:42%;background-position:var(--portrait) 24%}
+  .hero-choice:before {background:linear-gradient(90deg,transparent 18%,#11102224 24%,#111021 42%)}
+  .hero-card-body {margin-left:38%;padding:0 10px 0 0;gap:6px}
+  .hero-card-body strong {font-size:clamp(23px,6.4vw,29px)}
+  .hero-card-body b {font-size:14px;gap:5px}
+  .hero-card-body>span {font-size:clamp(12px,3.6vw,15px);min-height:0;line-height:1.3}
+  .equipped {top:auto;left:7px;bottom:7px;right:auto;font-size:11px;padding:4px 6px}
+  #panel .roster-tip {font-size:13px;margin:16px 0 0}
+}
+
+/* Arena and live ability meter */
+#ground,#actor {position:absolute;left:0;top:0;width:44%;height:100%;pointer-events:none}
+#surge {position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:5}
+#heroes .portrait {display:block;width:29px;height:29px;flex:none;border-radius:50%;border:1px solid var(--tint);background-position:var(--portrait) 29%}
+#heroes:hover {color:var(--tint)}
+#power {
+  position:absolute;z-index:3;left:19%;translate:-50% 0;top:76%;pointer-events:auto;
+  width:clamp(180px,17vw,249px);display:grid;grid-template-columns:1fr auto;align-items:center;
+  gap:5px;padding:7px 12px 9px;color:#fffbef;background:linear-gradient(110deg,#09091dbf,#0d091bdb);
+  border:1px solid color-mix(in srgb,var(--tint) 46%,transparent);border-radius:10px
+}
+#power:disabled {opacity:1;pointer-events:none}
+#power:not(:disabled):hover {border-color:var(--tint)}
+#power-name {color:var(--tint);display:flex;align-items:center;font-weight:600;font-size:15px;gap:7px}
+#charge {font:12px/1 var(--mono)}
+.power-track {grid-column:1/-1;height:4px;background:#565267a6;border-radius:8px}
+.power-track b {
+  width:var(--fill);display:block;height:100%;border-radius:inherit;transition:width 78ms ease-out;
+  background:linear-gradient(90deg,var(--fire),var(--tint));box-shadow:0 0 8px var(--fire)
+}
+#spell.signature {--glow:var(--fire);color:#fff9d6;font-style:italic;font-size:clamp(22px,2.65vw,42px)}
+body:has(#race:not([hidden])) #power {top:71%}
+#combo {position:absolute;display:flex;top:calc(100% + 4px);gap:6px}
+#combo i {display:block;background:#45445c;width:5px;height:5px;transform:rotate(45deg)}
+#combo .lit {background:var(--tint);box-shadow:0 0 8px var(--fire)}
+#game[data-tier]:not([data-tier="0"]) {
+  border-color:color-mix(in srgb,var(--tint) calc(72% * var(--intensity)),#414156);
+  box-shadow:inset 0 0 calc(38px * var(--intensity)) color-mix(in srgb,var(--fire) 12%,transparent),
+             0 0 calc(54px * var(--intensity)) color-mix(in srgb,var(--fire) 24%,transparent);
+}
+#game:not([data-tier="0"]) #streak {color:var(--tint)}
+#game:not([data-tier="0"]) #progress {background:linear-gradient(90deg,var(--fire),var(--tint));box-shadow:0 0 13px var(--fire)}
+#game:not([data-tier="0"]) .current:not(.wrong):before {background:var(--tint);box-shadow:0 0 10px var(--fire)}
+@media (min-width:701px) {
+  .topbar {grid-template-columns:auto 1fr auto;gap:16px}
+  nav {justify-content:center;gap:clamp(12px,2.2vw,44px)}
+}
+@media (min-width:701px) and (max-width:1140px) {
+  .topbar {padding-inline:2%;gap:8px}
+  nav {gap:14px}
+  nav button .icon {display:none}
+  #heroes .portrait {height:23px;width:23px}
+  .brand {font-size:25px}
+}
+@media (max-width:920px) {
+  #heroes .portrait {display:none}
+  #power {width:161px;padding:6px 8px}
+  #power-name {font-size:13px}
+  #charge {font-size:11px}
+  #combo {gap:5px}
+}
+@media (max-width:790px) {
+  .topbar nav button {font-size:13px;gap:4px}
+  nav {gap:9px}
+}
+@media (max-width:700px) {
+  nav button .icon {display:none}
+  nav {gap:3px}
+  .topbar nav button {font-size:clamp(11px,3.32vw,15px)}
+  #power,body:has(#race:not([hidden])) #power {
+    width:28%;left:18%;top:75%;padding:3px 4px;gap:3px;grid-template-columns:1fr;
+    background:#0b091bbe;border-radius:6px;
+  }
+  #power-name {font-size:clamp(10px,2.86vw,13px);gap:3px;justify-content:center}
+  #power-name .icon {width:13px;height:13px}
+  #charge {display:none}
+  .power-track {height:3px}
+  #combo {gap:4px;top:calc(100% + 4px)}
+  #combo i {width:4px;height:4px}
+  #spell.signature {font-size:clamp(14px,3.9vw,21px)}
+}
+@media (max-height:570px) and (orientation:landscape) {#power,#combo {display:none}}
+
+/* Keep the longest author names clear of the ability meter. On phones the
+   level number and power meter share a row above the full-width name. */
+@media (min-width:701px) {
+  h1 {max-width:41.5vw;margin-inline:auto}
+  #power,body:has(#race:not([hidden])) #power {width:min(18vw,249px)}
+}
+@media (min-width:701px) and (max-width:1060px) {
+  h1 {font-size:clamp(30px,4.8vw,40px)}
+  #power {padding:6px 8px;grid-template-columns:1fr}
+  #power-name {justify-content:center}
+  #charge {display:none}
+}
+@media (max-width:700px) and (min-height:571px),(max-width:570px) and (orientation:portrait) {
+  main,body:has(#race:not([hidden])) main {padding-top:calc(var(--scene)*.747)}
+  #power,body:has(#race:not([hidden])) #power {top:74%;width:29%;padding:3px 2px}
+  #level.kicker:before,#level.kicker:after {width:clamp(12px,6vw,40px)}
+  #level {gap:7px}
+  body:has(#race:not([hidden])) #level {font-size:10px;letter-spacing:.8px}
+  body:has(#race:not([hidden])) #level:before,body:has(#race:not([hidden])) #level:after {display:none}
+}

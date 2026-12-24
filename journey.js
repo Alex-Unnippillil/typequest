@@ -1,4 +1,6 @@
-import { drawRunner } from './runner.js';
+import { drawHero } from './player.js';
+import { heroFor } from './heroes.js';
+import { projectile } from './techniques.js';
 
 const { sin, cos, min, max, PI } = Math;
 const tau = 2 * PI;
@@ -333,17 +335,29 @@ function travel(c,w,h,ms,scene) {
     }
   }
   sparks(c,x,floor,size*.35,land,magic.color);
-  drawRunner(c,{x,y:feet,height:size,stride:distance*cycles,
+  const hero = heroFor(scene.hero);
+  drawHero(c,hero.id,{x,y:feet,height:size,stride:distance*cycles,
     pose: distance<1 ? 'run' : land<1 ? 'land' : 'slash', t:land<1 ? land : slash});
-  if (slash>.29 && slash<.82) {
+  if (hero.id==='vanguard' && slash>.29 && slash<.82) {
     c.save();
     c.translate(x+size*.14,floor-size*.57);
     c.scale(size,size);
     const a = span(slash,.29,.82);
     c.rotate(-1.22+a*2.75);
     c.globalAlpha = sin(a*PI);
-    path(c,magic.color+'b0',.16,-.08,.69,-.48,1,-.31,1.23,0,.7,.03);
+    path(c,hero.deep+'c0',.16,-.08,.69,-.48,1,-.31,1.23,0,.7,.03);
     path(c,ivory,.17,-.02,.89,-.17,1.5,0,.88,.035);
+    c.restore();
+  }
+  if (hero.id!=='vanguard' && slash>.35 && slash<.64) {
+    const a = span(slash,.35,.5);
+    const start = x+size*(hero.id==='ranger' ? .46 : .55);
+    const d = target-start;
+    c.save();
+    c.translate(start+d*a,cy-size*.16*(1-a));
+    c.rotate(Math.atan2(.16*size,d));
+    beam(c,0,0,size*.39,hero.deep);
+    projectile(c,hero.id,hero.color,a,size*.15,0);
     c.restore();
   }
   if (impact) {
