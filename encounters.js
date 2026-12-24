@@ -59,7 +59,7 @@ export function createBattleView(backdrop, motion, player) {
     const milestone = result && next.streak > 0 && next.streak % 10 === 0;
     const final = next.defeated && !before.defeated;
     const assist = !result && more;
-    if (result) player.hit(miss,special,!!run.end);
+    if (result) player.hit(miss,special,run.end!==null);
     backdrop.hit({
       correct:!miss, streak:assist ? 0 : next.streak, phase:next.phase, space:result === 'space',
       phaseUp, assist, final, special, overdrive,
@@ -96,6 +96,7 @@ export function createBattleView(backdrop, motion, player) {
     return '<div class="duel-notes"><strong>' + current.title + '</strong> · ' + worldName(level) +
       '<p>Each correct key costs the boss 1 HP. Every third of the passage breaks a ward. A miss resets your streak. Type the highlighted key to strike again.</p>' +
       '<div><span>' + player.hero.name + '</span><b>' + player.hero.ability + '</b></div>' +
+      '<p>Type each gold word cleanly to earn 5 XP. Collect every rune to fire twin shots for the rest of the passage.</p>' +
       '<div><span>Stage spell</span><b>' + current.attack + '</b></div>' +
       '<div><span>Counterspell</span><b>' + current.counter + '</b></div></div>';
   }

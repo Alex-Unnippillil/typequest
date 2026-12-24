@@ -1,0 +1,116 @@
+/* Type as usual. The underlines and their matching progress markers do
+   not change word widths or the position of the caret. */
+.word.rune {position:relative;--ink:#ffd77a}
+.word.rune:not([data-result]) .letter:not(.typed,.current,.space) {color:#f6dca0}
+.word.rune:after,.word.rune:before {
+  content:"";position:absolute;pointer-events:none;left:var(--start);width:var(--width);height:1px;bottom:10%;
+  background:linear-gradient(90deg,transparent,var(--ink) 13% 87%,transparent);
+}
+.word.rune:before {
+  width:.16em;height:.16em;left:calc(var(--start) + var(--width)/2);bottom:calc(10% - .08em + .5px);
+  background:var(--ink);box-shadow:0 0 .25em var(--ink);transform:translateX(-50%) rotate(45deg)
+}
+.word.rune[data-result=won] {--ink:#67e2b7}
+.word.rune[data-result=lost] {--ink:#f48a86}
+.word.rune[data-result=lost]:before {background:#301829;border:1px solid #ff9481;box-shadow:none}
+.actions .hint span {text-wrap:balance}
+.finale {display:block;width:100%;aspect-ratio:2.36;height:auto;object-fit:cover;border:1px solid #eacc7a77;border-radius:12px;background:#17142c;margin-bottom:14px}
+#rune-track {position:absolute;inset:0;pointer-events:none}
+#rune-track i {
+  position:absolute;width:11px;height:11px;top:50%;transform:translate(-50%,-50%) rotate(45deg);
+  border:1.5px solid #ffd67e;box-shadow:0 0 0 2px #181324;background:#3a2e35
+}
+#rune-track i[data-result=won] {background:#a6ffdc;border-color:#e0fff5;box-shadow:0 0 0 2px #163534,0 0 10px #6ef1ce}
+#rune-track i[data-result=lost] {background:#311c28;border-color:#fa857d}
+#rune-track i[data-result=lost]:after {content:"";position:absolute;inset:41% 0;background:#ff8a82}
+@media(min-width:701px) and (max-width:880px) {
+  .actions .hint {font-size:13px}
+}
+@media(max-width:355px) {
+  .actions .hint {font-size:13px}
+}
+#power.charged {border-color:var(--tint);box-shadow:0 0 22px color-mix(in srgb,var(--fire) 54%,transparent)}
+#power.charged:after {
+  content:"Overdrive";position:absolute;top:calc(100% + 4px);left:0;width:100%;text-align:center;
+  text-transform:uppercase;letter-spacing:.17em;font-weight:800;color:var(--tint);font-size:11px;
+  text-shadow:0 1px 3px #070416,0 0 8px #0a061c
+}
+.rune-score {margin:.5em auto .7em;text-align:center;color:var(--mint);font-size:.95em}
+.rune-best {font-size:.9em;white-space:nowrap;color:#72ebd0}
+#landscape:has(#cut-in:not([hidden])) #spell {visibility:hidden}
+#cut-in {
+  --duration:820ms;position:absolute;left:0;top:22%;height:min(37%,15.5vw);width:71%;
+  pointer-events:none;z-index:4;isolation:isolate;
+}
+#cut-in.ultimate {--duration:1050ms}
+#cut-in .inset {
+  position:absolute;inset:0;overflow:hidden;background:linear-gradient(100deg,var(--fire),#fff9dc 32%,var(--tint) 68%,#fff 81%,var(--fire));
+  clip-path:polygon(0 13%,100% 0,94% 18%,98% 17%,89% 85%,69% 87%,71% 90%,0 100%);
+}
+#cut-in .inset:before {
+  content:"";position:absolute;inset:0;z-index:1;
+  clip-path:polygon(0 14.4%,99% 1.5%,93% 19%,97% 18%,88% 84%,68% 86%,70% 89%,0 98.5%);
+  background:linear-gradient(90deg,transparent 31%,#0b061743 51%,#0e081acf 65%,#100b1bc9 79%,transparent 94%)
+}
+.action-art {
+  position:absolute;top:50%;width:100%;aspect-ratio:4.56;translate:0 -50%;
+  background:url(assets/cutins.webp) 50% var(--portrait)/100% 305% no-repeat;
+  clip-path:polygon(0 15%,100% 0,100% 85%,0 100%)
+}
+.inset i {
+  position:absolute;inset:0;z-index:1;mix-blend-mode:screen;opacity:.58;
+  background:linear-gradient(112deg,transparent 27%,#fff2 28% 37%,transparent 38% 40%,#fff 41%,transparent 52%);
+}
+.rune-reward {
+  position:absolute;left:48%;width:40%;top:48%;translate:0 -50%;text-align:center;
+  text-shadow:0 2px 2px #190f23,0 2px 8px #150d29,0 0 13px #0d081b;
+}
+.rune-reward small {
+  color:var(--tint);font-size:clamp(11px,min(1.25vw,calc(var(--scene)*.038)),30px);
+  font-weight:800;letter-spacing:.15em;text-transform:uppercase;display:block;
+}
+.rune-reward strong {
+  display:block;font:italic 700 clamp(22px,min(4vw,calc(var(--scene)*.13)),92px)/1.1 var(--hero);
+  letter-spacing:-.03em;color:#fff9dd;
+}
+#cut-in.quick-shot {top:30%;left:29%;width:42%;height:28%}
+.quick-shot .inset,.quick-shot .action-art {display:none}
+.quick-shot .rune-reward {left:0;width:100%;padding:.5em 0;background:linear-gradient(90deg,transparent,#0c091ddb 26% 74%,transparent)}
+.quick-shot .rune-reward strong {font-size:clamp(17px,2.65vw,38px)}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) #rune-track i[data-result=won] {animation:claim .42s both}
+  .portrait-shot .inset {animation:cut-in var(--duration) cubic-bezier(.18,.78,.31,.98) both}
+  .portrait-shot .action-art {animation:sweep var(--duration) ease-out both}
+  .portrait-shot .inset i {animation:glance var(--duration) ease-out both}
+  .rune-reward {animation:cut-type var(--duration) both}
+}
+@keyframes cut-in {
+  0% {transform:translateX(-82%) scaleY(.12);opacity:0}
+  12% {transform:translateX(0) scaleY(.96);opacity:1}
+  32%,76% {transform:none;opacity:1}
+  100% {transform:translateX(13%) scaleY(.06);opacity:0}
+}
+@keyframes sweep {from {transform:scale(1.17) translateX(-5%)} to {transform:scale(1.03)}}
+@keyframes glance {0% {transform:translateX(-60%)} 50%,100% {transform:translateX(73%)}}
+@keyframes cut-type {
+  0%,9% {opacity:0;transform:translateX(-22%)}
+  21% {opacity:1;transform:translateX(-1%)}
+  76% {opacity:1;transform:translateX(1%)}
+  92%,100% {opacity:0;transform:translateX(12%)}
+}
+@keyframes claim {0% {scale:.5} 35% {scale:1.9} 100% {scale:1}}
+@media(max-width:700px) {
+  #cut-in {width:81%;height:18vw;top:27%}
+  #cut-in.quick-shot {top:32%;height:24%}
+  .rune-reward {width:46%;left:44%}
+  .rune-reward small {font-size:clamp(9px,2.12vw,12px);letter-spacing:.02em}
+  .rune-reward strong {font-size:clamp(17px,4.6vw,31px)}
+  .quick-shot .rune-reward strong {font-size:clamp(14px,3.8vw,19px)}
+  #rune-track i {width:8px;height:8px;border-width:1px}
+  #power.charged:after {font-size:9px;letter-spacing:.06em;top:100%}
+  .rune-best {display:block}
+}
+@media(max-height:570px) and (orientation:landscape) {
+  #cut-in {display:none}
+  #landscape:has(#cut-in:not([hidden])) #spell {visibility:visible}
+}

@@ -12,6 +12,8 @@ import { warmRoute } from './journey.js';
 import { createInterlude } from './interlude.js';
 import { heroes, heroFor, chargeFor } from './heroes.js';
 import { createPlayer } from './player.js';
+import { warmPoses } from './poses.js';
+import { createRuneView } from './rune-view.js';
 import { createSurge, streakTier } from './surge.js';
 
 const $ = selector => document.querySelector(selector);
@@ -42,6 +44,7 @@ let resultsScreen, quest, pulseAnimation;
 const q = () => quotes[level];
 const cinema = createInterlude($('#interlude'));
 const scenesOn = () => profile.cutscenes && motion();
+const runes = createRuneView(player,scenesOn);
 let previousRun, transition, enterTimer;
 
 // Mobile keyboards can resize only the visual viewport. Keep Skip above
@@ -66,6 +69,7 @@ function dismissEntrance() {
 function entrance() {
   if (!scenesOn() || panel.open || run.correct || run.errors) return;
   backdrop.enter?.();
+  player.entrance();
   $('#entrance').hidden = false;
   enterTimer = setTimeout(dismissEntrance, 960);
 }
@@ -92,15 +96,22 @@ function skip() {
 }
 
 function previewNext() {
+  if (!match && !quest && level===quotes.length-1 && scenesOn()) {
+    for (const hero of heroes) warmPoses(hero.id);
+  }
   if (quest || level + 1 >= quotes.length || (match && !match.continuous)) return;
   warmStage(level+1);
-  if (scenesOn()) warmRoute(level+1);
+  if (scenesOn()) {
+    warmRoute(level+1);
+    warmPoses('stride');
+  }
 }
 
 prefersStill.addEventListener('change', () => {
   surge.refresh();
   if (!motion()) {
     dismissEntrance();
+    runes.clear();
     if (cinema.active) cinema.skip();
   }
 });
@@ -113,6 +124,8 @@ function notify(text) {
 }
 function applySettings() {
   setSound(profile.sound);
+  if (scenesOn()) runes.prepare();
+  else runes.clear();
   surge.refresh();
   backdrop.refresh();
   document.body.classList.toggle('still', !profile.motion);
@@ -130,12 +143,24 @@ function focusGame() {
 function show(view, title, content, wide = false) {
   if (!match && run && run.start !== null && run.end === null) pauseAt ??= performance.now();
   surge.reset();
+  runes.clear();
   modal = view;
   panel.className = view + (wide ? ' wide' : '');
   panel.innerHTML = '<div class="modal-head"><h2 id="panel-title">' + title + '</h2>' +
     '<button data-action="close" class="tool" aria-label="Close">' + icon('x') + '</button></div>' + content;
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
+  const lastBattle = view==='results' && !match && !quest && level===quotes.length-1;
+  if ((lastBattle || view==='stats') && quotes.every((_,i)=>profile.best[i])) {
+    const scene = document.createElement('canvas');
+    scene.className = 'finale';
+    scene.setAttribute('role','img');
+    scene.setAttribute('aria-label','All eight chapters cleared. Your three heroes reunite at dawn.');
+    panel.querySelector('.modal-head').after(scene);
+    import('./finale.js').then(({playFinale})=>{
+      if (scene.isConnected) return playFinale(scene,player.hero.id,scenesOn());
+    }).catch(()=>scene.remove());
+  }
   panel.querySelector('.primary:not(:disabled)')?.focus({ preventScroll: true });
 }
 function hide() {
@@ -167,10 +192,12 @@ function normalHint() {
   if (state === 'done') return;
   if (run.start === null && quest?.pace) hint('Beat ' + quest.pace + ' WPM · ' + (touch ? 'Tap to start' : 'Start typing'), 'flag-banner');
   else if (run.start === null && bestPace()) hint((touch ? 'Tap to race' : 'Race') + ' your best · ' + bestPace() + ' WPM','flag-banner');
-  else if (run.start === null) hint(touch ? 'Tap to start typing' : 'Start typing to begin');
+  else if (run.start === null) hint(touch ? 'Tap to type · +5 XP per gold word' : 'Start typing · +5 XP per gold word');
   else if (match?.mine) hint('Waiting for the party', 'clock');
   else if (match && touch && document.activeElement !== input) hint('Tap to type');
   else if (match) hint(match.mode === 'coop' ? 'Section ' + (match.index + 1) + ' of ' + match.players.length : 'Race to the finish', 'flag-banner');
+  else if (runes.chain?.overdrive) hint('Overdrive · Twin strikes · +' + runes.chain.bonus + ' XP', 'lightning-fill');
+  else if (!run.errors && run.streak < 10) hint('Type all 3 gold words cleanly for Overdrive','sparkle-duotone');
   else if (run.streak >= 10) hint(run.streak + ' key streak · +' + Math.floor(run.longest / 10) * 5 + ' bonus XP', 'fire-fill');
   else hint(run.errors + (run.errors === 1 ? ' mistake' : ' mistakes'), run.errors ? 'target' : 'check-circle');
 }
@@ -245,6 +272,11 @@ function heroMenu() {
     '<div class="roster">' + cards + '</div><p class="roster-tip">' +
     (profile.hero ? 'You keep your progress and streak when you switch.' : 'You can switch heroes during solo play.') + '</p>');
   panel.querySelector('[data-hero="' + player.hero.id + '"]').focus({preventScroll:true});
+  for (const card of panel.querySelectorAll('.hero-choice')) {
+    const warm = () => warmPoses(card.dataset.hero);
+    card.addEventListener('pointerenter',warm,{once:true});
+    card.addEventListener('focus',warm,{once:true});
+  }
 }
 function equip(id) {
   const hero = heroFor(id);
@@ -254,6 +286,7 @@ function equip(id) {
   backdrop.reset();
   surge.reset();
   setHero(hero);
+  runes.attune();
   hide();
   if (first && location.hash.includes('room=')) checkInvite();
   if (!panel.open) {
@@ -341,6 +374,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   $('#hint').disabled = false;
   input.value = '';
   drawText();
+  runes.begin(level,run,match?.mode==='coop' && match.players.length>1,letters);
   if (match) {
     $('#race').innerHTML = match.players.map((p,i) =>
       '<div><span>' + (match.index === i ? 'You' : p.name) + '</span><div class="meter"><div></div></div><small>0%</small></div>').join('');
@@ -397,7 +431,7 @@ function refresh() {
     pacer.title = (quest?.pace ? 'Target · ' : 'Personal best · ') + pace + ' WPM';
   }
   update($('#count'), data.correct + ' / ' + run.text.length);
-  update($('#xp span'), (profile.xp + (state === 'done' ? 0 : data.correct)) + ' XP');
+  update($('#xp span'), (profile.xp + (state === 'done' ? 0 : data.correct + runes.chain.bonus)) + ' XP');
 }
 function celebrate() {
   if (!motion()) return;
@@ -437,20 +471,23 @@ function press(key) {
   // when a new word can be on a different line.
   const milestone = result !== 'miss' && run.streak % 10 === 0;
   const charge = chargeFor(player.hero.id,run,result);
+  const captured = result !== 'miss' && runes.update(run);
+  const special = charge.special || captured;
   if (motion() && profile.particles) {
     const page = measure();
     const box = page.boxes[index];
     surge.hit({hero:player.hero.id, streak:run.streak, magic:encounters[level],
       x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
-      final:run.end!==null, special:charge.special});
+      final:run.end!==null, special});
   }
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result);
-  battle.update(run,match,result,charge.special);
+  battle.update(run,match,result,special,runes.chain.overdrive);
   showCharge(charge);
   reflectStreak(run.streak);
   if (result === 'miss') {
+    runes.clear();
     el.classList.add('wrong');
     const target = run.text[run.correct];
     hint(target === ' ' ? 'Press space' : 'Type ' + target + ' to continue', 'target');
@@ -464,8 +501,9 @@ function press(key) {
     el.className = 'letter typed' + (run.misses.has(run.correct - 1) ? ' fixed' : '');
     letters[run.correct]?.classList.add('current');
     if (result === 'space') revealCaret();
-    if ((charge.special || milestone) && run.end === null) {
-      if (charge.special) playSound(player.hero.id);
+    if ((special || milestone) && run.end === null) {
+      if (special) playSound(player.hero.id);
+      else playSound('streak');
       if (motion()) $('#streak').animate([{transform:'scale(1.42)',color:player.hero.color},{transform:'none'}], 320);
     }
     normalHint();
@@ -491,6 +529,7 @@ function goldStars(count) {
 }
 function finish(data, players = []) {
   state = 'done';
+  runes.clear();
   document.body.classList.remove('playing');
   const mode = match?.mode || (quest ? quest.pace ? 'challenge' : 'daily' : 'solo');
   const party = players.length > 1;
@@ -501,7 +540,7 @@ function finish(data, players = []) {
   const first = racers[0]?.time;
   const tied = party && first === racers[1]?.time;
   const won = party && mode === 'versus' && !tied && racers[0]?.me && racers.length > 1;
-  const result = record(profile, data, level, quotes.length, mode, won, quest?.day);
+  const result = record(profile, data, level, quotes.length, mode, won, quest?.day, runes.chain.earned);
   refresh();
   const last = level === quotes.length - 1;
   const chapter = Math.floor(level / 8);
@@ -539,6 +578,8 @@ function finish(data, players = []) {
   const details = '<div id="boss-win">' + icon('shield-star-duotone') + encounters[level].title + ' defeated</div>' +
     '<div class="awards">' + goldStars(result.rating) + '<b>+' + result.xp + ' XP</b>' +
     (result.personalBest ? '<b>New best!</b>' : '') + '</div>' + progress +
+    '<div class="rune-score">' + icon('sparkle-duotone') + runes.chain.earned + ' / ' + runes.chain.targets.length +
+      ' runes · +' + runes.chain.bonus + ' XP' + (runes.chain.overdrive ? ' · Overdrive' : '') + '</div>' +
     scoreGrid([[data.wpm,'WPM'],[data.accuracy+'%','Accuracy'],[data.longest,'Best streak'],[(data.elapsed/1000).toFixed(1)+'s','Time']]) +
     other + (mode === 'coop' ? '<blockquote>“' + q().text + '”</blockquote>' : '') +
     '<div class="history-note"><b>' + q().author + ' · ' + q().year + '</b>' + aboutText() + '</div>' +
@@ -601,7 +642,8 @@ function levelMap() {
     return band + '<button class="level-row ' + (level === i ? 'selected' : '') + '" data-action="choose" data-level="' + i +
       '" ' + (locked ? 'disabled' : '') + '><span>' + pad(i+1) + '</span>' + portrait(i) + '<div>' + item.author +
       '<small>' + worldName(i) + ' · ' + item.text.length + ' HP</small></div>' +
-      (best ? '<div class="map-best">' + goldStars(best.stars) + '<small>' + best.wpm + ' WPM</small></div>' : '') +
+      (best ? '<div class="map-best">' + goldStars(best.stars) + '<small>' + best.wpm + ' WPM' +
+      '<span class="rune-best" title="Best runes"> ◆ ' + (best.runes || 0) + '/3</span></small></div>' : '') +
       icon(locked ? 'lock-simple' : 'caret-right') + '</button>';
   }).join('');
   show('levels', 'Level map', '<p class="dim">' + Object.keys(profile.best).length + ' of ' + quotes.length +
@@ -614,9 +656,10 @@ function statistics() {
   const fastest = Math.max(0,...best.map(x => x.wpm));
   const longest = Math.max(0,...best.map(x => x.streak));
   const recent = profile.history;
+  const totalRunes = best.reduce((sum,stage)=>sum+(stage.runes || 0),0);
   const high = Math.max(1,...recent.map(x => x.wpm));
   show('stats', 'Your stats', scoreGrid([[fastest,'Best WPM'],[longest,'Top streak'],[best.length + '/' + quotes.length,'Levels'],[profile.xp,'XP']]) +
-    '<div class="achievements">' + [['star','Perfect passages',best.filter(x => x.stars === 3).length],['flag-banner','Versus wins',profile.wins],
+    '<div class="achievements">' + [['sparkle-duotone','Runes collected',totalRunes+' / '+quotes.length*3],['star','Perfect passages',best.filter(x => x.stars === 3).length],['flag-banner','Versus wins',profile.wins],
       ['users','Co-op finishes',profile.team],['keyboard','Total runs',profile.plays]].map(([i,name,v]) =>
       '<div>' + icon(i) + name + '<b>' + v + '</b></div>').join('') + '</div>' +
     (recent.length ? '<h3>Recent runs</h3>' + recent.slice(0,5).map(item =>
@@ -631,12 +674,13 @@ function settings() {
     id + '"' + (profile[id] ? ' checked' : '') + '></label>';
   show('settings','Settings', option('sound','Sound effects','Keystrokes, streaks and finish cues') +
     option('autoNext','Auto-advance','Go straight to the next campaign boss. Open Results to retry.') +
-    option('cutscenes','Battle cutscenes','Show your hero’s journey and boss entrances.') +
+    option('cutscenes','Battle cutscenes','Show hero close-ups, journeys and entrances.') +
     option('particles','Combo particles','Light up the screen edges as your streak grows.') +
     option('motion','Animations','Spells, weather, cutscenes and key flashes') +
     option('exact','Match capitals','Campaign only. Use Shift for uppercase letters.') +
     option('pacer','Race your best','A violet flag follows your best pace on replays.') +
     '<div class="guide"><h3>How to play</h3><p>Every correct key removes one boss HP, including spaces and punctuation. A missed key triggers a counterspell and resets your streak. Type the highlighted character to keep going.</p>' +
+    '<p>Each gold word you type without a mistake earns a rune and 5 bonus XP. Earn all three in one run to activate Overdrive. Your remaining attacks fire twin shots. Co-op gives each section one rune. Each correct key still takes exactly one HP.</p>' +
     '<p>The five streak diamonds light up at 5, 10, 20, 35 and 50 keys. Your hero casts automatically when their meter fills. The last key always triggers a finisher.</p>' +
     '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Every ten keys in your longest streak add 5 bonus XP. Speed is measured in five-character words per minute.</p>' +
     '<p>Type the next opening letter to skip a cutscene and start the clock. Enter or Space skips without starting. Esc restarts a solo run during play.</p></div>' +

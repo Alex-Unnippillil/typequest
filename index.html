@@ -14,6 +14,7 @@
   <link rel="stylesheet" href="./battle.css">
   <link rel="stylesheet" href="./cinema.css">
   <link rel="stylesheet" href="./heroes.css">
+  <link rel="stylesheet" href="./runes.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -52,6 +53,10 @@
       </div>
       <div id="entrance" hidden aria-hidden="true"><i></i><b>VS</b><i></i></div>
       <div id="spell" aria-hidden="true" hidden></div>
+      <div id="cut-in" aria-hidden="true" hidden>
+        <div class="inset"><div class="action-art"></div><i></i></div>
+        <div class="rune-reward"><small></small><strong></strong></div>
+      </div>
     </div>
     <button id="power" data-action="heroes">
       <span id="power-name"></span><span id="charge"></span>
@@ -73,11 +78,12 @@
         </div>
         <div id="type-area">
           <div id="quote" aria-hidden="true"></div>
-          <textarea id="capture" rows="1" aria-label="Type the passage" aria-describedby="passage" autofocus spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" inputmode="text"></textarea>
+          <textarea id="capture" rows="1" aria-label="Type the passage" aria-describedby="passage rune-guide" autofocus spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" inputmode="text"></textarea>
           <span id="passage" class="sr"></span>
+          <span id="rune-guide" class="sr"></span>
           <div id="countdown" hidden></div>
         </div>
-        <div class="track"><div class="meter"><div id="progress"><i id="flare"></i></div><span id="pacer" hidden></span></div><span id="count"></span></div>
+        <div class="track"><div class="meter"><div id="progress"><i id="flare"></i></div><span id="pacer" hidden></span><span id="rune-track" aria-hidden="true"></span></div><span id="count"></span></div>
       </section>
       <div class="actions">
         <button class="subtle" data-action="map" id="map"><i data-i="map-trifold"></i>Level map</button>

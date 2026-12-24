@@ -1,0 +1,80 @@
+import { RuneChain, runeXP } from './runes.js';
+
+// All the cuts play inside the battle panorama. Neither the editor nor
+// its timer waits for a shot, an animation callback or a network request.
+export function createRuneView(player, scenesOn) {
+  const get = id => document.getElementById(id);
+  const strip = get('cut-in');
+  const meter = get('rune-track');
+  const power = get('power');
+  let chain, timer, marks;
+  let art;
+
+  function clear() {
+    clearTimeout(timer);
+    strip.hidden = true;
+    strip.className = '';
+  }
+
+  function prepare() {
+    if (!scenesOn() || art) return;
+    art = new Image();
+    art.decoding = 'async';
+    art.fetchPriority = 'low';
+    art.src = new URL('./assets/cutins.webp',import.meta.url);
+  }
+
+  function attune() {
+    power.classList.toggle('charged',chain.overdrive);
+    player.charge(chain.overdrive);
+  }
+
+  function begin(level,run,section,letters) {
+    clear();
+    prepare();
+    chain = new RuneChain(level,run.text,section);
+    meter.replaceChildren();
+    marks = chain.targets.map(({word,start,end})=>{
+      const slot = document.createElement('i');
+      slot.style.left = 100*end/run.text.length+'%';
+      slot.title = 'Rune · ' + word;
+      meter.append(slot);
+      // Punctuation often shares a span with the final character. Use the
+      // actual character count to underline only the target.
+      const box = letters[start].parentElement;
+      box.classList.add('rune');
+      box.style.setProperty('--start',(start-letters.indexOf(box.firstChild))+'ch');
+      box.style.setProperty('--width',(end-start)+'ch');
+      return {slot,box};
+    });
+    get('rune-guide').textContent = 'Type these words without a mistake to earn bonus XP. ' +
+      chain.targets.map(t=>t.word).join(', ') + '.';
+    attune();
+  }
+
+  function reward() {
+    clear();
+    const n = chain.earned;
+    const ultimate = chain.overdrive;
+    const closeUp = (ultimate || n===1) && art?.naturalWidth>0;
+    strip.className = (closeUp ? 'portrait-shot' : 'quick-shot') + (ultimate ? ' ultimate' : '');
+    strip.querySelector('small').textContent = 'Rune '+n+' / '+chain.targets.length+'   ·   +'+runeXP+' XP';
+    strip.querySelector('strong').textContent = ultimate ? 'Overdrive' : player.hero.ability;
+    strip.hidden = false;
+    timer = setTimeout(clear,ultimate ? 1050 : 820);
+  }
+
+  function update(run) {
+    const captured = chain.update(run);
+    if (captured===undefined) return false;
+    const {slot,box} = marks[chain.next-1];
+    slot.dataset.result = box.dataset.result = captured ? 'won' : 'lost';
+    if (captured) {
+      if (chain.overdrive) attune();
+      if (scenesOn() && run.end===null) reward();
+    }
+    return captured;
+  }
+
+  return {begin,clear,prepare,attune,update,get chain(){return chain;}};
+}
