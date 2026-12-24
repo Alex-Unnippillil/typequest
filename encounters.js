@@ -36,7 +36,7 @@ export function createBattleView(backdrop, motion, player) {
     lastShown = performance.now();
   }
 
-  function update(run, match, result, special = false, overdrive = false, rhythm) {
+  function update(run, match, result, special = false, overdrive = false, rhythm, artName = '') {
     const next = match ? partyBattle(match, run) : battleState(run.text.length, run.correct, run.errors, run.streak);
     const before = status;
     status = next;
@@ -59,16 +59,18 @@ export function createBattleView(backdrop, motion, player) {
     const milestone = result && next.streak > 0 && next.streak % 10 === 0;
     const final = next.defeated && !before.defeated;
     const assist = !result && more;
-    if (result) player.hit(miss,special,run.end!==null,rhythm);
+    if (result) player.hit(miss,special || !!artName,run.end!==null,rhythm);
     backdrop.hit({
       correct:!miss, streak:assist ? 0 : next.streak, phase:next.phase, space:result === 'space',
-      phaseUp, assist, final, special, overdrive, rhythm,
+      phaseUp, assist, final, special, overdrive, rhythm, stageArt:!!artName,
     });
     if (final) {
       announce('Boss defeated', 'victory',1000);
       backdrop.finish();
     } else if (miss) {
       announce(current.counter,'counter');
+    } else if (artName) {
+      announce(artName,'signature',980);
     } else if (special) {
       announce(player.hero.ability,'signature',800);
     } else if (phaseUp) {

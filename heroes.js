@@ -1,5 +1,5 @@
-// Only cosmetics and casting cadence depend on a hero. Hits, rankings and
-// shared boss HP stay rooted in the passage, including when switching heroes.
+// Casting cadence influences special-attack points. Rankings and shared
+// boss HP stay rooted in the passage, including when switching heroes.
 export const heroes = [
   { id:'vanguard', name:'Vanguard', ability:'Solar Cleave', icon:'sword-duotone',
     color:'#ffad56', deep:'#ff4232', cap:10, unit:'streak',

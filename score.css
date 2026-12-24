@@ -1,0 +1,173 @@
+/* Keep the multiplier and the total inside the typing panel in Focus mode. */
+.metrics {grid-template-columns:.88fr 1fr .97fr .92fr 1.16fr}
+#battle-score {gap:7px}
+#battle-score strong {font-variant-numeric:tabular-nums}
+#rate {
+  display:inline-grid;place-items:center;padding:4px 6px;min-width:35px;
+  border-radius:5px;color:var(--gold);background:#ffcc7014;
+  box-shadow:inset 0 0 0 1px #ffce6b59;font:600 15px/1 Outfit,sans-serif;
+}
+#game:not([data-tier="0"]) #rate {
+  color:#160f24;background:var(--tint);box-shadow:0 0 13px color-mix(in srgb,var(--fire) 55%,transparent);
+}
+#score-flash {
+  position:absolute;right:4%;bottom:calc(100% + 4px);z-index:2;pointer-events:none;
+  font-size:14px;font-weight:600;color:var(--tint);background:#120d22f5;border:1px solid currentColor;
+  border-radius:7px;box-shadow:0 2px 9px #100d21ad;padding:4px 9px;white-space:nowrap
+}
+.volume-art {
+  display:block;aspect-ratio:1;flex:none;width:35px;mix-blend-mode:screen;
+  background-image:url(assets/volumes.webp);background-size:400% 200%;background-repeat:no-repeat;
+}
+#stage-art {
+  position:absolute;z-index:3;top:calc(var(--scene)*.76);right:20%;translate:50% 0;
+  width:min(18vw,249px);padding:6px 10px;gap:10px;color:#fff2d2;text-align:left;
+  isolation:isolate;border-radius:10px;background:linear-gradient(105deg,#150e22e8,#0a091cdd);
+  border:1px solid #e2bf7278;
+}
+#stage-art b {font-size:15px;font-weight:600;line-height:1.18;display:block}
+#stage-art small {display:block;font:12px var(--mono);color:var(--gold);margin-top:2px}
+#stage-art:hover {border-color:var(--gold)}
+#stage-art:disabled {opacity:1;pointer-events:none}
+#stage-art.claimed {border-color:#61dcac;box-shadow:0 0 22px #59efbb36;color:#c6ffea}
+#stage-art.claimed small {color:var(--mint)}
+#stage-art.claimed .volume-art {filter:drop-shadow(0 0 6px #7affc794)}
+body:has(#race:not([hidden])) #stage-art {top:calc(var(--scene)*.71)}
+body.focus-mode #stage-art {display:none}
+.contrast #rate {outline:1px solid var(--gold)}
+.contrast #stage-art {background:#080813;border-color:var(--gold)}
+/* Small displays keep the five numbers on a fixed baseline. */
+@media (max-width:1110px) {
+  .metrics {grid-template-columns:.9fr 1.05fr .91fr 1fr 1.14fr}
+  .metrics>span {gap:5px}
+  .metrics strong {font-size:21px}
+  .metrics small {font-size:14px}
+  #rate {min-width:29px;font-size:14px;padding:3px 5px}
+  #stage-art {gap:5px;padding:5px}
+  #stage-art .volume-art {width:25px}
+  #stage-art b {font-size:13px}
+  #stage-art small {font-size:11px}
+}
+@media (min-width:701px) and (max-width:965px) {
+  .metrics>span {flex-wrap:wrap}
+  .metrics small {width:100%;text-align:center}
+  #stage-art .volume-art {width:22px}
+  #stage-art b {font-size:12px}
+  #combo {top:calc(100% + 4px)}
+}
+@media (max-width:700px) {
+  #stage-art,body:has(#race:not([hidden])) #stage-art {
+    width:29%;right:18%;padding:3px 2px;top:calc(var(--scene)*.74);border-radius:6px;
+    gap:3px;height:27px;text-align:center
+  }
+  #stage-art:before {content:"";position:absolute;inset:-8px 0}
+  #stage-art b {font-size:clamp(10px,2.7vw,12px);line-height:1.03}
+  #stage-art .volume-art {width:18px}
+  #stage-art small {display:none}
+  #stage-art.claimed b:before {content:"✓ "}
+  .metrics {grid-template-columns:.8fr 1fr .87fr .91fr 1.18fr;padding-block:13px}
+  .metrics strong {font-size:clamp(15px,4vw,19px)}
+  .metrics>span,#battle-score {gap:4px}
+  .metrics small {font-size:clamp(11px,2.9vw,13px)}
+  .metrics .icon {width:15px;height:15px}
+  #rate {font-size:12px;padding:2px 4px;min-width:22px}
+  #score-flash {bottom:100%;font-size:12px}
+}
+@media(max-width:490px) {
+  .metrics {grid-template-columns:.86fr 1.12fr 1fr .92fr 1fr}
+  .metrics .icon {display:none}
+  #battle-score {display:grid;grid-template-columns:auto;gap:3px;text-align:center}
+  #battle-score small {position:absolute;display:block;top:100%;font-size:0;height:1px;overflow:hidden}
+  #rate {grid-row:2;justify-self:center;font-size:11px;min-width:30px}
+  #points:after {content:" pts";font-size:10px;color:var(--muted);font-weight:400}
+}
+@media(max-width:380px) {
+  #level.kicker:before,#level.kicker:after {width:9px}
+  #level.kicker {gap:4px;font-size:11px;letter-spacing:1px}
+  #stage-art .volume-art {display:none}
+  #points:after {display:none}
+  .metrics {margin-inline:1%}
+}
+@media(max-height:570px) and (orientation:landscape) {
+  #stage-art {display:none}
+}
+
+/* Chapter and score information never blocks a running game. */
+.read-book {
+  display:flex;text-align:left;justify-content:start;gap:10px;padding:8px 13px;
+  width:100%;border-radius:12px;background:linear-gradient(115deg,#31263a,#211d34);
+  color:#ffdf9f;border:1px solid #69526b;margin-bottom:9px;isolation:isolate;font-weight:500;
+}
+.read-book .icon {margin-left:auto;width:16px}
+.read-book small {margin:0;font-size:13px}
+.read-book:hover {border-color:var(--gold)}
+.levels .daily-card {margin-bottom:6px}
+.levels .levels-list {max-height:clamp(160px,calc(90dvh - 380px),440px)}
+.map-best .map-pts {color:var(--gold)}
+.battle-report {
+  background:linear-gradient(120deg,#31253a,#1a172c);color:#ffdf97;border:1px solid #715360;
+  padding:11px 15px;margin:12px 0;border-radius:13px;isolation:isolate
+}
+.battle-report summary {display:flex;align-items:center;gap:12px;cursor:pointer}
+.battle-report summary::-webkit-details-marker {display:none}
+.battle-report summary:focus-visible {outline:2px solid var(--gold);outline-offset:4px}
+.battle-report summary strong {font-size:27px;line-height:1;font-weight:600}
+.battle-report strong small {display:inline;font-size:16px;color:inherit}
+.battle-report summary .volume-art {width:45px}
+.report-toggle {margin-left:auto;font-size:14px;color:#fbefdf}
+.report-toggle:after {content:"＋";margin-left:6px;font-weight:600}
+.battle-report[open] .report-toggle:after {content:"−"}
+.battle-report .tally {border-top:1px solid #ffdda454;margin-top:10px;padding-top:6px}
+.tally>div {display:flex;justify-content:space-between;gap:10px;color:#eeeafb;margin:4px 0;font-size:15px}
+.tally b {font-weight:500}
+.tally p {color:var(--gold);font-size:14px;margin:4px 0}
+.art-card {
+  position:relative;overflow:hidden;background:radial-gradient(circle at 80% 50%,color-mix(in srgb,var(--seal) 30%,#1a162a),#0e0f21 60%);
+  border:1px solid color-mix(in srgb,var(--seal) 55%,#201a29);border-radius:13px;isolation:isolate;
+  padding:16px 40% 16px 18px;min-height:188px;display:flex;flex-direction:column;justify-content:center;
+}
+.art-card small {color:var(--gold);font-size:14px}
+.art-card p {font:600 22px/1.17 var(--hero);margin:7px 0 13px;text-wrap:balance}
+.art-card b {color:var(--mint);font-weight:600}
+.art-card>div:not(.guide-portrait) {color:#e1deef;font-size:15px}
+.guide-portrait {
+  display:grid;place-items:center;position:absolute;z-index:-1;container-type:size;
+  right:2%;top:4%;width:36%;height:92%;filter:drop-shadow(0 2px 8px #180821)
+}
+.guide-portrait>div {
+  position:relative;overflow:hidden;aspect-ratio:var(--ratio);
+  width:100%;width:min(100cqw,calc(100cqh * var(--ratio)));
+}
+.guide-portrait img {position:absolute;max-width:none}
+.about .duel-notes {margin:12px 0}
+#panel.about {width:min(590px,94vw)}
+#panel.about blockquote {margin-block:14px}
+@media(max-width:480px) {
+  .battle-report {padding:10px}
+  .battle-report summary {gap:8px}
+  .battle-report summary .volume-art {width:32px}
+  .battle-report summary strong {font-size:22px}
+  .report-toggle {font-size:0}
+  .report-toggle:after {font-size:17px;margin-left:0}
+  .art-card {padding-left:12px}
+  .art-card p {font-size:19px}
+  .art-card small,.art-card>div:not(.guide-portrait) {font-size:14px}
+}
+@media(forced-colors:active) {#rate {outline:1px solid currentColor}}
+
+/* A single light sweep reveals the three portraits without delaying input. */
+@media (prefers-reduced-motion:no-preference) {
+  .hero-art:after {
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(112deg,transparent 34%,#fff0bf24 46%,#fff4ce66 50%,transparent 61%);
+    mix-blend-mode:screen;pointer-events:none;opacity:0;animation:portrait-light .88s ease-out both;
+  }
+  .hero-choice:nth-child(2) .hero-art:after {animation-delay:.12s}
+  .hero-choice:nth-child(3) .hero-art:after {animation-delay:.24s}
+}
+@keyframes portrait-light {
+  from {opacity:0;transform:translateX(-100%)}
+  34% {opacity:.6}
+  to {opacity:0;transform:translateX(100%)}
+}
+

@@ -16,6 +16,11 @@ import { warmPoses } from './poses.js';
 import { createRuneView } from './rune-view.js';
 import { createSurge, streakTier } from './surge.js';
 import { Rhythm, flowAt } from './rhythm.js';
+import { BattleScore } from './score.js';
+import { StageArt } from './stage-arts.js';
+import { battleReport, chapterBook, createScoreView, number, stageCard } from './score-view.js';
+import { storyAt } from './chronicle.js';
+import { openChronicle, chapterNames } from './library-view.js';
 import { preferences, reflectPreferences, wireSearch } from './controls.js';
 
 const $ = selector => document.querySelector(selector);
@@ -27,7 +32,8 @@ const quote = $('#quote');
 const touch = matchMedia('(pointer:coarse)').matches;
 const prefersStill = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = () => profile.motion && !prefersStill.matches && !profile.focus;
-let rhythm = new Rhythm();
+const scoreView = createScoreView(motion);
+let rhythm, score, stageArt;
 const pad = value => String(value).padStart(2, '0');
 const icon = name => '<svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#' + name + '"></use></svg>';
 const button = (action, label, symbol, style = '') =>
@@ -81,7 +87,7 @@ function advance(saved, fromResults = false) {
   const index = saved.index + 1;
   if (panel.open) hide();
   $('#announcer').textContent = saved.title + ' ' + saved.stats + '. Level ' +
-    (index+1) + ', ' + quotes[index].author + '.';
+    (index+1) + ', ' + quotes[index].author + '. ' + storyAt(index);
   fitOverlay();
   if (match) $('#round-results').innerHTML = saved.standings;
   cinema.play({
@@ -112,6 +118,7 @@ function previewNext() {
 
 prefersStill.addEventListener('change', () => {
   surge.refresh();
+  scoreView.reset();
   reflectPreferences(panel,profile,prefersStill.matches);
   if (!motion()) {
     dismissEntrance();
@@ -131,6 +138,7 @@ function applySettings() {
   if (scenesOn()) runes.prepare();
   else runes.clear();
   surge.refresh();
+  scoreView.reset();
   document.body.classList.toggle('still', !profile.motion || profile.focus);
   document.body.classList.toggle('focus-mode', profile.focus);
   document.body.classList.toggle('contrast', profile.contrast);
@@ -165,6 +173,7 @@ function focusGame() {
 function show(view, title, content, wide = false) {
   if (!match && run && run.start !== null && run.end === null) pauseAt ??= performance.now();
   surge.reset();
+  scoreView.reset();
   runes.clear();
   modal = view;
   panel.className = view + (wide ? ' wide' : '');
@@ -217,13 +226,13 @@ function normalHint() {
   if (state === 'done') return;
   if (run.start === null && quest?.pace) hint('Beat ' + quest.pace + ' WPM · ' + (touch ? 'Tap to start' : 'Start typing'), 'flag-banner');
   else if (run.start === null && bestPace()) hint((touch ? 'Tap to race' : 'Race') + ' your best · ' + bestPace() + ' WPM','flag-banner');
-  else if (run.start === null) hint(touch ? 'Tap to type · +5 XP per gold word' : 'Start typing · +5 XP per gold word');
+  else if (run.start === null) hint((touch ? 'Tap to type' : 'Start typing') + ' · ' + stageArt.goal);
   else if (match?.mine) hint('Waiting for the party', 'clock');
   else if (match && touch && document.activeElement !== input) hint('Tap to type');
   else if (match) hint(match.mode === 'coop' ? 'Section ' + (match.index + 1) + ' of ' + match.players.length : 'Race to the finish', 'flag-banner');
-  else if (runes.chain?.overdrive) hint('Overdrive · Twin strikes · +' + runes.chain.bonus + ' XP', 'lightning-fill');
+  else if (runes.chain?.overdrive) hint('Overdrive · Double key points', 'lightning-fill');
   else if (!run.errors && run.streak < 10) hint('Type all 3 gold words cleanly for Overdrive','sparkle-duotone');
-  else if (run.streak >= 10) hint(run.streak + ' key streak · +' + Math.floor(run.longest / 10) * 5 + ' bonus XP', 'fire-fill');
+  else if (run.streak >= 10) hint(stageArt.earned ? stageArt.name + ' · +500 pts' : stageArt.goal + ' · +500 pts', stageArt.earned ? 'check-circle' : 'target');
   else hint(run.errors + (run.errors === 1 ? ' mistake' : ' mistakes'), run.errors ? 'target' : 'check-circle');
 }
 let layout;
@@ -304,7 +313,8 @@ function heroMenu() {
   }).join('');
   show('heroes','Choose your hero',
     '<div class="roster">' + cards + '</div><p class="roster-tip">' +
-    (profile.hero ? 'You keep your progress and streak when you switch.' : 'You can switch heroes during solo play.') + '</p>');
+    (profile.hero ? 'You keep your progress and streak when you switch.' :
+      storyAt(0)+' Recover its 64 pages, one passage at a time.') + '</p>');
   panel.querySelector('[data-hero="' + player.hero.id + '"]').focus({preventScroll:true});
   for (const card of panel.querySelectorAll('.hero-choice')) {
     const warm = () => warmPoses(card.dataset.hero);
@@ -406,6 +416,10 @@ function begin(i, start = null, challenge = null, recap = null) {
   }
   run = new Run(match ? match.text : q().text, start);
   rhythm = new Rhythm();
+  score = new BattleScore();
+  const section = match?.mode==='coop' && match.players.length>1;
+  stageArt = new StageArt(level,run.text,section);
+  scoreView.start(level,stageArt,match);
   reflectFlow();
   clearTimeout(readTimer);
   $('#feedback').textContent = '';
@@ -433,7 +447,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   $('#hint').disabled = false;
   input.value = '';
   drawText();
-  runes.begin(level,run,match?.mode==='coop' && match.players.length>1,letters);
+  runes.begin(level,run,section,letters);
   if (match) {
     $('#race').innerHTML = match.players.map((p,i) =>
       '<div><span>' + (match.index === i ? 'You' : p.name) + '</span><div class="meter"><div></div></div><small>0%</small></div>').join('');
@@ -537,17 +551,21 @@ function press(key) {
   const beat = rhythm.hit(now,result==='miss');
   const captured = result !== 'miss' && runes.update(run);
   const special = charge.special || captured;
+  const overdrive = runes.chain.overdrive;
+  const artHit = stageArt.update(run,{result,beat:beat.beat,special,captured,overdrive});
+  const award = score.apply(run,{result,special,overdrive,stageArt:artHit});
   if (motion() && profile.particles) {
     const page = measure();
     const box = page.boxes[index];
     surge.hit({hero:player.hero.id, streak:run.streak, magic:encounters[level],
       x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
-      final:run.end!==null, special, rhythm:beat, space:result==='space', intensity:profile.intensity});
+      final:run.end!==null, special:special || artHit, rhythm:beat, space:result==='space', intensity:profile.intensity});
   }
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result);
-  battle.update(run,match,result,special,runes.chain.overdrive,beat);
+  battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '');
+  scoreView.reflect(score,award);
   reflectFlow(beat);
   showCharge(charge);
   reflectStreak(run.streak);
@@ -569,10 +587,12 @@ function press(key) {
     el.className = 'letter typed' + (run.misses.has(run.correct - 1) ? ' fixed' : '');
     letters[run.correct]?.classList.add('current');
     $('#count').setAttribute('aria-valuenow',run.correct);
-    if (run.misses.has(index) || index===0) update($('#feedback'),'');
+    if (score.art && artHit) update($('#feedback'),stageArt.name+' activated. 500 bonus points.');
+    else if (award?.ignition) update($('#feedback'),'Overdrive. 1,000 bonus points. Double key points.');
+    else if (run.misses.has(index) || index===0) update($('#feedback'),'');
     if (result === 'space' || index===0) revealCaret();
-    if ((special || milestone) && run.end === null) {
-      if (special) playSound(player.hero.id);
+    if ((special || artHit || milestone) && run.end === null) {
+      if (special || artHit) playSound(player.hero.id);
       else playSound('streak');
       if (motion()) $('#streak').animate([{transform:'scale(1.42)',color:player.hero.color},{transform:'none'}], 320);
     }
@@ -582,6 +602,7 @@ function press(key) {
   const metrics = run.metrics(now);
   if (match) {
     paintRace(false);
+    if (run.end!==null) metrics.points=score.total;
     match.update(metrics);
     if (match?.mine && state !== 'done') normalHint();
   } else if (run.end !== null) finish(metrics);
@@ -611,7 +632,7 @@ function finish(data, players = []) {
   const tied = party && first === racers[1]?.time;
   const won = party && mode === 'versus' && !tied && racers[0]?.me && racers.length > 1;
   profile.bestFlow = Math.max(rhythm.best,profile.bestFlow);
-  const result = record(profile, data, level, quotes.length, mode, won, quest?.day, runes.chain.earned);
+  const result = record(profile, data, level, quotes.length, mode, won, quest?.day, runes.chain.earned, score);
   refresh();
   const last = level === quotes.length - 1;
   const chapter = Math.floor(level / 8);
@@ -627,7 +648,8 @@ function finish(data, players = []) {
     '<b>Team time · ' + (racers.at(-1).time/1000).toFixed(2) + 's</b>' : '') +
     order.map(({time,player,me},i) => '<div class="' + (me ? 'self' : '') + '">' +
       (mode === 'coop' ? icon('check-circle') : time === first ? icon('crown') : '<span>' + (i+1) + '</span>') +
-      '<b>' + player.name + (me ? ' (you)' : '') + '</b>' +
+      '<b>' + player.name + (me ? ' (you)' : '') +
+      (isFinite(time) && player.score.points!=null ? '<small>'+number(player.score.points)+' pts</small>' : '') + '</b>' +
       (isFinite(time) ? '<span>' + player.score.wpm + ' WPM</span><span>' + (time/1000).toFixed(2) + 's</span>' :
         '<span>Left</span>') + '</div>').join('') + '</div>';
   const controls = match && !match.host ? '<p class="dim">Waiting for the host to choose the next round.</p>' :
@@ -648,7 +670,8 @@ function finish(data, players = []) {
   const share = !match && canRank(level, data) ? button('submit','Share ' + data.wpm + ' WPM on leaderboard','trophy','post') : '';
   const details = '<div id="boss-win">' + icon('shield-star-duotone') + encounters[level].title + ' defeated</div>' +
     '<div class="awards">' + goldStars(result.rating) + '<b>+' + result.xp + ' XP</b>' +
-    (result.personalBest ? '<b>New best!</b>' : '') + '</div>' + progress +
+    (result.personalBest ? '<b>Speed record!</b>' : '') + '</div>' + progress +
+    battleReport(score,stageArt,result,level) +
     '<div class="rune-score">' + icon('sparkle-duotone') + runes.chain.earned + ' / ' + runes.chain.targets.length +
       ' runes · +' + runes.chain.bonus + ' XP' + (runes.chain.overdrive ? ' · Overdrive' : '') + '</div>' +
     (rhythm.best>=flowAt ? '<div class="flow-score">' + icon('chart-line-up') + ' Best flow · ' + rhythm.best + ' steady keys</div>' : '') +
@@ -665,7 +688,7 @@ function finish(data, players = []) {
     const stats = data.wpm + ' WPM   ·   ' + data.accuracy + '%   ·   +' + result.xp + ' XP';
     const recapControls = '<div class="buttons">' + button('replay','Retry','arrow-clockwise','secondary') +
       button('close','Continue','arrow-right','primary') + '</div>';
-    transition = {index:level, title, verdict, stats, rating:result.rating, data,
+    transition = {index:level, title, verdict, stats, points:score.total, rating:result.rating, data,
       standings:other, screen:[title,details + recapControls + actions]};
     if (match || profile.autoNext) {
       advance(transition);
@@ -677,8 +700,6 @@ function finish(data, players = []) {
   celebrate();
 }
 
-const chapterNames = ['First light','The open road','Voices of freedom','Beyond the horizon',
-  'The turning tide','Ancient echoes','Across the seas','A new dawn'];
 function chapterStars(chapter) {
   return Array.from({length:8},(_,i) => profile.best[chapter * 8 + i]?.stars || 0).reduce((a,b)=>a+b,0);
 }
@@ -707,6 +728,7 @@ function opponent(i) {
 function levelMap() {
   const rows = quotes.map((item,i) => {
     const best = profile.best[i];
+    const arcade = profile.arcade[i];
     const locked = i > profile.unlocked;
     const c = Math.floor(i/8);
     const band = i % 8 === 0 ? '<div class="chapter">' + icon('shield-star') + (c+1) + ' · ' + chapterNames[c] +
@@ -715,11 +737,14 @@ function levelMap() {
       '" ' + (locked ? 'disabled' : '') + '><span>' + pad(i+1) + '</span>' + portrait(i) + '<div>' + item.author +
       '<small>' + worldName(i) + ' · ' + item.text.length + ' HP</small></div>' +
       (best ? '<div class="map-best">' + goldStars(best.stars) + '<small>' + best.wpm + ' WPM' +
-      '<span class="rune-best" title="Best runes"> ◆ ' + (best.runes || 0) + '/3</span></small></div>' : '') +
+      '<span class="rune-best" title="Best runes"> ◆ ' + (best.runes || 0) + '/3</span></small>' +
+      (arcade ? '<small class="map-pts">' + number(arcade.points)+' pts</small>' : '') + '</div>' : '') +
       icon(locked ? 'lock-simple' : 'caret-right') + '</button>';
   }).join('');
   show('levels', 'Level map', '<p class="dim">' + Object.keys(profile.best).length + ' of ' + quotes.length +
-    ' cleared. Finish a passage to unlock the next.</p>' + dailyCard() +
+    ' cleared. Finish a passage to unlock the next.</p>' +
+    '<button class="read-book" data-action="chronicle">'+chapterBook(level>>3)+'<span>Chronicle<small>'+
+    Object.values(profile.arcade).filter(a=>a.art).length+' / 64 stage arts</small></span>'+icon('caret-right')+'</button>' + dailyCard() +
     '<label class="map-search">' + icon('compass') +
     '<input id="find-level" type="search" placeholder="Find an author, place or level" aria-label="Find an author, place or level" autocomplete="off" spellcheck="false">' +
     '<span id="level-hits" role="status"></span></label><div class="levels-list">' + rows + '</div>');
@@ -735,13 +760,16 @@ function statistics() {
   const recent = profile.history;
   const totalRunes = best.reduce((sum,stage)=>sum+(stage.runes || 0),0);
   const high = Math.max(1,...recent.map(x => x.wpm));
+  const scores=Object.values(profile.arcade);
   show('stats', 'Your stats', scoreGrid([[fastest,'Best WPM'],[longest,'Top streak'],[best.length + '/' + quotes.length,'Levels'],[profile.xp,'XP']]) +
-    '<div class="achievements">' + [['chart-line-up','Longest flow',profile.bestFlow + ' keys'],['sparkle-duotone','Runes collected',totalRunes+' / '+quotes.length*3],['star','Perfect passages',best.filter(x => x.stars === 3).length],['flag-banner','Versus wins',profile.wins],
+    '<div class="achievements">' + [['trophy','Sum of best scores',number(scores.reduce((n,s)=>n+s.points,0))+' pts'],
+      ['book-open-duotone','Stage arts',scores.filter(s=>s.art).length+' / '+quotes.length],
+      ['chart-line-up','Longest flow',profile.bestFlow + ' keys'],['sparkle-duotone','Runes collected',totalRunes+' / '+quotes.length*3],['star','Perfect passages',best.filter(x => x.stars === 3).length],['flag-banner','Versus wins',profile.wins],
       ['users','Co-op finishes',profile.team],['keyboard','Total runs',profile.plays]].map(([i,name,v]) =>
       '<div>' + icon(i) + name + '<b>' + v + '</b></div>').join('') + '</div>' +
     (recent.length ? '<h3>Recent runs</h3>' + recent.slice(0,5).map(item =>
       '<div class="recent"><span>' + quotes[item.level].author + '<small>' +
-      ({solo:'Campaign',coop:'Co-op',versus:'Versus',daily:'Daily quest',challenge:'Pace race'})[item.mode] + '</small></span><div class="meter"><div style="width:' +
+      ({solo:'Campaign',coop:'Co-op',versus:'Versus',daily:'Daily quest',challenge:'Pace race'})[item.mode] + (item.points!=null ? ' · '+number(item.points)+' pts' : '')+'</small></span><div class="meter"><div style="width:' +
       Math.round(100 * item.wpm/high) + '%"></div></div><b>' + item.wpm + ' WPM</b><small>' + item.accuracy + '%</small></div>').join('') :
       '<p class="dim">Finish your first passage to see your speed history.</p>') +
     '<p class="footnote">Saved in this browser. Co-op runs count toward XP and recent runs.</p>');
@@ -877,7 +905,7 @@ function act(action, el) {
       '<div class="buttons">' + button('lobby','End round',null,'secondary') + button('close','Keep playing',null,'primary') + '</div>');
     return;
   }
-  if (match && ['home','map','multi','stats','settings','restart','about','board'].includes(action)) {
+  if (match && ['home','map','multi','stats','settings','restart','about','board','chronicle'].includes(action)) {
     if (['home','map','multi'].includes(action)) {
       show('confirm','Leave this room?', '<p>' + (match.host ? 'The party will close for everyone.' : 'You will leave this round.') + ' The clock is still running.</p>' +
         '<div class="buttons">' + button('leave','Leave room',null,'secondary') + button('close','Keep playing',null,'primary') + '</div>');
@@ -914,7 +942,9 @@ function act(action, el) {
     case 'choose': begin(Number(el.dataset.level)); playSound('start'); break;
     case 'settings': settings(); break;
     case 'stats': statistics(); break;
-    case 'about': show('about',q().author,battle.guide() + '<blockquote>“' + q().text + '”</blockquote>' + aboutText() +
+    case 'chronicle': openChronicle(show,panel,profile,level); break;
+    case 'about': show('about',q().author,
+      stageCard(level,stageArt,encounters[level],chapterNames[level>>3],profile.arcade[level]) + battle.guide() + '<blockquote>“' + q().text + '”</blockquote>' + aboutText() +
       button('close','Back to game',null,'primary full')); break;
     case 'next': case 'retry': {
       const i = level + Number(action === 'next');
@@ -993,7 +1023,7 @@ function readWord() {
   const word = remainder.match(/^\S+/)?.[0];
   const cue = word ? 'Next, ' + word + '. First key, ' + keyName(word[0]) :
     'Space, then ' + remainder.trim().split(' ')[0];
-  const message = cue + '. ' + run.correct + ' of ' + run.text.length + ' typed.';
+  const message = cue + '. ' + run.correct + ' of ' + run.text.length + ' typed. ' + number(score.total) + ' points, ' + score.multiplier + ' times multiplier.';
   const status = $('#feedback');
   status.textContent = '';
   clearTimeout(readTimer);

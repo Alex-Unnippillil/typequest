@@ -16,6 +16,8 @@
   <link rel="stylesheet" href="./heroes.css">
   <link rel="stylesheet" href="./runes.css">
   <link rel="stylesheet" href="./interface.css">
+  <link rel="stylesheet" href="./score.css">
+  <link rel="stylesheet" href="./library-view.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -68,6 +70,11 @@
       <span id="power-name"></span><span id="charge"></span>
       <span class="power-track"><b></b></span>
     </button>
+    <button id="stage-art" data-action="about" aria-describedby="art-goal">
+      <i class="volume-art" aria-hidden="true"></i>
+      <span><b id="art-name"></b><small id="art-reward"></small></span>
+      <span id="art-goal" class="sr"></span>
+    </button>
     <div id="stage">
       <div class="level-title">
         <button class="kicker" data-action="map" id="level"><span>Level 01</span></button>
@@ -81,10 +88,13 @@
           <span><i data-i="target"></i><strong id="accuracy">100%</strong> <small>Accuracy</small></span>
           <span><i data-i="fire-fill"></i><strong id="streak">0</strong> <small>Streak</small><span id="combo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
           <span><i data-i="timer"></i><strong id="time">0:00</strong> <small>Time</small></span>
+          <span id="battle-score"><b id="rate">1×</b><strong id="points">0</strong><small>Score</small>
+            <span aria-hidden="true" id="score-flash" hidden></span>
+          </span>
         </div>
         <div id="type-area">
           <div id="quote" aria-hidden="true"></div>
-          <textarea id="capture" rows="1" aria-label="Type the passage" aria-describedby="passage rune-guide type-instructions" aria-keyshortcuts="Enter" autofocus spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" inputmode="text"></textarea>
+          <textarea id="capture" rows="1" aria-label="Type the passage" aria-describedby="passage rune-guide art-goal type-instructions" aria-keyshortcuts="Enter" autofocus spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" inputmode="text"></textarea>
           <span id="passage" class="sr"></span>
           <span id="rune-guide" class="sr"></span>
           <span id="type-instructions" class="sr">Press Enter for the next word and your position. F2 switches Focus mode. Escape restarts solo play.</span>

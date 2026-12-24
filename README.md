@@ -18,11 +18,25 @@ On your first visit, click a portrait or press **1**, **2** or **3**. The browse
 
 Skills fire automatically and the last key always triggers a finishing move. Each hero uses the current boss’s spell design and colors. Damage, speed and leaderboard rules are identical across all three heroes.
 
+### The Book of Voices
+
+A storm scatters a book across history. Follow a paper crane through the eight chapters to gather its 64 pages. A line of the traveller’s story plays as you approach each new passage. The story is original fiction, separate from the historical quotations.
+
+Open **Level map → Chronicle** to read the pages you have recovered. Choose a volume, then a page. Arrow keys move along either row. You can revisit completed levels, inspect goals and see which Stage Arts you still need. Previously cleared passages already have story pages. Play them again to earn points and discover their arts.
+
+![Eight illustrated volumes of the Chronicle](assets/volumes.webp)
+
+### Stage Arts
+
+Each level has a unique challenge and a signature spell worth **500 points** once per run. Check the book below the opponent or select the author’s name to see the goal. Reach a 16-key streak in Rome to trigger **Laurel Crown**. In the Floating Peaks, type “thousand li” cleanly to cast **Jade Ascent**. In the Castle of Storms, keep an even pace for eight keys to call **Stormheart**.
+
+The challenge is optional. In a split co-op passage, each player can cast the level’s spell with a streak covering 60% of their section, rounded down. Discoveries and personal bests in the Chronicle require a full passage.
+
 ### Gold words and Overdrive
 
 Each passage has three gold words, marked by diamonds on the progress bar. Type a marked word without a mistake to collect its rune, cast your hero’s special attack and earn **5 bonus XP**. The first rune triggers a short close-up above the passage. Keep typing through it. An error outside the marked word still breaks your streak but leaves the rune intact.
 
-Collect all three in one run to activate **Overdrive**. A ring lights up at your feet and each remaining strike fires two projectiles. You still deal one damage per correct character. Neither changing heroes nor turning off cutscenes changes these rewards. A missed rune can be retried on the next run.
+Collect all three in one run to activate **Overdrive**. Activation awards **1,000 points**. A ring lights up at your feet and each remaining strike fires two projectiles for double key points. You still deal one damage per correct character. Neither changing heroes nor turning off cutscenes changes these rewards. A missed rune can be retried on the next run.
 
 **Level map** shows your best rune count from a single run on each passage. **Stats** adds those bests toward a collection of 192 runes. In a split co-op passage each seat has one personal rune, worth 5 XP and a local Overdrive. Co-op preserves your full-passage records.
 
@@ -81,7 +95,7 @@ Use the search field in **Level map** to find an author, location or level numbe
 
 ### Between bosses
 
-The last key banks your score. A victory banner shows your stars, WPM, accuracy and XP. Your hero crosses one of eight chapter landscapes, trailing sparks or magic through the moving scenery. The eight lights below the scene show your position in the chapter. A close-up of your hero’s strike breaks the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
+The last key banks your score. A victory banner shows battle points, stars, WPM, accuracy and XP. Follow the folded crane to the next page, with a flock marking each new chapter. Your hero crosses one of eight chapter landscapes, trailing sparks or magic through the moving scenery. The eight lights below the scene show your position in the chapter. A close-up of your hero’s strike breaks the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
 
 | During a campaign transition | Action |
 | --- | --- |
@@ -130,6 +144,25 @@ Allow inbound access on the private network if your firewall prompts. The local 
 
 ## Scoring
 
+Battle points reward accurate streaks. The multiplier changes immediately on the key that reaches a threshold.
+
+| Current streak | Multiplier | Per key | Per key after Overdrive | Special bonus |
+| --- | --- | --- | --- | --- |
+| 1–4 | 1× | 10 | 20 | 100 |
+| 5–9 | 1.5× | 15 | 30 | 150 |
+| 10–19 | 2× | 20 | 40 | 200 |
+| 20–34 | 3× | 30 | 60 | 300 |
+| 35–49 | 4× | 40 | 80 | 400 |
+| 50+ | 5× | 50 | 100 | 500 |
+
+- A miss scores zero and returns you to 1×. You keep all points earned and any active Overdrive. Spaces and punctuation count.
+- A special adds its bonus to the key score. A rune, a full charge and a finisher on the same key count as a single special. Hero changes preserve the score.
+- Overdrive adds a flat 1,000 once. Double key points begin with the next key. A Stage Art adds a flat 500 once. These bonuses can stack on the same hit.
+- For example, a special at a streak of 20 scores 30 + 300 = 330 points. If it also activates Overdrive and the Stage Art, the hit scores 1,830. The next correct key earns 60.
+- Expand **Breakdown** on Results to audit each award. Stats sums your best full-passage scores. Each replay can improve your points, speed and stage collection independently.
+
+Battle scores are local records shared with your party at the finish. Versus still uses elapsed time, and the opt-in public board ranks WPM. XP tracks long-term progress.
+
 | Measure | Rule |
 | --- | --- |
 | WPM | Correct characters divided by five, divided by elapsed minutes. Spaces and punctuation count. |
@@ -155,7 +188,7 @@ The client uses addressable event kind `39127` with a game-specific `d` tag. It 
 - The host browser manages the match. GitHub Pages serves static files. Room invitations use a random value in the URL fragment. Anyone with the link can try to join, so keep it private.
 - The default hosted mode uses the public [Metapage WebSocket Router](https://router.metapage.io/). The game derives a channel name from the invite and uses the browser’s Web Crypto API to encrypt game messages with AES-GCM. The relay can observe connection metadata, frame sizes and timing. Its availability depends on a third party.
 - The optional direct mode uses [PeerJS](https://peerjs.com/) and its public discovery and WebRTC infrastructure. A direct connection may reveal your IP address to your friend. Some networks restrict WebRTC.
-- The built-in LAN server bypasses both online services. Rooms are held in memory. Rooms exchange display names, match controls and aggregate progress and timing metrics. Raw typed characters and local profiles stay in the browser.
+- The built-in LAN server bypasses both online services. Rooms are held in memory. Rooms exchange display names, match controls and aggregate progress, timing metrics and final battle points. Raw typed characters and local profiles stay in the browser.
 
 ## Development
 
@@ -166,6 +199,10 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 | `index.html`, `style.css`, `app.js` | Layout, keyboard and touch input, menus and game state |
 | `controls.js`, `interface.css` | Reading preferences, keyboard controls, level search and Flow display |
 | `engine.js`, `profile.js`, `rhythm.js` | Typing rules, scoring, local records and cadence estimation |
+| `score.js`, `score-view.js`, `score.css` | Multipliers, per-hit awards, live feedback and score breakdown |
+| `stage-arts.js`, `stage-cast.js` | 64 optional objectives and illustrated spell seals |
+| `library-view.js`, `library-view.css`, `chronicle.js` | Story, chapter navigation, replay and discovery records |
+| `armaments.js`, `illustration.js` | Weapon attachments, costume lighting, platform engraving and crests |
 | `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
 | `arena.js`, `frames.js`, `preload.js` | Sprite and island placement, shield rings and decoded scene cache |
 | `heroes.js`, `heroes.css`, `player.js` | Selection, ability charge, battlefield placement and pose timing |
@@ -193,4 +230,4 @@ The passage collection is a curated selection. Historical dates may be approxima
 - Outfit, JetBrains Mono, Pixelify Sans and Vollkorn via [Fontsource](https://fontsource.org/), with license files under `assets/`.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools) 2.26.1 with Noble Curves and Hashes 2.0.1. Bundled notices are in [vendor/nostr.LICENSE](vendor/nostr.LICENSE).
 - PeerJS 1.5.5, MIT, bundled in `vendor/` for direct mode.
-- Original pixel-art landscapes, islands, portraits, combat and running sprites, and close-up illustrations generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into three audio sprites. See [audio credits](audio/credits.txt).
+- Original pixel-art landscapes, islands, portraits, chapter books, combat and running sprites, and close-up illustrations generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into three audio sprites. See [audio credits](audio/credits.txt).

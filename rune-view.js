@@ -1,4 +1,5 @@
 import { RuneChain, runeXP } from './runes.js';
+import { points } from './score.js';
 
 // All the cuts play inside the battle panorama. Neither the editor nor
 // its timer waits for a shot, an animation callback or a network request.
@@ -58,7 +59,8 @@ export function createRuneView(player, scenesOn) {
     const ultimate = chain.overdrive;
     const closeUp = (ultimate || n===1) && art?.naturalWidth>0;
     strip.className = (closeUp ? 'portrait-shot' : 'quick-shot') + (ultimate ? ' ultimate' : '');
-    strip.querySelector('small').textContent = 'Rune '+n+' / '+chain.targets.length+'   ·   +'+runeXP+' XP';
+    strip.querySelector('small').textContent = 'Rune '+n+' / '+chain.targets.length+'   ·   +'+runeXP+' XP'+
+      (ultimate ? '  ·  +'+points.overdrive.toLocaleString('en-US')+' pts' : '');
     strip.querySelector('strong').textContent = ultimate ? 'Overdrive' : player.hero.ability;
     strip.hidden = false;
     timer = setTimeout(clear,ultimate ? 1050 : 820);
