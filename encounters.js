@@ -36,7 +36,7 @@ export function createBattleView(backdrop, motion, player) {
     lastShown = performance.now();
   }
 
-  function update(run, match, result, special = false, overdrive = false) {
+  function update(run, match, result, special = false, overdrive = false, rhythm) {
     const next = match ? partyBattle(match, run) : battleState(run.text.length, run.correct, run.errors, run.streak);
     const before = status;
     status = next;
@@ -59,10 +59,10 @@ export function createBattleView(backdrop, motion, player) {
     const milestone = result && next.streak > 0 && next.streak % 10 === 0;
     const final = next.defeated && !before.defeated;
     const assist = !result && more;
-    if (result) player.hit(miss,special,run.end!==null);
+    if (result) player.hit(miss,special,run.end!==null,rhythm);
     backdrop.hit({
       correct:!miss, streak:assist ? 0 : next.streak, phase:next.phase, space:result === 'space',
-      phaseUp, assist, final, special, overdrive,
+      phaseUp, assist, final, special, overdrive, rhythm,
     });
     if (final) {
       announce('Boss defeated', 'victory',1000);

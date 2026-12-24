@@ -28,15 +28,19 @@ Collect all three in one run to activate **Overdrive**. A ring lights up at your
 
 ![Solar Cleave, Starfall and Gale Volley illustrated close-ups](assets/cutins.webp)
 
-### Streak effects
+### Flow and streaks
 
-The five diamonds under **Streak** light up at 5, 10, 20, 35 and 50 consecutive correct keys. Each tier adds sparks, color and motion at the edges of the screen. A miss breaks the streak. In **Settings**, turn off **Combo particles** to keep arena animations without screen-wide effects. The system reduced-motion setting also turns off these effects.
+**Streak** counts consecutive correct keys. The five diamonds light at 5, 10, 20, 35 and 50. Each press sends sparks from the letter you typed. The Vanguard scatters embers, the Arcanist calls down stars and the Ranger sends shards along the arrow path. Word endings, ability casts and finishers get an extra burst. A miss shatters the trail and shows the key to press.
+
+**Flow** tracks how evenly you type. Set your own pace for eight correct keys to light the meter. Every fourth steady beat gives the weather an extra push. A big change of tempo or a long rest resets Flow while preserving your streak. A mistake resets both. Opening a solo menu pauses the clock and the rhythm tracker together. Find your best Flow in Results and Stats.
+
+Flow changes the visuals only. You earn the same XP and deal the same damage at every tempo. The game keeps a running estimate of your pace in memory. It saves the longest count on this device without recording individual keystroke times.
 
 ## Boss battles
 
 Each character you type correctly, including spaces and punctuation, removes **1 HP**. The HP bar has three phases. Cross each threshold to break a ring around the boss. Complete the passage to break the last ward and defeat the boss. A mistake triggers the encounter’s counterspell and resets your streak. You keep all the damage you have dealt.
 
-The scenery responds to your pace. Wind carries flocks, kites, lanterns and airships past the arena. Light moves across water and falls, observatories trace orbits and wrong keys push the wind back. Reduce motion in Settings to keep the still paintings.
+Correct keys send waves across the scenery. Faster typing moves them faster. Watch for rain tilting, lanterns lifting and distant flocks changing course as each wave passes. A mistake sends a pink wave back toward your hero. Recover with the right key to launch a forked mint trail.
 
 The 64 stages pair a landscape with a new illustrated island, a still boss portrait, and a pair of animated spells. Select the author's name during a solo run to see the spells and the historical source. In Newton’s hall, orbits and a prism trace the battle. On the lunar surface, a leap meets a meteor shower. Open **Level map** to preview the opponents. In **Multiplayer**, the host can pick any of the 64 passages.
 
@@ -61,6 +65,20 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 - **Co-op** divides a quote into sections at word boundaries. All players damage a single shared boss. Its HP equals the total number of assigned keys. Spaces between separate assignments are excluded. The team wins when the last section is complete.
 - **Stats** shows best speed, streaks, perfect passages, wins and recent results. The current browser saves progress and settings.
 
+### Reading and controls
+
+Open **Settings** for a live text preview, three passage sizes, high contrast and separate controls for animations, particles and cutscenes. **Full** adds edge trails and milestone bursts. **Soft** keeps smaller sparks around the typed letter. Switch off **Key particles** to keep only the arena effects. The device’s reduced motion preference takes priority.
+
+| Control | Action |
+| --- | --- |
+| **F2** or the Focus button | Hide the arena and pause visual effects. Switch back without losing your place. |
+| **Ctrl + comma** | Open Settings during solo play. |
+| **Enter** in the typing field | Ask your screen reader for the remaining word, next key and position. The first request leaves the timer at zero. |
+| **Esc** in a solo passage | Restart the current level. |
+| **Arrow keys**, then **Enter**, in Heroes | Browse and equip a hero. Keys **1**, **2** and **3** equip directly. |
+
+Use the search field in **Level map** to find an author, location or level number. Accents are optional. Press **Down** to focus the first unlocked match or **Enter** with a search term to play it.
+
 ### Between bosses
 
 The last key banks your score. A victory banner shows your stars, WPM, accuracy and XP. Your hero crosses one of eight chapter landscapes, trailing sparks or magic through the moving scenery. The eight lights below the scene show your position in the chapter. A close-up of your hero’s strike breaks the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
@@ -73,7 +91,7 @@ The last key banks your score. A victory banner shows your stars, WPM, accuracy 
 
 Clear all 64 levels to see the three heroes reunite at dawn. Reopen **Stats** to replay the celebration. With reduced motion you see the final illustration.
 
-Turn off **Battle cutscenes** in Settings for immediate transitions. Turn off **Auto-advance** if you prefer to see results after every boss. Daily quests, pace races and the campaign finale keep their results screen. During solo play, **Esc** restarts the current passage. Use the speaker button to mute effects. The game respects the device’s reduced-motion setting.
+Turn off **Cutscenes** in Settings for immediate transitions. Turn off **Auto-advance** if you prefer to see results after every boss. Daily quests, pace races and the campaign finale keep their results screen. During solo play, **Esc** restarts the current passage. Use the speaker button to mute effects. The game respects the device’s reduced-motion setting.
 
 ## Host a party
 
@@ -146,11 +164,12 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 | Code | Responsibility |
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | Layout, keyboard and touch input, menus and game state |
-| `engine.js`, `profile.js` | Typing rules, scoring and local records |
+| `controls.js`, `interface.css` | Reading preferences, keyboard controls, level search and Flow display |
+| `engine.js`, `profile.js`, `rhythm.js` | Typing rules, scoring, local records and cadence estimation |
 | `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
 | `arena.js`, `frames.js`, `preload.js` | Sprite and island placement, shield rings and decoded scene cache |
 | `heroes.js`, `heroes.css`, `player.js` | Selection, ability charge, battlefield placement and pose timing |
-| `poses.js` | Indexed combat and running frames, foot pivots and timed pose selection |
+| `poses.js`, `combat.js` | Indexed frames, foot pivots, interrupted attacks and independent weapon contacts |
 | `runner.js`, `arcanist.js`, `ranger.js` | Articulated fallback heroes while a sprite sheet loads or if the image is unavailable |
 | `runes.js`, `rune-view.js`, `runes.css` | Word targets, rewards, progress markers and hero cut-ins |
 | `techniques.js`, `surge.js` | Class attacks, streak tiers and a fixed pool of 320 particles with adaptive emission |
@@ -160,7 +179,7 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 | `quotes.js` | Campaign text, authors, dates, context and sources |
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
 | `server.mjs` | Static server and four-seat LAN relay |
-| `scenery.js`, `living-world.js`, `backdrop.js`, `assets/world-*.webp` | 64 original panoramas, moving landmarks, ambient creatures, weather and spells |
+| `scenery.js`, `living-world.js`, `weather-front.js`, `backdrop.js`, `assets/world-*.webp` | 64 original panoramas, moving landmarks, ambient creatures, weather and spells |
 | `leaderboard.js` | Opt-in signed scores and public relay access |
 | `sounds.js`, `audio/` | Decoded keyboard and reward sound effects |
 

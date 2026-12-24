@@ -15,6 +15,8 @@ import { createPlayer } from './player.js';
 import { warmPoses } from './poses.js';
 import { createRuneView } from './rune-view.js';
 import { createSurge, streakTier } from './surge.js';
+import { Rhythm, flowAt } from './rhythm.js';
+import { preferences, reflectPreferences, wireSearch } from './controls.js';
 
 const $ = selector => document.querySelector(selector);
 const profile = loadProfile();
@@ -24,7 +26,8 @@ const input = $('#capture');
 const quote = $('#quote');
 const touch = matchMedia('(pointer:coarse)').matches;
 const prefersStill = matchMedia('(prefers-reduced-motion: reduce)');
-const motion = () => profile.motion && !prefersStill.matches;
+const motion = () => profile.motion && !prefersStill.matches && !profile.focus;
+let rhythm = new Rhythm();
 const pad = value => String(value).padStart(2, '0');
 const icon = name => '<svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#' + name + '"></use></svg>';
 const button = (action, label, symbol, style = '') =>
@@ -109,6 +112,7 @@ function previewNext() {
 
 prefersStill.addEventListener('change', () => {
   surge.refresh();
+  reflectPreferences(panel,profile,prefersStill.matches);
   if (!motion()) {
     dismissEntrance();
     runes.clear();
@@ -127,12 +131,30 @@ function applySettings() {
   if (scenesOn()) runes.prepare();
   else runes.clear();
   surge.refresh();
+  document.body.classList.toggle('still', !profile.motion || profile.focus);
+  document.body.classList.toggle('focus-mode', profile.focus);
+  document.body.classList.toggle('contrast', profile.contrast);
+  document.body.dataset.size = profile.textSize;
   backdrop.refresh();
-  document.body.classList.toggle('still', !profile.motion);
+  $('#focus-mode').setAttribute('aria-pressed',String(profile.focus));
+  $('#focus-mode').title = (profile.focus ? 'Leave' : 'Enter') + ' Focus mode (F2)';
+  if (!scenesOn()) dismissEntrance();
+  layout = null;
   const sound = $('#sound');
   sound.innerHTML = icon(profile.sound ? 'speaker-high' : 'speaker-slash');
   sound.title = profile.sound ? 'Mute sounds' : 'Enable sounds';
   sound.setAttribute('aria-label', sound.title);
+}
+function focusMode() {
+  if (cinema.active || panel.open || state==='done') return;
+  profile.focus = !profile.focus;
+  applySettings();
+  saveProfile(profile);
+  focusGame();
+  reflow();
+  const box = $('#game').getBoundingClientRect();
+  if (box.top<0 || box.bottom>innerHeight) $('#game').scrollIntoView({block:'center'});
+  $('#feedback').textContent = profile.focus ? 'Focus mode on. Press F2 to show the battle.' : 'Focus mode off.';
 }
 function focusGame() {
   if (panel.open || state === 'done') return;
@@ -161,11 +183,13 @@ function show(view, title, content, wide = false) {
       if (scene.isConnected) return playFinale(scene,player.hero.id,scenesOn());
     }).catch(()=>scene.remove());
   }
-  panel.querySelector('.primary:not(:disabled)')?.focus({ preventScroll: true });
+  if (view!=='settings') panel.querySelector('.primary:not(:disabled)')?.focus({ preventScroll: true });
 }
 function hide() {
   if (pauseAt != null) {
-    if (run.start !== null) run.start += performance.now() - pauseAt;
+    const elapsed = performance.now() - pauseAt;
+    if (run.start !== null) run.start += elapsed;
+    rhythm.resume(elapsed);
     pauseAt = null;
   }
   modal = '';
@@ -175,6 +199,7 @@ function hide() {
   backdrop.refresh();
   if (run?.start === null) normalHint();
   if (!touch) focusGame();
+  if (state==='typing') revealCaret();
 }
 function hint(text, symbol = 'keyboard') {
   const hint = $('#hint');
@@ -242,11 +267,20 @@ function measure() {
 function revealCaret() {
   if (!letters?.[run.correct]) return;
   const page = measure();
-  if (page.max <= 0) return;
   const {y,h} = page.boxes[run.correct];
-  if (y+h > page.scroll+page.height+1 || y < page.scroll-1) {
+  if (page.max>0 && (y+h > page.scroll+page.height+1 || y < page.scroll-1)) {
     page.scroll = Math.min(page.max,Math.max(0,Math.round(y-(page.height > 2.5*h ? h : 0))));
     quote.scrollTop = page.scroll;
+  }
+  // A zoomed page or software keyboard may hide the next line even when
+  // the caret is inside the passage. Move only when that line is obscured.
+  if (state!=='typing' || document.activeElement!==input || panel.open) return;
+  const viewport = window.visualViewport;
+  const visible = viewport?.height || innerHeight;
+  const row = page.top + y - page.scroll - (viewport?.offsetTop || 0);
+  if (row < -1 || row+h > visible+1) {
+    window.scrollBy({top:Math.round(row+(h-visible)/2),behavior:'instant'});
+    layout = null;
   }
 }
 function reflow() {
@@ -329,6 +363,23 @@ function reflectStreak(streak) {
   for (const [i,diamond] of [...$('#combo').children].entries()) diamond.classList.toggle('lit',i<tier);
 }
 
+const wave = [...document.querySelectorAll('#flow i')];
+const bars = Array(wave.length).fill(.13);
+function reflectFlow(hit) {
+  const beat = hit?.beat ?? 0;
+  const flow = $('#flow');
+  update(flow.querySelector('b'),beat);
+  flow.classList.toggle('steady',beat>=flowAt);
+  if (!beat) bars.fill(.13);
+  else {
+    bars.shift();
+    bars.push(Math.min(1,.26+hit.energy*.36+hit.flow*.23+(beat%4===0 ? .22 : 0)));
+  }
+  if (motion() || !beat) {
+    for (let i=0;i<wave.length;i++) wave[i].style.transform = 'scaleY('+bars[i].toFixed(2)+')';
+  }
+}
+
 function begin(i, start = null, challenge = null, recap = null) {
   if (!recap) cinema.cancel();
   dismissEntrance();
@@ -354,12 +405,20 @@ function begin(i, start = null, challenge = null, recap = null) {
     saveProfile(profile);
   }
   run = new Run(match ? match.text : q().text, start);
+  rhythm = new Rhythm();
+  reflectFlow();
+  clearTimeout(readTimer);
+  $('#feedback').textContent = '';
+  $('#count').setAttribute('aria-valuemax',run.text.length);
+  $('#count').setAttribute('aria-valuenow','0');
   setHero(heroFor(profile.hero));
   state = start === null ? 'idle' : 'countdown';
   document.body.classList.remove('playing');
   $('#countdown').hidden = start === null;
   $('#campaign').classList.toggle('active', !match);
   $('#multi').classList.toggle('active', !!match);
+  $('#campaign').setAttribute('aria-current',match ? 'false' : 'page');
+  $('#multi').setAttribute('aria-current',match ? 'page' : 'false');
   $('#level span').textContent = (match ? match.title + ' · ' : quest ? (quest.pace ? 'Pace race · ' : 'Daily · ') : '') + 'Level ' + pad(level+1);
   $('#author').textContent = q().author;
   const title = q().source.split(',')[0].replace(/ [0-9]+(\.[0-9]+)?$/, '');
@@ -385,6 +444,8 @@ function begin(i, start = null, challenge = null, recap = null) {
   refresh();
   if (touch && (document.activeElement === input || match)) focusGame();
   else if (!touch) window.scrollTo({ top: 0, behavior: 'instant' });
+  // A skipped transition can start typing before a scroll event is delivered.
+  layout = null;
   if (!recap) entrance();
   if (match?.continuous) previewNext();
 }
@@ -416,6 +477,7 @@ function refresh() {
       if (!touch) focusGame();
     }
   }
+  if (state==='typing' && rhythm.expire(now)) reflectFlow();
   const data = run.metrics(now);
   update($('#wpm'), data.wpm);
   update($('#accuracy'), data.accuracy + '%');
@@ -467,10 +529,12 @@ function press(key) {
   const el = letters[index];
   const result = run.press(key, now, !match && profile.exact);
   if (!result) return;
+  clearTimeout(readTimer);
   // Read the old position before any class or text changes. Scroll only
   // when a new word can be on a different line.
   const milestone = result !== 'miss' && run.streak % 10 === 0;
   const charge = chargeFor(player.hero.id,run,result);
+  const beat = rhythm.hit(now,result==='miss');
   const captured = result !== 'miss' && runes.update(run);
   const special = charge.special || captured;
   if (motion() && profile.particles) {
@@ -478,19 +542,23 @@ function press(key) {
     const box = page.boxes[index];
     surge.hit({hero:player.hero.id, streak:run.streak, magic:encounters[level],
       x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
-      final:run.end!==null, special});
+      final:run.end!==null, special, rhythm:beat, space:result==='space', intensity:profile.intensity});
   }
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result);
-  battle.update(run,match,result,special,runes.chain.overdrive);
+  battle.update(run,match,result,special,runes.chain.overdrive,beat);
+  reflectFlow(beat);
   showCharge(charge);
   reflectStreak(run.streak);
   if (result === 'miss') {
+    if (!index) revealCaret();
     runes.clear();
     el.classList.add('wrong');
     const target = run.text[run.correct];
-    hint(target === ' ' ? 'Press space' : 'Type ' + target + ' to continue', 'target');
+    const correction = target === ' ' ? 'Press Space' : 'Type ' + keyName(target) + ' to continue';
+    hint(correction, 'target');
+    update($('#feedback'),correction);
     if (motion()) el.animate([{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], 135);
   } else {
     if (motion()) {
@@ -500,7 +568,9 @@ function press(key) {
     }
     el.className = 'letter typed' + (run.misses.has(run.correct - 1) ? ' fixed' : '');
     letters[run.correct]?.classList.add('current');
-    if (result === 'space') revealCaret();
+    $('#count').setAttribute('aria-valuenow',run.correct);
+    if (run.misses.has(index) || index===0) update($('#feedback'),'');
+    if (result === 'space' || index===0) revealCaret();
     if ((special || milestone) && run.end === null) {
       if (special) playSound(player.hero.id);
       else playSound('streak');
@@ -540,6 +610,7 @@ function finish(data, players = []) {
   const first = racers[0]?.time;
   const tied = party && first === racers[1]?.time;
   const won = party && mode === 'versus' && !tied && racers[0]?.me && racers.length > 1;
+  profile.bestFlow = Math.max(rhythm.best,profile.bestFlow);
   const result = record(profile, data, level, quotes.length, mode, won, quest?.day, runes.chain.earned);
   refresh();
   const last = level === quotes.length - 1;
@@ -580,6 +651,7 @@ function finish(data, players = []) {
     (result.personalBest ? '<b>New best!</b>' : '') + '</div>' + progress +
     '<div class="rune-score">' + icon('sparkle-duotone') + runes.chain.earned + ' / ' + runes.chain.targets.length +
       ' runes · +' + runes.chain.bonus + ' XP' + (runes.chain.overdrive ? ' · Overdrive' : '') + '</div>' +
+    (rhythm.best>=flowAt ? '<div class="flow-score">' + icon('chart-line-up') + ' Best flow · ' + rhythm.best + ' steady keys</div>' : '') +
     scoreGrid([[data.wpm,'WPM'],[data.accuracy+'%','Accuracy'],[data.longest,'Best streak'],[(data.elapsed/1000).toFixed(1)+'s','Time']]) +
     other + (mode === 'coop' ? '<blockquote>“' + q().text + '”</blockquote>' : '') +
     '<div class="history-note"><b>' + q().author + ' · ' + q().year + '</b>' + aboutText() + '</div>' +
@@ -647,7 +719,12 @@ function levelMap() {
       icon(locked ? 'lock-simple' : 'caret-right') + '</button>';
   }).join('');
   show('levels', 'Level map', '<p class="dim">' + Object.keys(profile.best).length + ' of ' + quotes.length +
-    ' cleared. Finish a passage to unlock the next.</p>' + dailyCard() + '<div class="levels-list">' + rows + '</div>');
+    ' cleared. Finish a passage to unlock the next.</p>' + dailyCard() +
+    '<label class="map-search">' + icon('compass') +
+    '<input id="find-level" type="search" placeholder="Find an author, place or level" aria-label="Find an author, place or level" autocomplete="off" spellcheck="false">' +
+    '<span id="level-hits" role="status"></span></label><div class="levels-list">' + rows + '</div>');
+  wireSearch(panel,quotes,worldName);
+  if (!touch) $('#find-level').focus({preventScroll:true});
   const list = $('.levels-list');
   list.scrollTop = Math.max(0, $('.selected').offsetTop - list.offsetTop - list.clientHeight * .35);
 }
@@ -659,7 +736,7 @@ function statistics() {
   const totalRunes = best.reduce((sum,stage)=>sum+(stage.runes || 0),0);
   const high = Math.max(1,...recent.map(x => x.wpm));
   show('stats', 'Your stats', scoreGrid([[fastest,'Best WPM'],[longest,'Top streak'],[best.length + '/' + quotes.length,'Levels'],[profile.xp,'XP']]) +
-    '<div class="achievements">' + [['sparkle-duotone','Runes collected',totalRunes+' / '+quotes.length*3],['star','Perfect passages',best.filter(x => x.stars === 3).length],['flag-banner','Versus wins',profile.wins],
+    '<div class="achievements">' + [['chart-line-up','Longest flow',profile.bestFlow + ' keys'],['sparkle-duotone','Runes collected',totalRunes+' / '+quotes.length*3],['star','Perfect passages',best.filter(x => x.stars === 3).length],['flag-banner','Versus wins',profile.wins],
       ['users','Co-op finishes',profile.team],['keyboard','Total runs',profile.plays]].map(([i,name,v]) =>
       '<div>' + icon(i) + name + '<b>' + v + '</b></div>').join('') + '</div>' +
     (recent.length ? '<h3>Recent runs</h3>' + recent.slice(0,5).map(item =>
@@ -670,21 +747,9 @@ function statistics() {
     '<p class="footnote">Saved in this browser. Co-op runs count toward XP and recent runs.</p>');
 }
 function settings() {
-  const option = (id,title,sub) => '<label class="setting"><span>' + title + '<small>' + sub + '</small></span><input type="checkbox" data-setting="' +
-    id + '"' + (profile[id] ? ' checked' : '') + '></label>';
-  show('settings','Settings', option('sound','Sound effects','Keystrokes, streaks and finish cues') +
-    option('autoNext','Auto-advance','Go straight to the next campaign boss. Open Results to retry.') +
-    option('cutscenes','Battle cutscenes','Show hero close-ups, journeys and entrances.') +
-    option('particles','Combo particles','Light up the screen edges as your streak grows.') +
-    option('motion','Animations','Spells, weather, cutscenes and key flashes') +
-    option('exact','Match capitals','Campaign only. Use Shift for uppercase letters.') +
-    option('pacer','Race your best','A violet flag follows your best pace on replays.') +
-    '<div class="guide"><h3>How to play</h3><p>Every correct key removes one boss HP, including spaces and punctuation. A missed key triggers a counterspell and resets your streak. Type the highlighted character to keep going.</p>' +
-    '<p>Each gold word you type without a mistake earns a rune and 5 bonus XP. Earn all three in one run to activate Overdrive. Your remaining attacks fire twin shots. Co-op gives each section one rune. Each correct key still takes exactly one HP.</p>' +
-    '<p>The five streak diamonds light up at 5, 10, 20, 35 and 50 keys. Your hero casts automatically when their meter fills. The last key always triggers a finisher.</p>' +
-    '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Every ten keys in your longest streak add 5 bonus XP. Speed is measured in five-character words per minute.</p>' +
-    '<p>Type the next opening letter to skip a cutscene and start the clock. Enter or Space skips without starting. Esc restarts a solo run during play.</p></div>' +
-    button('close','Back to game',null,'primary full'));
+  show('settings','Settings',preferences(profile,icon));
+  reflectPreferences(panel,profile,prefersStill.matches);
+  panel.querySelector('[name=textSize]:checked').focus({preventScroll:true});
 }
 function playerField() {
   return '<label class="level-select">Display name<input maxlength="20" id="nickname" type="text" placeholder="Choose a nickname" autocomplete="off"></label>';
@@ -829,6 +894,7 @@ function act(action, el) {
     case 'heroes': if (!match) heroMenu(); break;
     case 'equip': if (!match) equip(el.dataset.hero); break;
     case 'focus': focusGame(); break;
+    case 'focus-mode': focusMode(); break;
     case 'sound':
       profile.sound = !profile.sound;
       applySettings();
@@ -908,19 +974,54 @@ panel.addEventListener('change', event => {
   if (match?.host && event.target.id === 'partyLevel') return match.configure({level:Number(event.target.value)});
   const pref = event.target.dataset.setting;
   if (!pref) return;
-  profile[pref] = event.target.checked;
+  profile[pref] = event.target.type==='radio' ? event.target.value : event.target.checked;
   applySettings();
+  reflectPreferences(panel,profile,prefersStill.matches);
   saveProfile(profile);
   if (pref === 'sound') playSound('key');
 });
+function keyName(key) {
+  const punctuation = { '.':'period', ',':'comma', ':':'colon', ';':'semicolon', '?':'question mark',
+    '!':'exclamation mark', "'":'apostrophe', '"':'double quote', '-':'hyphen', '(':'left parenthesis', ')':'right parenthesis' };
+  if (punctuation[key]) return punctuation[key];
+  return !match && profile.exact && /[A-Z]/.test(key) ? 'capital '+key : key;
+}
+let readTimer;
+function readWord() {
+  if (run.end!==null || state==='done') return;
+  const remainder = run.text.slice(run.correct);
+  const word = remainder.match(/^\S+/)?.[0];
+  const cue = word ? 'Next, ' + word + '. First key, ' + keyName(word[0]) :
+    'Space, then ' + remainder.trim().split(' ')[0];
+  const message = cue + '. ' + run.correct + ' of ' + run.text.length + ' typed.';
+  const status = $('#feedback');
+  status.textContent = '';
+  clearTimeout(readTimer);
+  readTimer = setTimeout(()=>{ status.textContent=message; },30);
+}
+$('.skip-game').addEventListener('click', event=>{event.preventDefault();focusGame();$('#game').scrollIntoView({block:'center'});});
 $('#game').addEventListener('click',focusGame);
 window.addEventListener('resize',reflow);
+if (touch) window.visualViewport?.addEventListener('resize',reflow);
 window.addEventListener('scroll',() => { layout = null; },{passive:true});
 if (typeof ResizeObserver!=='undefined') new ResizeObserver(reflow).observe(quote);
 document.fonts?.ready.then(reflow);
 window.addEventListener('keydown',event => {
-  if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.key === 'Process') return;
+  if (event.isComposing || event.key==='Process') return;
+  if (event.ctrlKey && event.key===',' && !event.altKey && !match && !panel.open && !cinema.active) {
+    event.preventDefault();
+    if (!event.repeat) settings();
+    return;
+  }
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
   if (panel.open) {
+    if (modal==='heroes' && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
+      const cards = [...panel.querySelectorAll('.hero-choice')];
+      const step = ['ArrowUp','ArrowLeft'].includes(event.key) ? -1 : 1;
+      event.preventDefault();
+      cards[(cards.indexOf(document.activeElement)+step+cards.length)%cards.length].focus();
+      return;
+    }
     if (modal === 'heroes' && /^[123]$/.test(event.key) && !event.repeat) {
       event.preventDefault();
       equip(heroes[Number(event.key)-1].id);
@@ -942,6 +1043,16 @@ window.addEventListener('keydown',event => {
     if (event.target.closest('[data-action="lobby"]') && event.key !== 'Escape') return;
     event.preventDefault();
     if (!event.repeat) skip();
+    return;
+  }
+  if (event.key==='F2') {
+    event.preventDefault();
+    if (!event.repeat) focusMode();
+    return;
+  }
+  if (event.key==='Enter' && event.target===input) {
+    event.preventDefault();
+    if (!event.repeat) readWord();
     return;
   }
   if (event.key === 'Escape') {
