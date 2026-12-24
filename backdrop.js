@@ -1,5 +1,6 @@
 import { heroPlacement } from './heroes.js';
 import { projectile, signature } from './techniques.js';
+import { drawStageCast } from './stage-cast.js';
 
 // Decorative layer only. Nothing here controls hit detection, score or match timing.
 const tau = 2 * Math.PI;
@@ -61,6 +62,9 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   const danger = halo('#ff3f69');
   const weather = [];
   const effects = [];
+  // Keep the single stage art alive through high-speed Overdrive volleys,
+  // which can recycle every regular projectile before the seal opens.
+  let stageCast;
   let w, h, unit, theme, rand, wind, offset, light, accent, speed, strike;
   let visible = true;
   let pending = 0;
@@ -429,10 +433,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (!running()) return reset();
     // Let the final cast finish under the results sheet, then leave the
     // last frame in place until the player returns to the game.
-    if (!effects.length && covered()) { last = 0; return; }
+    if (!stageCast && !effects.length && covered()) { last = 0; return; }
     pending = requestAnimationFrame(frame);
     // Idle drift needs fewer samples. During a run use native display timing.
-    if (!effects.length && last && now - last < 31) return;
+    if (!stageCast && !effects.length && last && now - last < 31) return;
     const dt = last ? min(.07, (now - last) / 1000) : 0;
     time += dt;
     // Every cast nudges the nearby weather up and forward. A block blows
@@ -457,9 +461,15 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       else if (e.shot) bolt(e, t);
       else impact(e, t);
     }
+    if (stageCast) {
+      const age = (time-stageCast.start)/stageCast.duration;
+      if (age>=1) stageCast=null;
+      else drawStageCast(ctx,stageCast,age,w,h);
+    }
   }
 
   function reset() {
+    stageCast = null;
     effects.length = 0;
     theme.vista?.reset();
     blockTime = skyAt = -Infinity;
@@ -497,7 +507,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   }
 
   function level(index, config = {}) {
-    theme = { ...defaults, ...config };
+    theme = { ...defaults, ...config, index };
     rand = sequence(index);
     speed = currents[theme.weather] || currents.fireflies;
     wind = .68 + rand() * .72;
@@ -530,12 +540,12 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   // Every hero combines their weapon with this encounter's spell. A miss
   // sends the boss's own counterspell back to the player's guard.
-  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, overdrive, rhythm, space = false }) {
+  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, rhythm, space = false }) {
     if (!running()) return;
     const miss = !correct;
     const hero = player?.hero;
     const rig = heroPlacement(w,h,hero?.id);
-    const power = final ? 3 : special || phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
+    const power = final ? 3 : special || stageArt || phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
     if (!assist) theme.vista?.front?.hit(time,correct,rhythm,power>0);
     const boundary = w * .8 - min(.21*h, .121*w);
     const x = miss ? boundary : rig.originX;
@@ -553,6 +563,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const color = miss ? '#ff607b' : secondary ? theme.magic.accent : hero?.color ?? theme.magic.color;
     const texture = miss ? danger : secondary ? accent : light;
     burst(x, y, miss ? 1 : 0, miss);
+    if (stageArt && hero && !miss && !assist && theme.magic) {
+      stageCast = {x,y,endX:boundary,endY:h*.44,hero,phase,index:theme.index,
+        magic:theme.magic,texture:accent,start:time,duration:final ? .56 : 1.08};
+    }
     if (special && hero && !miss) {
       effects.push({signature:true,x,y,endX,endY,phase,hero,magic:theme.magic,start:time,duration:final ? .46 : .79});
     }
