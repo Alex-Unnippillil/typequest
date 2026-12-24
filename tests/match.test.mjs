@@ -190,3 +190,120 @@ test('a split passage cannot replace a full run, and a replay preserves each bes
   assert.equal(profile.team,1);
   assert.equal(profile.plays,3);
 });
+
+test('continuous co-op counts every finish, hides rollover sync and stops on the final level', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const { host, join, starts, finishes, problems } = await open(t, {mode:'coop', level:quotes.length-2});
+  const members = [host, await join('A'), await join('B'), await join('C')];
+  assert.equal(host.continuous, false);
+  assert.equal(host.configure({continuous: 1}), false);
+  assert.equal(members[1].configure({continuous: true}), false);
+  assert.ok(host.configure({continuous: true}));
+  await until(() => members.every(m => m.continuous));
+  assert.ok(host.start());
+  await allIn(members, 'playing');
+
+  const events = members.map(m => {
+    const log = [];
+    const ui = m.ui;
+    m.ui = {...ui};
+    for (const method of ['finish','lobby','start']) {
+      m.ui[method] = (...args) => {
+        log.push([method,m.state,m.advancing]);
+        ui[method](...args);
+      };
+    }
+    return log;
+  });
+  for (const m of members.slice(0,3)) m.update(score(m.text.length));
+  await until(() => host.players[2].score);
+  assert.equal(finishes.length, 0);
+  members[3].update(score(members[3].text.length));
+  await allIn(members, 'done');
+  assert.equal(finishes.length, 4);
+  t.mock.timers.tick(3399);
+  assert.equal(host.state, 'done');
+  t.mock.timers.tick(1);
+  await allIn(members, 'playing');
+  for (const log of events) assert.deepEqual(log, [
+    ['finish','done',true], ['lobby','lobby',true], ['lobby','sync',true], ['start','playing',false],
+  ]);
+  assert.ok(members.every(m => m.level === quotes.length-1 && m.round === 2 && !m.mine &&
+    m.players.every(p => p.score === null)));
+  assert.equal(members.map(m => m.text).join(' '),quotes.at(-1).text);
+  for (const m of members) m.update(score(m.text.length));
+  await allIn(members, 'done');
+  assert.ok(members.every(m => !m.advancing));
+  t.mock.timers.tick(25_000);
+  assert.equal(finishes.length, 8);
+  assert.equal(starts.length, 8);
+  assert.deepEqual(problems, []);
+});
+
+test('solo room advances once, manual reset or close cancels pending starts', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {host, starts} = await open(t,{continuous:true});
+  host.start();
+  host.update(score(host.text.length));
+  assert.equal(host.advancing,true);
+  t.mock.timers.tick(3400);
+  assert.equal(host.level,1);
+  assert.equal(host.advancing,false);
+  host.update(score(host.text.length));
+  assert.ok(host.reset(7));
+  t.mock.timers.tick(3400);
+  assert.equal(host.state,'lobby');
+  assert.equal(host.advancing,false);
+  assert.equal(host.level,7);
+  host.start();
+  host.update(score(host.text.length));
+  host.close();
+  t.mock.timers.tick(3400);
+  assert.equal(host.advancing,false);
+  assert.equal(host.state,'closed');
+  assert.equal(starts.length,3);
+});
+
+test('a departing player or a stalled clock sync returns the party to the visible lobby', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {host, join, starts, problems} = await open(t,{continuous:true});
+  const a = await join('A'), b = await join('B');
+  const members = [host,a,b];
+  host.start();
+  await allIn(members,'playing');
+  for (const m of members) m.update(score(m.text.length));
+  await allIn(members,'done');
+  b.close();
+  await allIn([host,a],'lobby');
+  t.mock.timers.tick(3400);
+  assert.ok([host,a].every(m => m.players.length === 2 && !m.advancing && m.state === 'lobby'));
+  assert.equal(starts.length,3);
+  host.start();
+  await allIn([host,a],'playing');
+  for (const m of [host,a]) m.update(score(m.text.length));
+  await allIn([host,a],'done');
+  t.mock.method(host,'pong',() => {});
+  t.mock.timers.tick(3400);
+  await allIn([host,a],'sync');
+  assert.ok(host.advancing && a.advancing);
+  t.mock.timers.tick(10_000);
+  await allIn([host,a],'lobby');
+  assert.ok(!host.advancing && !a.advancing);
+  assert.ok(host.configure({continuous:false}));
+  await until(() => a.continuous === false);
+  assert.equal(starts.length,5);
+  assert.deepEqual(problems,[]);
+});
+
+test('a failed transport during automatic rollover closes without a phantom start', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {host, starts, problems} = await open(t,{continuous:true});
+  host.start();
+  host.update(score(host.text.length));
+  t.mock.method(host.room,'send',() => { throw new Error('channel closed'); });
+  t.mock.timers.tick(3400);
+  assert.equal(host.state,'closed');
+  assert.equal(host.advancing,false);
+  assert.equal(starts.length,1);
+  assert.deepEqual(problems,['Connection lost.']);
+});
