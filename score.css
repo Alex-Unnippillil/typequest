@@ -153,7 +153,14 @@ body.focus-mode #stage-art {display:none}
   .art-card p {font-size:19px}
   .art-card small,.art-card>div:not(.guide-portrait) {font-size:14px}
 }
-@media(forced-colors:active) {#rate {outline:1px solid currentColor}}
+@media(forced-colors:active) {
+  #rate,#stage-art.claimed {outline:1px solid currentColor}
+  .battle-report summary:focus-visible {outline-color:Highlight}
+  #stage-art.claimed b:before {content:"✓ "}
+}
+@media(prefers-reduced-motion:reduce) {
+  #score-flash {display:none}
+}
 
 /* A single light sweep reveals the three portraits without delaying input. */
 @media (prefers-reduced-motion:no-preference) {
@@ -170,4 +177,3 @@ body.focus-mode #stage-art {display:none}
   34% {opacity:.6}
   to {opacity:0;transform:translateX(100%)}
 }
-
