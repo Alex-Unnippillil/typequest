@@ -1,0 +1,345 @@
+import { drawRunner } from './runner.js';
+
+const { sin, cos, min, max, PI } = Math;
+const tau = 2 * PI;
+const clamp = n => min(1, max(0,n));
+const span = (ms, start, end) => clamp((ms-start)/(end-start));
+const ease = x => 1-(1-x)**3;
+const frac = x => x-Math.floor(x);
+const gold = '#ffcc64', ivory = '#fff6ce', night = '#0a0919';
+
+let route;
+export function warmRoute(index) {
+  const sheet = Math.floor(index / 32);
+  if (route?.sheet === sheet && !route.failed) return;
+  const image = new Image();
+  const asset = route = {image,sheet};
+  image.fetchPriority = 'low';
+  image.decoding = 'async';
+  image.onload = async () => {
+    try {
+      await image.decode?.();
+      asset.ready = true;
+    } catch { asset.failed = true; }
+  };
+  image.onerror = () => { asset.failed = true; };
+  image.src = new URL('./assets/road-' + sheet + '.webp', import.meta.url);
+}
+
+function path(c, color, ...points) {
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(points[0],points[1]);
+  for (let j=2;j<points.length;j+=2) c.lineTo(points[j],points[j+1]);
+  c.closePath();
+  c.fill();
+}
+
+function beam(c, x, y, radius, color) {
+  const light = c.createRadialGradient(x,y,0,x,y,radius);
+  light.addColorStop(0, color);
+  light.addColorStop(1, color+'00');
+  c.fillStyle = light;
+  c.fillRect(x-radius,y-radius,radius*2,radius*2);
+}
+
+function lineOfType(c, text, size, x, y, limit, fill, weight = '700', face = 'Outfit') {
+  c.textAlign = 'center';
+  c.textBaseline = 'middle';
+  c.font = weight + ' ' + size + 'px ' + face + ',sans-serif';
+  c.fillStyle = fill;
+  c.fillText(text,x,y,limit);
+}
+
+function sparks(c, x, y, size, t, color) {
+  if (t <= 0 || t >= 1) return;
+  c.save();
+  c.translate(x,y);
+  c.globalAlpha *= 1-t*t;
+  for (let i=0;i<48;i++) {
+    const d = size * (.3 + frac(i*.629)*.9);
+    const a = i * 2.4;
+    c.save();
+    c.translate(cos(a)*d*ease(t),sin(a)*d*ease(t)+size*.38*t*t);
+    c.rotate(a+t*(i%7));
+    const r = size * (.004 + (i%5)*.003);
+    path(c,[ivory,color,'#ffffff'][i%3], -r*2,0,0,-r*.58,r*1.5,0,0,r);
+    c.restore();
+  }
+  c.restore();
+}
+
+function victory(c, w, h, ms, scene) {
+  const s = min(w*.145,h*.179);
+  const enter = ease(span(ms,0,235));
+  const tilt = -.058;
+  c.save();
+  c.fillStyle = 'rgba(7,5,21,' + .48*enter + ')';
+  c.fillRect(0,0,w,h);
+  c.translate(w*.5,h*.49);
+  c.rotate(tilt);
+  c.globalAlpha = enter;
+  const ink = c.createLinearGradient(0,-s,0,s);
+  ink.addColorStop(0,'#25112aee');
+  ink.addColorStop(.54,'#100d26f7');
+  ink.addColorStop(1,'#25142aef');
+  const length = w*.65*enter;
+  path(c,ink,-length,-s*.74,length,-s*.94,length,s*.74,-length,s*.94);
+  path(c,gold,-length,-s*.71,length,-s*.97,length,-s*.922,-length,-s*.745);
+  path(c,gold,-length,s*.93,length,s*.72,-length,s*.983);
+  sparks(c,0,0,min(w*.6,h*.72),span(ms,45,1060),gold);
+  c.translate(-w*.42*(1-enter),0);
+  c.transform(1,0,-.19,1,0,0);
+  const gradient = c.createLinearGradient(0,-s*.55,0,s*.23);
+  gradient.addColorStop(0,'#ffffff');
+  gradient.addColorStop(.45,'#fff4c1');
+  gradient.addColorStop(.47,'#ffdb71');
+  gradient.addColorStop(1,'#ff965b');
+  const title = scene.verdict;
+  lineOfType(c,title,s,0,-s*.06,w*.88,'#902637','950');
+  lineOfType(c,title,s,0,-s*.105,w*.88,gradient,'950');
+  c.restore();
+  c.save();
+  c.translate(w*.5,h*.49);
+  c.rotate(tilt);
+  c.globalAlpha = span(ms,70,190);
+  lineOfType(c,scene.stats,max(15,s*.2),0,s*.53,w*.9,ivory);
+  for (let i=0;i<3;i++) {
+    const grow = ease(span(ms,95+i*65,255+i*65));
+    if (!grow) continue;
+    const size = s*(i===1?.235:.195)*grow;
+    c.save();
+    c.translate((i-1)*s*.48,-s*(i===1?.99:.89));
+    c.rotate((i-1)*.25+(1-grow)*.6);
+    const points = [];
+    for (let n=0;n<10;n++) {
+      const a = n*PI/5-PI/2, r = size*(n%2?.51:1);
+      points.push(cos(a)*r,sin(a)*r);
+    }
+    path(c, i < scene.rating ? gold : '#302746',...points);
+    c.strokeStyle = i < scene.rating ? ivory : '#b99977';
+    c.lineWidth = max(size*.085,1);
+    c.stroke();
+    c.restore();
+  }
+  c.restore();
+}
+
+// A moving crop of one panoramic strip. If decoding is late we keep the
+// starfield for the whole shot, so a slow request cannot pop into view.
+function horizon(c, w, top, height, index, progress, sheet, color) {
+  if (sheet) {
+    const [y,h] = bands[Math.floor(index/8)];
+    const sw = sheet.naturalWidth-6;
+    const scale = max(height/h,w*1.22/sw);
+    const crop = w/scale, tall = height/scale;
+    const focus = .22 + .22*frac(index*.618) + progress*.29;
+    c.imageSmoothingEnabled = false;
+    c.drawImage(sheet,3+(sw-crop)*focus,y+(h-tall)*.48,crop,tall,0,top,w,height);
+  } else {
+    beam(c,w*.58,top+height*.75,height,color);
+    c.fillStyle = ivory;
+    for (let i=1;i<=86;i++) {
+      c.fillRect(w*frac(i*.382-progress*.12),top+height*frac(i*.2791),i%3+1,i%3+1);
+    }
+  }
+  const shade = c.createLinearGradient(0,top,0,top+height);
+  shade.addColorStop(0,'#110b27ec');
+  shade.addColorStop(.32,'#160d3008');
+  shade.addColorStop(.72,'#10071e10');
+  shade.addColorStop(1,'#09061bdb');
+  c.fillStyle = shade;
+  c.fillRect(0,top,w,height);
+}
+
+// Pavement joints radiate from the vanishing point. The paving passes
+// faster than the railings and the distant sky.
+function bridge(c, w, ground, size, distance, color) {
+  const unit = size*.44;
+  const left = -(distance%unit), back = ground-size*.048, edge = ground+size*.086;
+  c.fillStyle = '#151127';
+  c.fillRect(0,back,w,c.canvas.height);
+  c.fillStyle = '#716079';
+  c.fillRect(0,back,w,size*.125);
+  for (let i=left-unit;i<w+unit;i+=unit) {
+    const x = (i-w*.5)*.91+w*.5;
+    const f = (i-w*.5)*1.12+w*.5;
+    path(c,'#332c49',x,back,x+unit*.9,back,f+unit*1.09,edge,f,edge);
+    path(c,'#514761',x,back,x+unit*.9,back,x+unit*.9-2,back+size*.018,x-3,back+size*.018);
+    const mid = f+unit*.57;
+    const d = size*.033;
+    path(c,color,mid-d,edge+d*1.5,mid,edge+d*.6,mid+d,edge+d*1.5,mid,edge+d*2.4);
+    path(c,'#655370',mid+d,edge+d*1.5,mid+d*4,edge+d,mid+d*9,edge+d*1.5,mid+d*4,edge+d*1.8);
+  }
+  c.fillStyle = '#f4ca91';
+  c.fillRect(0,back,w,size*.008);
+  c.fillStyle = color;
+  c.fillRect(0,edge,w,size*.009);
+}
+
+function crest(c, x, y, r, t, magic, fade) {
+  c.save();
+  c.translate(x,y);
+  c.globalAlpha = fade;
+  beam(c,0,0,r*1.65,magic.color);
+  c.lineWidth = max(1,r*.024);
+  c.fillStyle = '#130f2cee';
+  c.strokeStyle = ivory;
+  c.beginPath();
+  c.arc(0,0,r*.89,0,tau);
+  c.fill();
+  c.stroke();
+  c.save();
+  c.rotate(t*tau*.35);
+  for (let i=0;i<12;i++) {
+    c.rotate(tau/12);
+    path(c, i%3 ? magic.accent : ivory, r*.9,0,r*.97,r*.05,r*(i%3?1.07:1.23),0,r*.97,-r*.05);
+    c.beginPath();
+    c.arc(0,0,r*.994,.09,tau/12-.09);
+    c.stroke();
+  }
+  c.restore();
+  c.scale(r/68,r/68);
+  c.lineJoin = c.lineCap = 'round';
+  c.fillStyle = c.strokeStyle = magic.color;
+  magic.draw(c,t,false,0);
+  c.restore();
+}
+
+// Top and height of each landscape, omitting the seams in both atlases.
+const bands = [[3,354],[365,352],[726,354],[1090,355],
+               [3,354],[365,352],[729,351],[1092,353]];
+
+function travel(c,w,h,ms,scene) {
+  const {index,magic} = scene;
+  const top = min(.17*h,max(.11*h,(h-w*.43)/2));
+  const height = h-2*top;
+  const size = min(height*.47,w*.33);
+  const floor = top + height*.868;
+  const distance = span(ms,910,1910);
+  const land = span(ms,1910,2200), slash = span(ms,2200,2640);
+  const impact = span(ms,2410,2780);
+  const travel = distance + .072*ease(land);
+  const runWidth = w*.39-size*.14;
+  const cycles = max(2,Math.ceil(runWidth/(1.08*size)))+.5;
+  const dx = runWidth*travel;
+  const x = size*.16+dx;
+  const progress = span(ms,865,2680);
+  const target = w*.416 + size*.95 + (1-distance)*w*.55;
+  const cy = floor-size*.54;
+  const jump = [0,.31,.12,.45][index%4];
+  const air = span(ms,1340,1910);
+  const lift = size*4*jump*air*(1-air);
+  c.fillStyle = night;
+  c.fillRect(0,0,w,h);
+  c.save();
+  c.beginPath();
+  c.rect(0,top,w,height);
+  c.clip();
+  if (scene.image === undefined) {
+    scene.image = route?.ready && route.sheet===Math.floor(index/32) ? route.image : null;
+  }
+  horizon(c,w,top,height,index,travel*.8+progress*.2,scene.image,magic.color);
+  bridge(c,w,floor,size,travel*(cycles*size*1.08-runWidth),magic.accent);
+  c.globalAlpha = .58;
+  c.fillStyle = '#100923';
+  c.beginPath();
+  c.ellipse(x,floor+size*.02,size*.36-lift*.28,size*.054,0,0,tau);
+  c.fill();
+  c.globalAlpha = 1;
+  // Near motes streak past the camera, slowing as the boots plant.
+  for (let i=0;i<59;i++) {
+    const px = w*frac(i*.741+index*.67-travel*(.41+frac(i*.689)*1.7)-progress*.25);
+    const py = floor-height*frac(i*.384+progress*.08);
+    const d = size*(.005+.007*frac(i*.445));
+    path(c,i%3 ? ivory : magic.color,px,py,px+d*(2+(1-land)*(i%10)),py-d*.4,px,py-d,px-d*1.5,py-d*.5);
+  }
+  if (distance > .23 && !impact) crest(c,target,cy,size*.323,progress,magic,1);
+  const feet = floor-lift;
+  if (!land && lift<size*.04) {
+    for (let j=1;j<=12;j++) {
+      const t = frac(progress*5+j*.437);
+      const fx = x-size*(.03+t*.47);
+      const fy = floor-size*t*(1-t)*.65*frac(j*.937);
+      c.fillStyle = j%3===0?magic.accent:ivory;
+      c.fillRect(fx,fy,(1-t)*size*.067,(1-t)*size*.016);
+    }
+  }
+  sparks(c,x,floor,size*.35,land,magic.color);
+  drawRunner(c,{x,y:feet,height:size,stride:distance*cycles,
+    pose: distance<1 ? 'run' : land<1 ? 'land' : 'slash', t:land<1 ? land : slash});
+  if (slash>.29 && slash<.82) {
+    c.save();
+    c.translate(x+size*.14,floor-size*.57);
+    c.scale(size,size);
+    const a = span(slash,.29,.82);
+    c.rotate(-1.22+a*2.75);
+    c.globalAlpha = sin(a*PI);
+    path(c,magic.color+'b0',.16,-.08,.69,-.48,1,-.31,1.23,0,.7,.03);
+    path(c,ivory,.17,-.02,.89,-.17,1.5,0,.88,.035);
+    c.restore();
+  }
+  if (impact) {
+    sparks(c,target,cy,size*1.24,impact,magic.color);
+    c.globalAlpha = (1-impact)**2;
+    beam(c,target,cy,size*1.6,ivory);
+    c.globalAlpha = 1;
+  }
+  c.restore();
+  const bar = min(h*.095,w*.12);
+  c.fillStyle = gold;
+  c.fillRect(0,top-1,w,1);
+  c.fillRect(0,h-top,w,1);
+  const inc = ease(span(ms,995,1280));
+  c.globalAlpha = inc;
+  const middle = w*(.5+.32*(1-inc));
+  const chapter = index%8===0;
+  const tag = chapter ? 'CHAPTER  ' + String(1+index/8).padStart(2,'0') + '    /    ' + scene.chapter.toUpperCase() :
+    'LEVEL  ' + String(index+1).padStart(2,'0') + '    /    ' + scene.world.toUpperCase();
+  lineOfType(c,tag,min(w*.036,bar*.34),middle,top*.53,w*.9,gold);
+  c.shadowColor = '#120819';
+  c.shadowBlur = 9;
+  c.shadowOffsetY = 3;
+  lineOfType(c,scene.author,min(w*.093,bar*.92),middle,top+height*.119,w*.9,'#fffae9','700','Vollkorn');
+  c.shadowColor = 'transparent';
+  c.shadowBlur = c.shadowOffsetY = 0;
+  c.globalAlpha = 1;
+}
+
+export const cutAt = 1190;
+export const duration = 2780;
+export const cues = [[810,'slash'],[1085,'step'],[1285,'step'],[1485,'step'],[1685,'step'],
+  [1900,'arrival'],[2320,'slash'],[2390,'break']];
+
+export function drawJourney(canvas,ms,scene) {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  if (!w || !h) return;
+  const ratio = min(devicePixelRatio || 1,2,2048/max(w,h));
+  if (canvas.width !== Math.round(w*ratio)) canvas.width = Math.round(w*ratio);
+  if (canvas.height !== Math.round(h*ratio)) canvas.height = Math.round(h*ratio);
+  const c = canvas.getContext('2d');
+  c.setTransform(ratio,0,0,ratio,0,0);
+  c.clearRect(0,0,w,h);
+  if (ms<cutAt) victory(c,w,h,ms,scene);
+  if (ms<860) return;
+  // The stage changes only while the travelling shot covers every pixel.
+  const slice = min(w*.23,h*.65);
+  const edge = (w+slice+8)*span(ms,860,cutAt)-3;
+  const exit = (w+slice+8)*span(ms,2450,duration)-slice-4;
+  c.save();
+  c.beginPath();
+  c.moveTo(exit+slice,0);
+  c.lineTo(edge,0);
+  c.lineTo(edge-slice,h);
+  c.lineTo(exit,h);
+  c.closePath();
+  c.clip();
+  travel(c,w,h,ms,scene);
+  c.restore();
+  if (ms<cutAt || ms>2450) {
+    const x = ms<cutAt?edge:exit+slice;
+    const d = w*.006;
+    path(c,ivory,x-d,0,x+d,0,x-slice+d,h,x-slice-d,h);
+    path(c,gold,x+d*2,0,x+d*2.5,0,x-slice+d*3.4,h,x-slice+d*2.6,h);
+  }
+}
