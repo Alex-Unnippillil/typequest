@@ -33,7 +33,7 @@ export function createInterlude(root, draw = drawJourney) {
   }
 
   function end(skipped) {
-    if (!current || !waiting.hidden) return;
+    if (!current || canvas.hidden) return;
     cancelAnimationFrame(frame);
     if (skipped) stopSceneSounds();
     if (current.party) {
@@ -51,7 +51,10 @@ export function createInterlude(root, draw = drawJourney) {
   function paint(now) {
     const ms = Math.max(last,now-start);
     if (ms>=duration) return end(false);
-    if (ms>=cutAt) prepare();
+    if (ms>=cutAt) {
+      prepare();
+      if (current.party && waiting.hidden) waiting.hidden = false;
+    }
     for (const [time,sound] of cues) {
       if (last<time && time<=ms && ms-time<100) playSound(sound);
     }
@@ -70,7 +73,7 @@ export function createInterlude(root, draw = drawJourney) {
   function play(scene, animate, fromResults = false) {
     cancel();
     current = scene;
-    cut = scene.prepare;
+    cut = scene.party ? null : scene.prepare;
     start = performance.now() - (fromResults ? 850 : 0);
     last = fromResults ? 850 : -1;
     lobby.hidden = !scene.host;

@@ -39,12 +39,28 @@ const cinema = createInterlude($('#interlude'));
 const scenesOn = () => profile.cutscenes && motion();
 let previousRun, transition, enterTimer;
 
+// Mobile keyboards can resize only the visual viewport. Keep Skip above
+// the keyboard and preserve focus instead of closing and reopening the IME.
+const overlay = $('#interlude');
+function fitOverlay() {
+  const viewport = window.visualViewport;
+  if (!touch || !viewport) return;
+  overlay.style.top = viewport.offsetTop + 'px';
+  overlay.style.height = viewport.height + 'px';
+}
+if (touch) {
+  window.visualViewport?.addEventListener('resize',fitOverlay);
+  window.visualViewport?.addEventListener('scroll',fitOverlay);
+}
+overlay.addEventListener('pointerdown',e => e.preventDefault());
+
 function dismissEntrance() {
   clearTimeout(enterTimer);
   $('#entrance').hidden = true;
 }
 function entrance() {
   if (!scenesOn() || panel.open || run.correct || run.errors) return;
+  backdrop.enter?.();
   $('#entrance').hidden = false;
   enterTimer = setTimeout(dismissEntrance, 960);
 }
@@ -54,11 +70,13 @@ function advance(saved, fromResults = false) {
   if (panel.open) hide();
   $('#announcer').textContent = saved.title + ' ' + saved.stats + '. Level ' +
     (index+1) + ', ' + quotes[index].author + '.';
+  fitOverlay();
+  if (match) $('#round-results').innerHTML = saved.standings;
   cinema.play({
     ...saved, index, chapter:chapterNames[Math.floor(index/8)], world:worldName(index),
     author:quotes[index].author, magic:encounters[index],
     party:!!match, host:!!match?.host,
-    prepare: match ? null : () => begin(index,null,null,saved),
+    prepare: () => begin(index,null,null,saved),
     enter: entrance,
   },scenesOn(),fromResults);
 }
@@ -428,7 +446,7 @@ function finish(data, players = []) {
     const recapControls = '<div class="buttons">' + button('replay','Retry','arrow-clockwise','secondary') +
       button('close','Continue','arrow-right','primary') + '</div>';
     transition = {index:level, title, verdict, stats, rating:result.rating, data,
-      screen:[title,details + recapControls + actions]};
+      standings:other, screen:[title,details + recapControls + actions]};
     if (match || profile.autoNext) {
       advance(transition);
       return;
@@ -611,6 +629,7 @@ function closeView() {
   if (['waiting','lobby','joining','offline','error'].includes(modal) || (modal === 'results' && match)) return leave();
   if (modal === 'results') return begin(quest ? profile.level : level);
   if (modal === 'publish' && state === 'done' && resultsScreen) return show('results', ...resultsScreen);
+  if (modal === 'publish' && previousRun && !match && candidate?.data === previousRun.data) return show('recap',...previousRun.screen);
   if (modal === 'publish') return leaderboard(candidate?.level);
   if (state === 'done' && resultsScreen && !match) return show('results', ...resultsScreen);
   hide();
@@ -748,6 +767,12 @@ window.addEventListener('keydown',event => {
       event.preventDefault();
       panel.querySelector('.primary')?.click();
     }
+    return;
+  }
+  if (cinema.active && event.key === 'Tab') {
+    event.preventDefault();
+    const choices = [...overlay.querySelectorAll('button:not([hidden])')];
+    if (choices.length) choices[(choices.indexOf(document.activeElement)+1)%choices.length].focus({preventScroll:true});
     return;
   }
   if (cinema.active && ['Escape','Enter',' '].includes(event.key)) {

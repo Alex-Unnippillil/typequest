@@ -107,13 +107,13 @@ function victory(c, w, h, ms, scene) {
   for (let i=0;i<3;i++) {
     const grow = ease(span(ms,95+i*65,255+i*65));
     if (!grow) continue;
-    const size = s*(i===1?.235:.195)*grow;
+    const size = s*(i===1 ? .235 : .195)*grow;
     c.save();
-    c.translate((i-1)*s*.48,-s*(i===1?.99:.89));
+    c.translate((i-1)*s*.48,-s*(i===1 ? .99 : .89));
     c.rotate((i-1)*.25+(1-grow)*.6);
     const points = [];
     for (let n=0;n<10;n++) {
-      const a = n*PI/5-PI/2, r = size*(n%2?.51:1);
+      const a = n*PI/5-PI/2, r = size*(n%2 ? .51 : 1);
       points.push(cos(a)*r,sin(a)*r);
     }
     path(c, i < scene.rating ? gold : '#302746',...points);
@@ -210,6 +210,72 @@ function crest(c, x, y, r, t, magic, fade) {
 const bands = [[3,354],[365,352],[726,354],[1090,355],
                [3,354],[365,352],[729,351],[1092,353]];
 
+// Chapter landmarks pass between the far skyline and the runner. Choose
+// positions from the destination so they stay stable when frames are dropped.
+function landmarks(c, w, top, height, index, progress, travel) {
+  const chapter = Math.floor(index/8);
+  const unit = min(w,height)*.019;
+  const count = [24,9,7,8,6,14,18,29][chapter];
+  for (let i=0;i<count;i++) {
+    const depth = .4+frac(i*.741+index*.79);
+    const a = i*3.89+progress*tau;
+    const x = (frac(i*.621+index*.31-travel*.19*depth-progress*.14)*1.3-.15)*w;
+    let y = .27 + frac(i*.439+index*.58)*.57;
+    c.save();
+    if (chapter===1) y -= progress*.22;
+    if (chapter===2) y = .25 + .21*frac(i*.27) + .07*sin(a*.4);
+    if (chapter===3) y = frac(y+progress*.52);
+    if ([0,6,7].includes(chapter)) y = frac(y+progress*.34);
+    c.translate(x,top+y*height);
+    c.scale(unit*depth,unit*depth);
+    c.globalAlpha = .72;
+    if (chapter===0 || chapter===6) {
+      c.rotate(a);
+      c.scale(.55+.44*sin(a),1);
+      path(c,chapter===0?'#ff96bd':'#e33742',-.8,0,-.4,-.56,.27,-.61,1,-.19,.68,.36,-.31,.5);
+      path(c,'#ffe8c4',-.8,0,.86,-.15,-.3,.2);
+    } else if (chapter===1) {
+      c.rotate(.2*cos(a));
+      beam(c,0,0,3,'#ffb83c');
+      path(c,'#ff6e32',-.8,-1,.8,-1,.59,.91,-.59,.91);
+      path(c,ivory,-.5,-.73,.5,-.73,.25,.72,-.25,.72);
+      c.fillStyle = '#6b3443';
+      c.fillRect(-.53,.8,1.06,.21);
+      c.fillRect(-.08,.97,.16,.7);
+    } else if (chapter===2) {
+      const wing = sin(a*2.5);
+      path(c,'#363253',-1.6,-wing,-.58,-.53*wing,0,.02,.43,-wing*.68,1.72,-wing*1.1,
+        .64,.22-.47*wing,0,.5,-.8,.15-.47*wing);
+    } else if (chapter===3) {
+      path(c,'#a3ccff',0,0,6,-3.12,.3,.26);
+      beam(c,0,0,1,'#d9ecff');
+    } else if (chapter===4) {
+      c.rotate(a*.46);
+      c.strokeStyle = c.fillStyle = '#ffbf6e';
+      c.lineWidth = .26;
+      c.beginPath();
+      c.arc(0,0,.72,0,tau);
+      c.stroke();
+      for (let tooth=0;tooth<8;tooth++) {
+        c.rotate(tau/8);
+        c.fillRect(.78,-.15,.34,.3);
+      }
+    } else if (chapter===5) {
+      c.rotate(a);
+      path(c,gold,0,-.93,.4,0,0,.93,-.4,0);
+      path(c,ivory,0,-.93,.4,0,0,.79);
+    } else {
+      c.rotate(a);
+      c.fillStyle = ivory;
+      for (let arm=0;arm<3;arm++) {
+        c.rotate(PI/3);
+        c.fillRect(-.54,-.065,1.08,.13);
+      }
+    }
+    c.restore();
+  }
+}
+
 function travel(c,w,h,ms,scene) {
   const {index,magic} = scene;
   const top = min(.17*h,max(.11*h,(h-w*.43)/2));
@@ -225,7 +291,7 @@ function travel(c,w,h,ms,scene) {
   const dx = runWidth*travel;
   const x = size*.16+dx;
   const progress = span(ms,865,2680);
-  const target = w*.416 + size*.95 + (1-distance)*w*.55;
+  const target = w*.416 + size*.95 + (1-distance)*w*(w<h ? .38 : .55);
   const cy = floor-size*.54;
   const jump = [0,.31,.12,.45][index%4];
   const air = span(ms,1340,1910);
@@ -240,6 +306,7 @@ function travel(c,w,h,ms,scene) {
     scene.image = route?.ready && route.sheet===Math.floor(index/32) ? route.image : null;
   }
   horizon(c,w,top,height,index,travel*.8+progress*.2,scene.image,magic.color);
+  landmarks(c,w,top,height,index,progress,travel);
   bridge(c,w,floor,size,travel*(cycles*size*1.08-runWidth),magic.accent);
   c.globalAlpha = .58;
   c.fillStyle = '#100923';

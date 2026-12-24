@@ -374,6 +374,43 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     glyph(px,py,.5+.5*sin(cycle),true,wardPhase,size,.97);
   }
 
+  // Rebuild the ward on arrival, then break away a layer at each HP gate.
+  // Fragments start on the actual arena circle and tumble under gravity.
+  function shards(e,t) {
+    const compact = w<=700;
+    const r = min(h*(compact ? .237 : .286),w*.164) * e.radius;
+    const x = w*.8, y = h*(compact ? .488 : .44);
+    const speed = e.arriving ? (1-t)**2 : t;
+    const opacity = e.arriving ? sin(Math.PI*t) : (1-t)**1.4;
+    ctx.save();
+    ctx.lineWidth = max(unit, r*.014);
+    for (let i=0;i<20;i++) {
+      const a = (i+e.phase)*tau/20;
+      const d = r*(1+speed*(.48+.21*(i%4)));
+      ctx.save();
+      ctx.translate(x+d*cos(a),y+d*sin(a)+(e.arriving?0:r*speed*speed*.64));
+      ctx.rotate(a+speed*(i%2?-3:2));
+      ctx.globalAlpha = opacity;
+      ctx.strokeStyle = i%3 ? theme.magic.accent : '#fffdda';
+      ctx.fillStyle = theme.magic.color;
+      ctx.beginPath();
+      ctx.moveTo(-r*.02,-r*.13);
+      ctx.lineTo(r*.026,-r*.053);
+      ctx.lineTo(0,r*.14);
+      ctx.lineTo(-r*.036,r*.031);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  function fracture(radius,arriving=false) {
+    if (!running() || !theme.magic) return;
+    effects.push({ward:true,arriving,radius,start:time,duration:arriving ? .68 : .59,phase:rand()});
+  }
+
   function frame(now) {
     pending = 0;
     if (!running()) return reset();
@@ -400,7 +437,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       if (t >= 1) {
         effects.splice(i, 1);
         if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e);
-      } else if (e.shot) bolt(e, t);
+      } else if (e.ward) shards(e,t);
+      else if (e.shot) bolt(e, t);
       else impact(e, t);
     }
   }
@@ -519,8 +557,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }).observe(container);
   }
   function ward(phase, defeated) {
+    if (defeated && !cleared) fracture(.86);
+    else if (phase>wardPhase && !cleared) fracture(wardPhase===0?1:.945);
     wardPhase = phase;
     cleared = defeated;
   }
-  return { level, hit, finish, reset, refresh, ward };
+  return { level, hit, finish, reset, refresh, ward, enter:() => fracture(1,true) };
 }

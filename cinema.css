@@ -64,3 +64,18 @@ body.playing .actions #hint {display:inline-flex}
   #interlude button {font-size:14px;min-height:34px;bottom:1.5dvh}
 }
 @media (prefers-reduced-motion:reduce) {#entrance {display:none}}
+
+#interlude canvas {position:absolute;inset:0;z-index:1}
+#interlude button {z-index:2}
+#round-results {width:min(91vw,430px)}
+#round-results:empty {display:none}
+#round-results .standings {margin:10px auto;font-size:15px}
+@media (max-height:480px) {
+  #round-results .standings {margin:0;font-size:13px}
+  #round-results .standings>div {padding-block:3px}
+  .waiting strong {font-size:30px}
+  #interlude .waiting {gap:4px}
+  #interlude button {bottom:8px;min-height:32px;font-size:14px}
+  #interlude kbd {display:none}
+  #entrance {display:none}
+}
