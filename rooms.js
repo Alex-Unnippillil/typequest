@@ -87,6 +87,15 @@ async function direct({ host, id, signal, fail, ready, waiting, receive }) {
     const lost = () => {
       if (active === channel || !host) fail('Your friend left the room.');
     };
+    // Allow a transient wireless handoff without leaving a player waiting
+    // indefinitely when the other browser closes without a goodbye.
+    let iceTimeout;
+    channel.on('iceStateChanged', state => {
+      clearTimeout(iceTimeout);
+      if (state === 'disconnected') iceTimeout = setTimeout(lost, 8000);
+      if (state === 'failed' || state === 'closed') lost();
+    });
+    signal.addEventListener('abort', () => clearTimeout(iceTimeout), { once: true });
     channel.on('close', lost);
     channel.on('error', lost);
     channel.on('open', () => {
