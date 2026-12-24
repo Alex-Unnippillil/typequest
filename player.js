@@ -5,6 +5,8 @@ import { drawRanger } from './ranger.js';
 import { combatMotion } from './combat.js';
 import { weaponEffects } from './techniques.js';
 import { paintPose, warmPoses } from './poses.js';
+import { costumeSet } from './armaments.js';
+import { footSeal, heroCrest, panelScale } from './illustration.js';
 
 const draw = { vanguard:drawRunner, arcanist:drawArcanist, ranger:drawRanger };
 export function drawHero(ctx,id,state) {
@@ -50,7 +52,7 @@ export function createPlayer(ground, actor, motion) {
   const c = actor.getContext('2d');
   const island = new Image();
   island.decoding = 'async';
-  let hero = heroFor(), rig, width, height;
+  let hero = heroFor(), rig, width, height, costume;
   const combat = combatMotion();
   let overdrive = false;
 
@@ -64,7 +66,7 @@ export function createPlayer(ground, actor, motion) {
     const state = combat.sample(hero.id,now);
     c.clearRect(0,0,width,height);
     if (overdrive) orbit(c,rig,hero,now,false);
-    drawHero(c,hero.id,{...rig,...state});
+    if (!costume?.(c,rig,state.body)) drawHero(c,hero.id,{...rig,...state});
     if (animated) weaponEffects(c,hero,rig,state,combat.contacts,now);
     if (overdrive) orbit(c,rig,hero,now,true);
   }
@@ -75,23 +77,25 @@ export function createPlayer(ground, actor, motion) {
     width = actor.clientWidth;
     height = actor.clientHeight;
     if (!width || !height) return;
-    const dpr = Math.min(devicePixelRatio || 1,2,1200/width);
+    const dpr = panelScale(width,height,window.devicePixelRatio,true);
     for (const layer of [ground,actor]) {
       if (layer.width !== Math.round(width*dpr)) layer.width = Math.round(width*dpr);
       if (layer.height !== Math.round(height*dpr)) layer.height = Math.round(height*dpr);
       layer.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
     }
-    c.imageSmoothingQuality = 'medium';
+    c.imageSmoothingQuality = 'high';
+    base.imageSmoothingQuality = 'high';
     base.clearRect(0,0,width,height);
     rig = heroPlacement(w,height,hero.id);
     const {x,y,height:s} = rig;
     const light = base.createRadialGradient(x,y-s*.5,0,x,y-s*.5,s*.79);
-    light.addColorStop(0,'#17122bcd');
-    light.addColorStop(.53,'#130d2f7a');
-    light.addColorStop(.82,hero.deep+'37');
+    light.addColorStop(0,'#17122bee');
+    light.addColorStop(.51,'#130d2fa2');
+    light.addColorStop(.72,hero.deep+'46');
     light.addColorStop(1,hero.deep+'00');
     base.fillStyle = light;
     base.fillRect(0,0,width,height);
+    heroCrest(base,x,y-s*.49,s*.517,hero);
     if (island.naturalWidth) {
       const [top,bottom,surface] = rocks[hero.id];
       const span = Math.min(height*.99,w*.39);
@@ -99,17 +103,12 @@ export function createPlayer(ground, actor, motion) {
       base.drawImage(island,0,top,island.naturalWidth,bottom-top,
         x-span/2,y-(surface-top)*scale,span,(bottom-top)*scale);
     }
-    base.beginPath();
-    base.ellipse(x,y,s*.36,s*.044,0,0,Math.PI*2);
-    base.fillStyle = '#06031bc9';
-    base.fill();
-    base.strokeStyle = hero.color+'9f';
-    base.lineWidth = s*.009;
-    base.stroke();
+    footSeal(base,x,y,s*.41,hero.color,12);
     paint(performance.now());
   }
 
   function equip(id) {
+    if (hero.id!==id) costume = null;
     hero = heroFor(id);
     combat.reset();
     overdrive = false;
@@ -117,6 +116,7 @@ export function createPlayer(ground, actor, motion) {
     actor.dataset.art = 'vector';
     warmPoses(hero.id).then(ok=>{
       if (ok && hero.id===id) {
+        costume ??= costumeSet(hero);
         actor.dataset.art = 'sprite';
         paint(performance.now());
       }

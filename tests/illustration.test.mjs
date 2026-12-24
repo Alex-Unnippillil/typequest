@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mounts, costumeSet } from '../armaments.js';
+import { poses, warmPoses } from '../poses.js';
+import { heroes } from '../heroes.js';
+import { lightCostume, panelScale } from '../illustration.js';
+
+test('all weapon attachments belong to their own cel',()=>{
+  for(const {id} of heroes) {
+    assert.equal(mounts[id].length,poses[id].length);
+    mounts[id].forEach((points,i)=>{
+      const [x,y,w,h]=poses[id][i];
+      assert.equal(points.length,id==='arcanist' ? 2 : 4);
+      for (let j=0;j<points.length;j+=2) {
+        assert.ok(points[j]>=x && points[j]<x+w);
+        assert.ok(points[j+1]>=y && points[j+1]<y+h);
+      }
+    });
+  }
+});
+
+test('4K stage gets native resolution and high-density buffers respect the area limit',()=>{
+  for (const moving of [true,false]) {
+    const w=3840*(moving ? .44 : .40);
+    assert.equal(panelScale(w,790,1,moving),1);
+    assert.equal(panelScale(138,220,3,moving),3);
+    const d=panelScale(w,790,3,moving);
+    assert.ok(w*790*d*d<=(moving ? 1450000 : 2500000)+1);
+  }
+});
+
+test('when compositing is unavailable, preserve the original artwork path',()=>{
+  assert.equal(lightCostume(110,170,'#ffbe30',1,()=>true),null);
+});
+
+test('costume caches reuse a single lit cel through motion and preserve the foot pivot',async t=>{
+  let created=0;
+  globalThis.Image=class {
+    naturalWidth=1536;
+    naturalHeight=1024;
+    set src(_) { this.onload(); }
+  };
+  globalThis.document={createElement(){
+    created++;
+    const canvas={getContext:()=>ctx};
+    const gradient=()=>({addColorStop(){}});
+    const ctx=new Proxy({canvas,createLinearGradient:gradient,createRadialGradient:gradient},{
+      get:(o,k)=>o[k]??((...args)=>{
+        for(const a of args) if(typeof a==='number') assert.ok(Number.isFinite(a));
+      })
+    });
+    return canvas;
+  }};
+  t.after(()=>{delete globalThis.document;delete globalThis.Image;});
+  for (const hero of heroes) {
+    assert.equal(await warmPoses(hero.id),true);
+    const draw=costumeSet(hero), rig={x:240,y:320,height:200};
+    const calls=[];
+    const c={drawImage(...args){calls.push(args);}};
+    for(let frame=0;frame<poses[hero.id].length;frame++) {
+      assert.ok(draw(c,rig,{frame,dx:0,lift:0}));
+      const allocated=created;
+      assert.ok(draw(c,rig,{frame,dx:.125,lift:.075}));
+      assert.equal(created,allocated);
+      assert.equal(calls.length,2);
+      const [[a,x,y],[b,x2,y2]]=calls;
+      assert.equal(a,b);
+      assert.ok(Math.abs(x2-x-25)<1e-6 && Math.abs(y2-y+15)<1e-6);
+      calls.length=0;
+    }
+  }
+});

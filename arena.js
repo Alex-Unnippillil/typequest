@@ -1,5 +1,6 @@
 import { sprites, islands } from './frames.js';
 import { stageSheet } from './preload.js';
+import { footSeal, lightCostume, panelScale } from './illustration.js';
 
 // Crisp static artwork, independent from the animated FX canvas. Ground and
 // actor anchors are shared across all viewport sizes, including portrait.
@@ -7,7 +8,7 @@ const tau = Math.PI * 2;
 export function paintArena(canvas) {
   const ctx = canvas.getContext('2d');
   const root = canvas.parentElement;
-  let portrait, platform;
+  let portrait, platform, costume;
   let current = -1, chapter, magic, phase = 0, clear = false;
   let lastStamp = '';
 
@@ -58,6 +59,25 @@ export function paintArena(canvas) {
       if (phase < 1) ring(1,.009,'#ffebbd',false);
       if (phase < 2) ring(.945,.022,accent,true);
       ring(.86,.009,color,false);
+      // Inlaid calibration marks pick out the outer seal. Their cadence
+      // follows the chapter's facet count and disappears with the seal.
+      if (phase<1 && r>=85) {
+        ctx.save();
+        ctx.shadowBlur=0;
+        ctx.lineWidth=Math.max(.9,r*.006);
+        ctx.strokeStyle='#fff5d8b0';
+        const n=sides*6;
+        ctx.beginPath();
+        for(let i=0;i<n;i++) {
+          if (i%6) {
+            ctx.moveTo(r,0);
+            ctx.lineTo(r*(i%3 ? 1.022 : 1.06),0);
+          }
+          ctx.rotate(tau/n);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
       ctx.lineWidth = Math.max(1,r*.008);
       ctx.strokeStyle = '#fff5cebf';
       ctx.fillStyle = color;
@@ -83,10 +103,10 @@ export function paintArena(canvas) {
     const hero = portrait.image, land = platform.image;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
-    const stamp = [width,height,current,phase,clear,portrait.loaded,platform.loaded].join(':');
+    const dpr = panelScale(width,height,window.devicePixelRatio);
+    const stamp = [width,height,dpr,current,phase,clear,portrait.loaded,platform.loaded].join(':');
     if (stamp === lastStamp) return;
     lastStamp = stamp;
-    const dpr = Math.min(2,window.devicePixelRatio || 1);
     if (canvas.width !== Math.round(width*dpr)) canvas.width = Math.round(width*dpr);
     if (canvas.height !== Math.round(height*dpr)) canvas.height = Math.round(height*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
@@ -105,25 +125,24 @@ export function paintArena(canvas) {
       const scale = w/sw;
       ctx.drawImage(land,sx,sy,sw,sh,x-w/2,foot-(surface+sw*.046)*scale,w,sh*scale);
     }
-    // Cast a contact shadow onto the top face of the island.
-    ctx.save();
-    ctx.translate(x,foot);
-    ctx.scale(r,r*.135);
-    const shadow = ctx.createRadialGradient(0,0,.02,0,0,.8);
-    shadow.addColorStop(0,'#080419ee');
-    shadow.addColorStop(1,'#08041900');
-    ctx.fillStyle = shadow;
-    ctx.fillRect(-1,-1,2,2);
-    ctx.restore();
+    footSeal(ctx,x,foot,r*.77,magic.accent,10+chapter*2);
 
     if (portrait.loaded) {
       const [sx,sy,sw,sh] = sprites[current];
       const scale = Math.min(height*(compact ? .475 : .555)/sh,width*.83/sw);
       const w = sw*scale, h = sh*scale;
+      // The same lit illustration persists through every ward and resize.
+      if (costume===undefined) {
+        costume=lightCostume(sw,sh,magic.color,-1,c=>{
+          c.drawImage(hero,sx,sy,sw,sh,0,0,sw,sh);
+          return true;
+        });
+      }
       ctx.save();
       ctx.shadowColor = '#0a0921';
-      ctx.shadowBlur = Math.max(2,r*.035);
-      ctx.drawImage(hero,sx,sy,sw,sh,x-w/2,foot-h,w,h);
+      ctx.shadowBlur = Math.max(2,r*.035*dpr);
+      if (costume) costume(ctx,x-w/2,foot-h,scale);
+      else ctx.drawImage(hero,sx,sy,sw,sh,x-w/2,foot-h,w,h);
       ctx.restore();
     }
     canvas.dataset.ready = String(portrait.loaded && platform.loaded);
@@ -133,6 +152,7 @@ export function paintArena(canvas) {
   else window.addEventListener('resize',render);
   return {
     level(index,spells) {
+      if (current!==index) costume=undefined;
       current = index;
       chapter = Math.floor(index/8);
       magic = spells;
