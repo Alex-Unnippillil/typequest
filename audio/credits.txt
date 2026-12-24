@@ -8,3 +8,7 @@ PCM at 24 kHz. Each keystroke uses one of three separate mechanical key recordin
 The transition.wav audio sprite contains four original effects generated with
 OpenAI Sound for TypeQuest. The sword sweep, crystal break, shield impact and
 armored footfall were trimmed, filtered, faded and mixed to mono PCM at 24 kHz.
+
+The casts.wav audio sprite contains original Vanguard sword, Arcanist crystal
+and Ranger bow effects generated with OpenAI Sound for TypeQuest. These cues
+were trimmed, faded, level matched and converted to mono PCM at 24 kHz.

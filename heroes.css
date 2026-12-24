@@ -80,8 +80,8 @@
 #heroes .portrait {display:block;width:29px;height:29px;flex:none;border-radius:50%;border:1px solid var(--tint);background-position:var(--portrait) 29%}
 #heroes:hover {color:var(--tint)}
 #power {
-  position:absolute;z-index:3;left:19%;translate:-50% 0;top:76%;pointer-events:auto;
-  width:clamp(180px,17vw,249px);display:grid;grid-template-columns:1fr auto;align-items:center;
+  position:absolute;z-index:3;left:19%;translate:-50% 0;top:calc(var(--scene)*.76);pointer-events:auto;
+  width:min(18vw,249px);display:grid;grid-template-columns:1fr auto;align-items:center;
   gap:5px;padding:7px 12px 9px;color:#fffbef;background:linear-gradient(110deg,#09091dbf,#0d091bdb);
   border:1px solid color-mix(in srgb,var(--tint) 46%,transparent);border-radius:10px
 }
@@ -95,7 +95,7 @@
   background:linear-gradient(90deg,var(--fire),var(--tint));box-shadow:0 0 8px var(--fire)
 }
 #spell.signature {--glow:var(--fire);color:#fff9d6;font-style:italic;font-size:clamp(22px,2.65vw,42px)}
-body:has(#race:not([hidden])) #power {top:71%}
+body:has(#race:not([hidden])) #power {top:calc(var(--scene)*.71)}
 #combo {position:absolute;display:flex;top:calc(100% + 4px);gap:6px}
 #combo i {display:block;background:#45445c;width:5px;height:5px;transform:rotate(45deg)}
 #combo .lit {background:var(--tint);box-shadow:0 0 8px var(--fire)}
@@ -120,9 +120,7 @@ body:has(#race:not([hidden])) #power {top:71%}
 }
 @media (max-width:920px) {
   #heroes .portrait {display:none}
-  #power {width:161px;padding:6px 8px}
   #power-name {font-size:13px}
-  #charge {font-size:11px}
   #combo {gap:5px}
 }
 @media (max-width:790px) {
@@ -134,7 +132,7 @@ body:has(#race:not([hidden])) #power {top:71%}
   nav {gap:3px}
   .topbar nav button {font-size:clamp(11px,3.32vw,15px)}
   #power,body:has(#race:not([hidden])) #power {
-    width:28%;left:18%;top:75%;padding:3px 4px;gap:3px;grid-template-columns:1fr;
+    width:29%;left:18%;top:calc(var(--scene)*.74);padding:3px 2px;gap:3px;grid-template-columns:1fr;
     background:#0b091bbe;border-radius:6px;
   }
   #power-name {font-size:clamp(10px,2.86vw,13px);gap:3px;justify-content:center}
@@ -151,7 +149,6 @@ body:has(#race:not([hidden])) #power {top:71%}
    level number and power meter share a row above the full-width name. */
 @media (min-width:701px) {
   h1 {max-width:41.5vw;margin-inline:auto}
-  #power,body:has(#race:not([hidden])) #power {width:min(18vw,249px)}
 }
 @media (min-width:701px) and (max-width:1060px) {
   h1 {font-size:clamp(30px,4.8vw,40px)}
@@ -159,9 +156,8 @@ body:has(#race:not([hidden])) #power {top:71%}
   #power-name {justify-content:center}
   #charge {display:none}
 }
-@media (max-width:700px) and (min-height:571px),(max-width:570px) and (orientation:portrait) {
+@media (max-width:700px) and (min-height:571px),(max-width:700px) and (orientation:portrait) {
   main,body:has(#race:not([hidden])) main {padding-top:calc(var(--scene)*.747)}
-  #power,body:has(#race:not([hidden])) #power {top:74%;width:29%;padding:3px 2px}
   #level.kicker:before,#level.kicker:after {width:clamp(12px,6vw,40px)}
   #level {gap:7px}
   body:has(#race:not([hidden])) #level {font-size:10px;letter-spacing:.8px}

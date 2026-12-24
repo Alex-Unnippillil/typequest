@@ -4,7 +4,7 @@ const key = 'typequest-v1';
 const fresh = () => ({
   level: 0, unlocked: 0, xp: 0, plays: 0, wins: 0, team: 0,
   best: {}, history: [], sound: true, exact: false, motion: true, pacer: true,
-  autoNext: true, cutscenes: true, hero: null,
+  autoNext: true, cutscenes: true, hero: null, particles: true,
 });
 
 export function loadProfile() {

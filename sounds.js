@@ -18,6 +18,12 @@ const sceneClips = {
   step: [1750, 300],
 };
 
+const castClips = {
+  vanguard: [0, 320],
+  arcanist: [320, 440],
+  ranger: [760, 340],
+};
+
 let enabled = true;
 let context;
 const buffers = {};
@@ -48,6 +54,7 @@ if (typeof window !== 'undefined' && window.AudioContext && window.OfflineAudioC
   // A slow or unavailable cinematic sprite must never delay the first keys.
   preload('press', 'high').catch(() => {});
   preload('transition', 'low').catch(() => {});
+  preload('casts', 'low').catch(() => {});
   for (const event of ['keydown', 'pointerdown', 'touchend']) {
     window.addEventListener(event, unlock, { capture: true, passive: true });
   }
@@ -73,7 +80,9 @@ export function setSound(value) {
 
 export function playSound(event) {
   const scene = Object.hasOwn(sceneClips, event);
-  const sprite = scene ? buffers.transition : buffers.press;
+  if (Object.hasOwn(castClips, event) && !buffers.casts) event = 'streak';
+  const cast = Object.hasOwn(castClips, event);
+  const sprite = scene ? buffers.transition : cast ? buffers.casts : buffers.press;
   if (!enabled || !sprite) return;
   if (!context) unlock();
   if (!context || context.state === 'closed') return;
@@ -86,8 +95,9 @@ export function playSound(event) {
     if (now - lastMiss < 160) return;
     lastMiss = now;
   }
-  if (!scene && !Object.hasOwn(clips, event)) return;
-  const [offset, duration] = scene ? sceneClips[event] : clips[event];
+  const catalogue = scene ? sceneClips : cast ? castClips : clips;
+  if (!Object.hasOwn(catalogue, event)) return;
+  const [offset, duration] = catalogue[event];
   const source = context.createBufferSource();
   source.buffer = sprite;
   const gainNode = scene ? context.createGain() : null;
