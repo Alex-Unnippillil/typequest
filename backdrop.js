@@ -64,6 +64,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   let last = 0;
   let time = 0;
   let blockTime = -Infinity;
+  let wardPhase = 0, cleared = false;
   let gust = 0, driftX = 0, lift = 0;
   const veil = document.createElement('canvas');
   const skyLayer = veil.getContext('2d');
@@ -252,7 +253,9 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     ctx.lineWidth = radius * .43;
     ctx.stroke();
     glow(e.texture, x, y, radius * 10, radius * 8, .85);
-    star(x, y, radius * 1.5, '#fff', 1);
+    const diameter = (34 + 8 * e.power + (e.miss ? 8 : 0)) * unit;
+    glow(e.texture, x, y, diameter * 1.6,diameter * 1.5,.35);
+    glyph(x,y,t,e.miss,e.phase,diameter,1);
     if (strength >= 2) {
       for (let i = 1; i <= 6; i++) {
         const a = max(0, t - i * .042);
@@ -318,6 +321,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       star(x, y, size * .8 * alpha, '#fffdf4', alpha);
       glow(texture, x, y, size * 3.8, 5 * unit, alpha);
     }
+    if (e.spell) {
+      const size = (40 + power * 19 + 17 * Math.sin(Math.PI * t)) * unit;
+      glyph(x, y - size * .25 * t, t, blocked, e.spell.phase, size, (1-t)**1.25);
+    }
     for (const p of e.sparks) {
       const age = t * e.duration;
       const px = x + p.vx * age;
@@ -333,7 +340,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
   }
 
-  function burst(x, y, power, blocked = false) {
+  function burst(x, y, power, blocked = false, spell = null) {
     const sparks = [];
     for (let i = 0; i < [3, 7, 16, 35][power]; i++) {
       const angle = rand() * tau;
@@ -341,10 +348,30 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       sparks.push({ vx: v * cos(angle), vy: v * sin(angle) - 62 * unit,
         width: (.85 + rand()) * unit, hot: i % 3 === 0 });
     }
-    effects.push({ x, y, power, blocked, sparks, phase: rand() * tau,
+    effects.push({ x, y, power, blocked, sparks, spell, phase: rand() * tau,
       color: blocked ? '#ff6472' : power >= 2 ? theme.secondary : theme.color,
       texture: blocked ? danger : power >= 2 ? accent : light,
       start: time, duration: [.26, .5, .77, 1.35][power] });
+  }
+
+  // An orbit on the outside of the remaining wards shows the boss's
+  // signature even before the opening keystroke. It speeds up by phase.
+  function orbit() {
+    if (cleared || !theme.magic) return;
+    const compact = w <= 700;
+    const radius = min(h * (compact ? .237 : .286),w*.164);
+    const x = .8*w, y = h * (compact ? .488 : .44);
+    const cycle = time * (.85 + wardPhase * .29) + offset;
+    const angle = Math.PI + .76 * sin(cycle);
+    const size = min(34*unit,.22*radius);
+    for (let i=1;i<=6;i++) {
+      const a = Math.PI + .76 * sin(cycle-i*.085);
+      const s = size*(.24-.02*i);
+      star(x+radius*cos(a), y+radius*sin(a),s,theme.magic.accent,1-i/7);
+    }
+    const px = x+radius*cos(angle), py = y+radius*sin(angle);
+    glow(light,px,py,size*2.1,size*2.1,.65);
+    glyph(px,py,.5+.5*sin(cycle),true,wardPhase,size,.97);
   }
 
   function frame(now) {
@@ -366,12 +393,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     last = now;
     ctx.clearRect(0, 0, w, h);
     atmosphere();
+    orbit();
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
       const t = (time - e.start) / e.duration;
       if (t >= 1) {
         effects.splice(i, 1);
-        if (e.shot) burst(e.endX, e.endY, e.power);
+        if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e);
       } else if (e.shot) bolt(e, t);
       else impact(e, t);
     }
@@ -429,32 +457,53 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     refresh();
   }
 
-  function hit({ correct, streak = 0, progress = 0, space = false }) {
+  function glyph(x,y,t,miss,phase,diameter,alpha) {
+    const magic = theme.magic;
+    if (!magic) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(diameter / 100, diameter / 100);
+    ctx.lineCap = ctx.lineJoin = 'round';
+    ctx.globalAlpha = clamp(alpha);
+    ctx.strokeStyle = ctx.fillStyle = miss ? magic.accent : magic.color;
+    magic.draw(ctx, t, miss, phase);
+    ctx.restore();
+  }
+
+  // The first spell always travels from the blade to the edge of the ward.
+  // Counterspells travel back to the shield. The figures remain still.
+  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, space = false }) {
     if (!running()) return;
-    const x = theme.bladeX != null ? w * theme.bladeX : w * theme.x + min(.04 * w, unit * 48);
-    const y = theme.bladeY != null ? h * min(.665, theme.bladeY) : h * min(.585, theme.y - .04);
-    if (!correct) {
+    const miss = !correct;
+    const blade = (theme.bladeX ?? theme.x + .04) * w;
+    const guard = min(.649, theme.bladeY ?? theme.y) * h;
+    const power = final ? 3 : phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
+    const boundary = w * .8 - min(.21*h, .121*w);
+    const x = miss ? boundary : blade;
+    const y = miss ? h * .45 : guard;
+    const endX = miss ? theme.x * w : boundary + .045 * h * sin(rand() * Math.PI);
+    const endY = miss ? h * min(theme.y,.59) : (.38 + rand() * .19) * h;
+    if (miss) {
       gust = -1.5;
-      if (time - blockTime > .12) burst(x, y, 1, true);
+      if (time - blockTime > .12) burst(endX, endY, 1, true);
       blockTime = time;
-      return;
+    } else {
+      gust = min(2.1, max(0, gust) + .37 + power * .5);
     }
-    const power = streak > 0 && streak % 10 === 0 ? 2 : space ? 1 : 0;
-    gust = min(2.1, max(0, gust) + .37 + power * .5);
-    const secondary = power || streak % 4 === 0;
-    const endX = (.68 + .17 * clamp(progress) + .075 * rand()) * w;
-    const endY = (.31 + .19 * rand()) * h;
-    burst(x, y, 0);
-    effects.push({ shot: true, x, y, endX, endY, start: time, power,
-      color: secondary ? theme.secondary : theme.color, texture: secondary ? accent : light,
-      lift: h * (.24 + .5 * rand() + .12 * power), duration: .43 + .14 * rand() });
-    // Bound work even when a browser delivers many queued input events at once.
-    if (effects.length > 44) effects.splice(0, effects.length - 44);
+    const secondary = assist || power || streak % 4 === 0;
+    const color = miss ? '#ff607b' : secondary ? theme.magic.accent : theme.magic.color;
+    const texture = miss ? danger : secondary ? accent : light;
+    burst(x, y, miss ? 1 : 0, miss);
+    effects.push({ shot:true, x, y, endX, endY, start:time, power, phase, color, texture, miss, assist,
+      lift:h * (.22 + .46 * rand() + .075 * power),
+      duration:final ? .25 : miss ? .4 : .38 + .075 * rand() });
+    if (phaseUp) burst(endX, endY, 2);
+    if (effects.length > 44) effects.splice(0,effects.length - 44);
   }
 
   function finish() {
     if (!running()) return;
-    burst(.8 * w, .36 * h, 3);
+    burst(.788 * w, .43 * h, 3);
     burst(w * theme.x, h * min(.53, theme.y - .03), 2);
   }
 
@@ -469,5 +518,9 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       refresh();
     }).observe(container);
   }
-  return { level, hit, finish, reset, refresh };
+  function ward(phase, defeated) {
+    wardPhase = phase;
+    cleared = defeated;
+  }
+  return { level, hit, finish, reset, refresh, ward };
 }

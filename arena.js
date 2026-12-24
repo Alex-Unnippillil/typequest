@@ -18,7 +18,10 @@ export function paintArena(canvas) {
     image.fetchPriority = 'high';
     image.onload = render;
     image.onerror = () => {
+      // Retrying an older request must never evict the current chapter.
+      if (cache.get(key) !== image) return;
       cache.delete(key);
+      if (key !== kind + '-' + chapter) return;
       root.dataset.missing = 'true';
     };
     image.src = new URL('./assets/' + key + '.webp', import.meta.url);
@@ -97,8 +100,9 @@ export function paintArena(canvas) {
     ctx.imageSmoothingQuality = 'high';
     // The canvas occupies the rightmost 40% of the battle panorama.
     const x = width * .5, foot = height * .739;
-    const r = Math.min(height * .286, width * .41);
-    ward(x,height*.44,r);
+    const compact = width <= 280;
+    const r = Math.min(height * (compact ? .237 : .286), width * .41);
+    ward(x,height*(compact ? .488 : .44),r);
 
     if (land.naturalWidth) {
       const [sx,sy,sw,sh,surface] = islands[current];
@@ -119,7 +123,7 @@ export function paintArena(canvas) {
 
     if (hero.naturalWidth) {
       const [sx,sy,sw,sh] = sprites[current];
-      const scale = Math.min(height*.555/sh,width*.83/sw);
+      const scale = Math.min(height*(compact ? .475 : .555)/sh,width*.83/sw);
       const w = sw*scale, h = sh*scale;
       ctx.shadowColor = '#0a0921';
       ctx.shadowBlur = Math.max(2,r*.035);

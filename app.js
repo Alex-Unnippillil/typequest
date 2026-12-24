@@ -4,6 +4,7 @@ import { loadProfile, saveProfile, record, dailyQuest, resumeCampaign } from './
 import { playSound, setSound } from './sounds.js';
 import { createBackdrop } from './backdrop.js';
 import { createScenery, worldName } from './scenery.js';
+import { createBattleView, encounters } from './encounters.js';
 import { Match } from './matches.js';
 
 const $ = selector => document.querySelector(selector);
@@ -27,6 +28,7 @@ let peer = !crypto.subtle;
 let selection = 'versus', state = 'idle', modal = '';
 const backdrop = createBackdrop($('#motes'), motion, () => panel.open);
 const scenery = createScenery($('#art'), backdrop);
+const battle = createBattleView(backdrop,motion);
 let resultsScreen, quest, pulseAnimation;
 const q = () => quotes[level];
 
@@ -145,7 +147,8 @@ function begin(i, start = null, challenge = null) {
   $('#author').textContent = q().author;
   const title = q().source.split(',')[0].replace(/ [0-9]+(\.[0-9]+)?$/, '');
   $('#byline').innerHTML = (title.length < 38 ? title + '<i></i>' : '') + q().year;
-  scenery.level(i);
+  scenery.level(i,encounters[i]);
+  battle.begin(i, run, match);
   $('#level').title = 'Chapter ' + (1 + Math.floor(i / 8)) + ' · ' + worldName(i);
   $('#race').hidden = !match;
   $('#map').innerHTML = match ? icon('sign-out') + 'Leave room' : icon('map-trifold') + 'Level map';
@@ -165,8 +168,9 @@ function begin(i, start = null, challenge = null) {
   if (touch && (document.activeElement === input || match)) focusGame();
   else if (!touch) window.scrollTo({ top: 0, behavior: 'instant' });
 }
-function paintRace() {
+function paintRace(remote = true) {
   if (!match) return;
+  if (remote && match.state === 'playing') battle.update(run, match);
   $('#race').querySelectorAll(':scope > div').forEach((track, i) => {
     const p = match.players[i];
     const n = i === match.index ? run.correct : p.score?.correct || 0;
@@ -247,7 +251,7 @@ function press(key) {
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result);
-  backdrop.hit({correct:result !== 'miss', streak:run.streak, progress:run.correct / run.text.length, space:result === 'space'});
+  battle.update(run,match,result);
   $('#game').classList.toggle('charged', run.streak >= 10);
   if (result === 'miss') {
     el.classList.add('wrong');
@@ -272,7 +276,7 @@ function press(key) {
   refresh();
   const metrics = run.metrics(now);
   if (match) {
-    paintRace();
+    paintRace(false);
     match.update(metrics);
     if (match?.mine && state !== 'done') normalHint();
   } else if (run.end !== null) finish(metrics);
@@ -292,7 +296,6 @@ function finish(data, players = []) {
   state = 'done';
   input.blur();
   document.body.classList.remove('playing');
-  backdrop.finish();
   const mode = match?.mode || (quest ? quest.pace ? 'challenge' : 'daily' : 'solo');
   const party = players.length > 1;
   const order = players.map((p, i) => ({
@@ -338,6 +341,7 @@ function finish(data, players = []) {
   if (!match) rememberRun(data);
   const share = !match && canRank(level, data) ? button('submit','Share ' + data.wpm + ' WPM on leaderboard','trophy','post') : '';
   resultsScreen = [title,
+    '<div id="boss-win">' + icon('shield-star-duotone') + encounters[level].title + ' defeated</div>' +
     '<div class="awards">' + goldStars(result.rating) + '<b>+' + result.xp + ' XP</b>' +
     (result.personalBest ? '<b>New best!</b>' : '') + '</div>' + progress +
     scoreGrid([[data.wpm,'WPM'],[data.accuracy+'%','Accuracy'],[data.longest,'Best streak'],[(data.elapsed/1000).toFixed(1)+'s','Time']]) +
@@ -370,7 +374,7 @@ function levelMap() {
       '<span>' + chapterStars(c) + ' / 24 ' + icon('star-fill') + '</span></div>' : '';
     return band + '<button class="level-row ' + (level === i ? 'selected' : '') + '" data-action="choose" data-level="' + i +
       '" ' + (locked ? 'disabled' : '') + '><span>' + pad(i+1) + '</span><div>' + item.author +
-      '<small>' + worldName(i) + ' · ' + item.text.length + ' keys</small></div>' +
+      '<small>' + worldName(i) + ' · ' + item.text.length + ' HP</small></div>' +
       (best ? '<div class="map-best">' + goldStars(best.stars) + '<small>' + best.wpm + ' WPM</small></div>' : '') +
       icon(locked ? 'lock-simple' : 'caret-right') + '</button>';
   }).join('');
@@ -403,7 +407,7 @@ function settings() {
     option('motion','Animations','Spells, weather and key flashes') +
     option('exact','Match capitals','Campaign only. Use Shift for uppercase letters.') +
     option('pacer','Race your best','A violet flag follows your best pace on replays.') +
-    '<div class="guide"><h3>How to play</h3><p>Type the passage, including punctuation. A missed key resets your streak. Type the highlighted character to keep going.</p>' +
+    '<div class="guide"><h3>How to play</h3><p>Every correct key removes one boss HP, including spaces and punctuation. A missed key triggers a counterspell and resets your streak. Type the highlighted character to keep going.</p>' +
     '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Every ten keys in your longest streak add 5 bonus XP. Speed is measured in five-character words per minute.</p>' +
     '<p>Press Esc to restart a solo run. Press Enter on the results screen to continue.</p></div>' +
     button('close','Back to game',null,'primary full'));
@@ -553,7 +557,7 @@ function act(action, el) {
     case 'choose': begin(Number(el.dataset.level)); playSound('start'); break;
     case 'settings': settings(); break;
     case 'stats': statistics(); break;
-    case 'about': show('about',q().author,'<blockquote>“' + q().text + '”</blockquote>' + aboutText() +
+    case 'about': show('about',q().author,battle.guide() + '<blockquote>“' + q().text + '”</blockquote>' + aboutText() +
       button('close','Back to game',null,'primary full')); break;
     case 'next': case 'retry': {
       const i = level + Number(action === 'next');

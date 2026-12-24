@@ -92,7 +92,7 @@ export const worldName = index => places[index][0];
 
 export function createScenery(canvas, backdrop) {
   const context = canvas.getContext('2d');
-  let current = -1;
+  let current = -1, magic;
   let sheet = -1;
   let image;
   let drawn = '';
@@ -141,13 +141,14 @@ export function createScenery(canvas, backdrop) {
     if (activeTheme === geometry) return;
     activeTheme = geometry;
     backdrop.level(current, {
-      color, secondary, weather,
+      color, secondary, weather, magic,
       x: (heroX - left) / sw, y: (heroY - top) / sh,
       bladeX: (bladeX - left) / sw, bladeY: (bladeY - top) / sh,
     });
   }
 
-  function level(index) {
+  function level(index, spells) {
+    magic = spells;
     if (current === index) backdrop.reset();
     current = index;
     const next = index < 8 ? Math.floor(index / 4) : 1 + Math.floor(index / 8);
