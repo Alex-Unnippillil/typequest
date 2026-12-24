@@ -1,0 +1,133 @@
+// A second, batched layer for the whole viewport. Each impulse travels
+// through a persistent cloud of motes, rather than spawning another canvas
+// or a timer for each spark. The sky and two edge lanes never cross the text.
+const {min,max,sin,cos,PI,abs} = Math;
+const tau = 2*PI;
+const frac = x => x-Math.floor(x);
+const clamp = x => min(1,max(0,x));
+const capacity = 240;
+
+export function sparkField() {
+  const waves = Array.from({length:6},()=>({time:-Infinity}));
+  const seeds = Array.from({length:capacity},(_,i)=>({
+    x:frac(.124+i*.61803399), y:frac(.417+i*.381966*i+.147*i),
+    spin:tau*frac(.41*i+.1037*i*i), speed:.58+frac(i*.3149)*.82,
+    edge:i%5<2, right:(i%5===1), band:i%3,
+  }));
+  let width,height,high,low,side,unit,limit=0,end=0,next=0;
+  let ink,miss,hero,power=0;
+  function reset(){
+    limit=end=next=power=0;
+    for(const wave of waves) wave.time=-Infinity;
+  }
+  function fit(w,h,top,bottom,lane,scale){
+    width=w; height=h;
+    high=max(0,top);
+    low=min(h,bottom);
+    side=min(w*.158,lane*.84);
+    unit=scale;
+  }
+  function hit(time,id,colors,accent,tier,beat,energy,burst,broken,density,overdrive) {
+    if(miss!==broken || id!==hero || time>=end) reset();
+    hero=id; miss=broken;
+    ink=[colors[1],colors[2],broken ? colors[0] : accent,'#fff9d9'];
+    const wave=waves[next];
+    next=(next+1)%waves.length;
+    wave.time=time;
+    wave.gain=(burst ? 1 : .59)+energy*.32;
+    wave.length=broken ? .55 : .78-energy*.24;
+    wave.centre=broken ? .79 : .21;
+    wave.spin=beat%2 ? 1 : -1;
+    end=time+(broken ? .53 : burst ? 1.21 : .86);
+    power=broken ? .45 : min(1,.25+tier*.102+energy*.16+(burst ? .24 : 0)+(overdrive ? .22 : 0));
+    limit=min(capacity,Math.floor((45+power*195)*density));
+  }
+
+  // The wavefront lights the particles in sequence. A mistake sends
+  // the wake back from the ward, shattering the upward currents.
+  function sample(i,time,out) {
+    const seed=seeds[i];
+    const drift=time*seed.speed;
+    const dir=miss ? -1 : 1;
+    let u=seed.edge ? (seed.right ? .92 : .08) :
+      frac(seed.x+time*.073*seed.speed+.011*cos(seed.spin+time*1.7));
+    let kick=0,twist=0;
+    for(const wave of waves){
+      if(wave.time===-Infinity) continue;
+      const age=(time-wave.time)/wave.length;
+      if(age<0 || age>1) continue;
+      const distance=abs(u-wave.centre);
+      const delta=(age*(1.06+seed.speed*.08)-distance)*5.6;
+      if(delta<=-1 || delta>=1) continue;
+      const amount=wave.gain*(1-delta*delta);
+      kick+=amount;
+      twist+=amount*wave.spin;
+    }
+    const crest=min(1,kick);
+    const a=seed.spin+time*seed.speed*2.1;
+    let x,y,dx,dy;
+    if(seed.edge) {
+      const v=frac(seed.y-drift*.21*dir);
+      const bend=sin(a+v*7+twist*.42);
+      x=side*(.5+.31*bend+crest*.13);
+      y=height*v;
+      dx=cos(a+v*7)*.31;
+      if(seed.right) {x=width-x;dx=-dx;}
+      dy=-dir;
+    } else {
+      // Orbit two counter-rotating streams around the route of the bolt.
+      const spiral=a+u*7+seed.band*2.1+twist*.68;
+      const centre=.52-.09*sin(PI*u);
+      const v=centre+(.21+.09*power)*sin(spiral)+(seed.y-.5)*.19;
+      x=width*u;
+      y=high+(low-high)*clamp(v-crest*.051*dir);
+      dx=dir;
+      dy=.56*cos(spiral);
+    }
+    const pulse=.61+.39*sin(a*2+seed.spin);
+    const size=unit*(.74+.61*seed.speed+.86*pulse+crest*1.82)*(.69+.47*power);
+    out.x=x; out.y=y;
+    out.vx=dx*size; out.vy=dy*size;
+    out.length=.86+crest*3.6+(hero==='ranger' ? .84 : 0);
+    out.width=size*(hero==='arcanist' ? .46 : .31);
+    out.glint=!miss && crest>.5 && i%4===0;
+  }
+
+  // Four contiguous runs, one fill per ink. Stroke length and shape
+  // encode speed, keeping the command count bounded during Overdrive.
+  const p={};
+  function paint(c,time){
+    if(!limit || time>=end) return false;
+    c.save();
+    for(let band=0;band<4;band++) {
+      c.beginPath();
+      c.fillStyle=ink[band];
+      c.globalAlpha=clamp((end-time)*3.5)*(.41+.42*power)*(band===3 ? .83 : 1);
+      for(let i=band;i<limit;i+=4){
+        if(!seeds[i].edge && high>=low) continue;
+        sample(i,time,p);
+        const {x,y,vx,vy,length,width:r}=p;
+        const n=r/(Math.sqrt(vx*vx+vy*vy)||1);
+        const dx=vy*n,dy=-vx*n;
+        c.moveTo(x+vx,y+vy);
+        c.lineTo(x+dx,y+dy);
+        if(hero==='ranger' && !miss) c.lineTo(x-vx*.57,y-vy*.57);
+        c.lineTo(x-vx*length,y-vy*length);
+        c.lineTo(x-dx,y-dy);
+        c.closePath();
+        if(p.glint) {
+          const scale=hero==='arcanist' ? 5.6 : 3.3;
+          c.moveTo(x+dx*scale,y+dy*scale);
+          c.lineTo(x+vx*.36,y+vy*.36);
+          c.lineTo(x-dx*scale,y-dy*scale);
+          c.lineTo(x-vx*.36,y-vy*.36);
+          c.closePath();
+        }
+      }
+      c.fill();
+    }
+    c.restore();
+    return true;
+  }
+  return {reset,fit,hit,paint,sample,get count(){return limit;}};
+}

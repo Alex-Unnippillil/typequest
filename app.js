@@ -560,7 +560,7 @@ function press(key) {
     const box = page.boxes[index];
     surge.hit({hero:player.hero.id, streak:run.streak, magic:encounters[level],
       x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
-      final:run.end!==null, special:special || artHit, rhythm:beat, space:result==='space', intensity:profile.intensity});
+      final:run.end!==null, special:special || artHit, overdrive, rhythm:beat, space:result==='space', intensity:profile.intensity});
   }
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';

@@ -13,6 +13,7 @@ const capacity = 320;
 const ember = 0, star = 1, needle = 2, shard = 3;
 const slash = 4, spiral = 5, leaf = 6, firework = 7;
 
+import { sparkField } from './spark-field.js';
 import { streakTier } from './score.js';
 export { streakTier };
 
@@ -22,6 +23,7 @@ export function createSurge(canvas, motion) {
     const noop = () => {};
     return {hit:noop,refresh:noop,reset:noop};
   }
+  const field = sparkField();
   const pool = Array.from({length:capacity}, () => ({}));
   const viewport = window.visualViewport;
   const bloom = document.createElement('canvas');
@@ -35,6 +37,7 @@ export function createSurge(canvas, motion) {
 
   function reset() {
     if (pending) cancelAnimationFrame(pending);
+    field.reset();
     pending = count = overwrite = tier = last = power = energy = flow = 0;
     if (dirty) c.clearRect(left,top,width,height);
     dirty = false;
@@ -70,6 +73,10 @@ export function createSurge(canvas, motion) {
     const gap = card ? min(card.left-left,width+left-card.right) : width*.18;
     lane = max(width*.049,gap);
     margin = min(width*.093,height*.15,lane);
+    const stage = document.getElementById('landscape')?.getBoundingClientRect();
+    const upper = stage ? stage.top-top+stage.height*.17 : height*.08;
+    const lower = stage ? stage.top-top+stage.height*.62 : height*.44;
+    field.fit(width,height,upper,min(lower,card ? card.top-top-25 : lower),max(0,gap-9),unit);
     hero = '';
   }
 
@@ -353,6 +360,7 @@ export function createSurge(canvas, motion) {
     const age = max(0,now-strike);
     const pulse = power && clamp((now-wave)/(.55+power*.048));
     const strength = soft ? 0 : clamp((1.35-age)*1.3)*(.69+.17*energy+.14*clamp(1-age*5));
+    const airborne = !soft && field.paint(c,now);
     if (tier && strength) {
       trails(now,0,strength);
       trails(now,1,strength);
@@ -364,7 +372,7 @@ export function createSurge(canvas, motion) {
     sparks(now);
     c.restore();
     dirty = true;
-    if (count || tier && strength || power && pulse<1) pending = requestAnimationFrame(frame);
+    if (airborne || count || tier && strength || power && pulse<1) pending = requestAnimationFrame(frame);
     else reset();
   }
 
@@ -408,12 +416,15 @@ export function createSurge(canvas, motion) {
   }
 
   function hit({hero:id='vanguard',streak=0,magic,x,y,miss=false,special=false,final=false,
-    space=false,intensity='full',rhythm}) {
+    space=false,overdrive=false,intensity='full',rhythm}) {
     if (document.hidden || !motion()) return reset();
     if (!width) fit();
     if (!width || !height) return;
     strike = performance.now()*.001;
-    if (soft !== (intensity==='soft')) count = 0;
+    if (soft !== (intensity==='soft')) {
+      field.reset();
+      count = 0;
+    }
     soft = intensity==='soft';
     energy = clamp(rhythm?.energy ?? 0);
     flow = clamp(rhythm?.flow ?? 0);
@@ -438,6 +449,7 @@ export function createSurge(canvas, motion) {
     const py = y>=top && y<=top+height ? y-top : height*.67;
     const density = (1-slow*.54)*(width<760 ? .78 : 1)*(soft ? .48 : 1);
     const boost = burst || space || downbeat;
+    if(!soft) field.hit(strike,id,colors,rare,tier,beat,energy,boost,miss,density,overdrive);
     if (miss) {
       for(let i=0;i<12*density;i++) {
         const a=(random()-.5)*2.85;

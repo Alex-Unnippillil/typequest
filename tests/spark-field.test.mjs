@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { sparkField } from '../spark-field.js';
+
+const palette=['#fea808','#ffeedd','#ffffbc'];
+test('keystrokes sweep across both sides and the upper arena, leaving the typing card clear',()=>{
+  const field=sparkField(), sample={};
+  field.fit(1440,900,145,362,234,1);
+  field.hit(0,'vanguard',palette,'#ffffff',0,1,.1,false,false,1,false);
+  const first=field.count;
+  for(let i=0;i<240;i++) field.hit(i*.015,'vanguard',palette,'#ffffff',5,i,1,true,false,1,true);
+  assert.equal(field.count,240);
+  assert.ok(field.count>first*2);
+  for(let t=3.59;t<4.4;t+=.044){
+    let left=0,right=0,middle=0;
+    for(let i=0;i<field.count;i++){
+      field.sample(i,t,sample);
+      const {x,y}=sample;
+      assert.ok(x>=0 && x<=1440 && y>=0 && y<=900);
+      if(x<220)left++;
+      else if(x>1220)right++;
+      else {assert.ok(y>=145 && y<=362);middle++;}
+    }
+    assert.ok(left>25 && right>25 && middle>45);
+  }
+});
+
+test('a mistake reverses motion, and all particles batch into four paths that go to sleep',()=>{
+  const field=sparkField(), p={};
+  field.fit(390,420,126,199,8,.62);
+  for (const broken of [false,true]) {
+    field.hit(1,'arcanist',palette,'#ffffff',3,12,.6,true,broken,.65,false);
+    field.sample(2,1.05,p);
+    assert.equal(Math.sign(p.vx),broken ? -1 : 1);
+    let fills=0;
+    const ctx=new Proxy({fill(){fills++;}}, {get:(o,k)=>o[k]??(()=>{})});
+    assert.ok(field.paint(ctx,1.1));
+    assert.equal(fills,4);
+    assert.ok(!field.paint(ctx,2.5));
+    field.reset();
+    assert.equal(field.count,0);
+  }
+});
