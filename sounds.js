@@ -1,4 +1,4 @@
-// Offsets and lengths in milliseconds within a single 24 kHz mono PCM file.
+// Offsets and lengths in milliseconds within each 24 kHz mono PCM file.
 // Different switch recordings give fast runs a little natural variation.
 const clips = {
   key1: [0, 78],
@@ -11,20 +11,27 @@ const clips = {
   level: [1030, 1090],
 };
 
+const sceneClips = {
+  slash: [0, 450],
+  break: [450, 750],
+  arrival: [1200, 550],
+  step: [1750, 300],
+};
+
 let enabled = true;
 let context;
-let sprite;
+const buffers = {};
 let previousKey = 0;
 let lastMiss = -Infinity;
-const active = new Set();
+const active = new Map();
 
-async function preload() {
+async function preload(name, priority) {
   // Decode without opening an audio output before the first interaction.
-  const response = await fetch(new URL('./audio/press.wav', import.meta.url));
+  const response = await fetch(new URL(`./audio/${name}.wav`, import.meta.url), { priority });
   if (!response.ok) return;
   const bytes = await response.arrayBuffer();
   const decoder = new OfflineAudioContext(1, 1, 24000);
-  sprite = await decoder.decodeAudioData(bytes);
+  buffers[name] = await decoder.decodeAudioData(bytes);
 }
 
 function unlock() {
@@ -38,21 +45,35 @@ function unlock() {
 }
 
 if (typeof window !== 'undefined' && window.AudioContext && window.OfflineAudioContext) {
-  preload().catch(() => {});
+  // A slow or unavailable cinematic sprite must never delay the first keys.
+  preload('press', 'high').catch(() => {});
+  preload('transition', 'low').catch(() => {});
   for (const event of ['keydown', 'pointerdown', 'touchend']) {
     window.addEventListener(event, unlock, { capture: true, passive: true });
+  }
+}
+
+export function stopSceneSounds() {
+  // On a skip, release only the cutscene cues. A key can land in the same frame.
+  for (const [source, gainNode] of active) {
+    if (!gainNode) continue;
+    const now = context.currentTime;
+    gainNode.gain.setTargetAtTime(0, now, 0.004);
+    source.stop(now + 0.025);
   }
 }
 
 export function setSound(value) {
   enabled = Boolean(value);
   if (!enabled) {
-    for (const source of active) source.stop();
+    for (const source of active.keys()) source.stop();
     active.clear();
   }
 }
 
 export function playSound(event) {
+  const scene = Object.hasOwn(sceneClips, event);
+  const sprite = scene ? buffers.transition : buffers.press;
   if (!enabled || !sprite) return;
   if (!context) unlock();
   if (!context || context.state === 'closed') return;
@@ -65,12 +86,14 @@ export function playSound(event) {
     if (now - lastMiss < 160) return;
     lastMiss = now;
   }
-  if (!Object.hasOwn(clips, event)) return;
-  const [offset, duration] = clips[event];
+  if (!scene && !Object.hasOwn(clips, event)) return;
+  const [offset, duration] = scene ? sceneClips[event] : clips[event];
   const source = context.createBufferSource();
   source.buffer = sprite;
-  source.connect(context.destination);
-  active.add(source);
+  const gainNode = scene ? context.createGain() : null;
+  source.connect(gainNode ?? context.destination);
+  if (gainNode) gainNode.connect(context.destination);
+  active.set(source, gainNode);
   source.onended = () => active.delete(source);
   source.start(0, offset / 1000, duration / 1000);
 }
