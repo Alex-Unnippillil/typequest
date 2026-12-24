@@ -25,9 +25,9 @@ let level = profile.level;
 let run, letters, match, pauseAt, noticeTimer;
 let peer = !crypto.subtle;
 let selection = 'versus', state = 'idle', modal = '';
-const backdrop = createBackdrop($('#motes'), motion);
+const backdrop = createBackdrop($('#motes'), motion, () => panel.open);
 const scenery = createScenery($('#art'), backdrop);
-let resultsScreen, quest;
+let resultsScreen, quest, pulseAnimation;
 const q = () => quotes[level];
 
 function notify(text) {
@@ -69,11 +69,17 @@ function hide() {
   modal = '';
   panel.close();
   panel.replaceChildren();
+  backdrop.refresh();
   if (run?.start === null) normalHint();
   if (!touch) focusGame();
 }
 function hint(text, symbol = 'keyboard') {
-  $('#hint').innerHTML = icon(symbol) + '<span>' + text + '</span>';
+  const hint = $('#hint');
+  if (hint.dataset.symbol !== symbol) {
+    hint.innerHTML = icon(symbol) + '<span></span>';
+    hint.dataset.symbol = symbol;
+  }
+  update(hint.lastElementChild, text);
 }
 function bestPace() {
   if (quest?.pace) return quest.pace;
@@ -169,6 +175,10 @@ function paintRace() {
     track.querySelector('small').textContent = value === '100%' ? 'Done' : p.left ? 'Left' : value;
   });
 }
+function update(el, value) {
+  const next = String(value);
+  if (el.textContent !== next) el.textContent = next;
+}
 function refresh() {
   const now = pauseAt ?? performance.now();
   if (state === 'countdown') {
@@ -183,20 +193,21 @@ function refresh() {
     }
   }
   const data = run.metrics(now);
-  $('#wpm').textContent = data.wpm;
-  $('#accuracy').textContent = data.accuracy + '%';
-  $('#streak').textContent = data.streak;
-  $('#time').textContent = timeString(data.elapsed);
+  update($('#wpm'), data.wpm);
+  update($('#accuracy'), data.accuracy + '%');
+  update($('#streak'), data.streak);
+  update($('#time'), timeString(data.elapsed));
   $('#progress').style.width = data.correct * 100 / run.text.length + '%';
   const pace = bestPace();
   const pacer = $('#pacer');
   pacer.hidden = !pace || state !== 'typing';
   if (!pacer.hidden) {
-    pacer.style.left = Math.min(100, data.elapsed * pace / (120 * run.text.length)) + '%';
+    const target = quest?.elapsed || 12000 * run.text.length / pace;
+    pacer.style.left = Math.min(100, data.elapsed * 100 / target) + '%';
     pacer.title = (quest?.pace ? 'Target · ' : 'Personal best · ') + pace + ' WPM';
   }
-  $('#count').textContent = data.correct + ' / ' + run.text.length;
-  $('#xp span').textContent = (profile.xp + (state === 'done' ? 0 : data.correct)) + ' XP';
+  update($('#count'), data.correct + ' / ' + run.text.length);
+  update($('#xp span'), (profile.xp + (state === 'done' ? 0 : data.correct)) + ' XP');
 }
 function burst(el, count, big = false) {
   if (!motion() || (!big && $('#fx').childElementCount > 72)) return;
@@ -229,8 +240,12 @@ function press(key) {
   const el = letters[run.correct];
   const result = run.press(key, now, !match && profile.exact);
   if (!result) return;
+  // Read the old position before any class or text changes. Scroll only
+  // when a new word can be on a different line.
+  const milestone = result !== 'miss' && run.streak % 10 === 0;
+  if (result !== 'miss') burst(el, milestone ? 12 : result === 'space' ? 6 : 3);
+  if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
-  document.body.classList.add('playing');
   playSound(result);
   backdrop.hit({correct:result !== 'miss', streak:run.streak, progress:run.correct / run.text.length, space:result === 'space'});
   $('#game').classList.toggle('charged', run.streak >= 10);
@@ -240,16 +255,14 @@ function press(key) {
     hint(target === ' ' ? 'Press space' : 'Type ' + target + ' to continue', 'target');
     if (motion()) el.animate([{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], 135);
   } else {
-    const milestone = run.streak % 10 === 0;
-    burst(el, milestone ? 12 : result === 'space' ? 6 : 3);
     if (motion()) {
       const pulse = $('#flare');
-      pulse.getAnimations().forEach(a => a.cancel());
-      pulse.animate([{transform:'scale(.3)',opacity:1},{transform:'scale(' + (milestone ? 4.5 : 2.2) + ')',opacity:0}],340);
+      pulseAnimation?.cancel();
+      pulseAnimation = pulse.animate([{transform:'scale(.3)',opacity:1},{transform:'scale(' + (milestone ? 4.5 : 2.2) + ')',opacity:0}],340);
     }
     el.className = 'letter typed' + (run.misses.has(run.correct - 1) ? ' fixed' : '');
     letters[run.correct]?.classList.add('current');
-    revealCaret();
+    if (result === 'space') revealCaret();
     if (milestone && run.end === null) {
       playSound('streak');
       if (motion()) $('#streak').animate([{transform:'scale(1.45)',color:'#ff9b68'},{transform:'none'}], 320);
@@ -484,7 +497,7 @@ function leave() {
 function closeView() {
   if (['waiting','lobby','joining','offline','error'].includes(modal) || (modal === 'results' && match)) return leave();
   if (modal === 'results') return begin(quest ? profile.level : level);
-  if (modal === 'publish' && state === 'done') return show('results', ...resultsScreen);
+  if (modal === 'publish' && state === 'done' && resultsScreen) return show('results', ...resultsScreen);
   if (modal === 'publish') return leaderboard(candidate?.level);
   if (state === 'done' && resultsScreen && !match) return show('results', ...resultsScreen);
   hide();
@@ -600,6 +613,7 @@ panel.addEventListener('change', event => {
 });
 $('#game').addEventListener('click',focusGame);
 window.addEventListener('resize',revealCaret);
+document.fonts?.ready.then(revealCaret);
 window.addEventListener('keydown',event => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.key === 'Process') return;
   if (panel.open) {

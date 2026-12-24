@@ -43,7 +43,7 @@ function halo(color) {
   return texture;
 }
 
-export function createBackdrop(container, motion = () => true) {
+export function createBackdrop(container, motion = () => true, covered = () => false) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:70%;pointer-events:none;mask-image:linear-gradient(#000 91%, transparent)';
@@ -64,11 +64,15 @@ export function createBackdrop(container, motion = () => true) {
   let last = 0;
   let time = 0;
   let blockTime = -Infinity;
+  let gust = 0, driftX = 0, lift = 0;
+  const veil = document.createElement('canvas');
+  const skyLayer = veil.getContext('2d');
+  let skyAt = -Infinity;
   const running = () => visible && !document.hidden && !reduced.matches && motion() && w > 0 && h > 0;
 
-  function glow(texture, x, y, width, height, alpha) {
-    ctx.globalAlpha = clamp(alpha);
-    ctx.drawImage(texture, x - width / 2, y - height / 2, width, height);
+  function glow(texture, x, y, width, height, alpha, target = ctx) {
+    target.globalAlpha = clamp(alpha);
+    target.drawImage(texture, x - width / 2, y - height / 2, width, height);
   }
 
   function star(x, y, size, color, alpha) {
@@ -87,23 +91,20 @@ export function createBackdrop(container, motion = () => true) {
     ctx.fill();
   }
 
+  // Low-frequency diffuse light can be redrawn at a smaller size and lower
+  // cadence. Fine weather particles and spells keep native display timing.
   function sky(kind) {
-    if (kind === 'mist') {
-      for (let i = 0; i < 8; i++) {
-        const x = wrap(i * .39 + time * (.006 + i * .0008)) * 1.8 - .4;
-        const y = .35 + .2 * sin(offset + i * 8 + time * .12);
-        glow(accent, x * w, y * h, .87 * w, (.08 + i * .014) * h, .135);
+    if ((kind === 'mist' || kind === 'aurora') && skyLayer) {
+      if (time - skyAt >= .065) {
+        skyAt = time;
+        skyLayer.clearRect(0, 0, w, h);
+        diffuse(kind);
       }
-    } else if (kind === 'aurora') {
-      // A pair of overlapping curtains of diffuse light, made of vertical filaments.
-      for (let i = 0; i < 90; i++) {
-        const t = i / 90;
-        const y = .06 + .12 * sin(offset + t * 7 - time * .16) + .034 * cos(t * 25 + time * .32);
-        const height = .43 + .15 * cos(t * 43 - time * .6);
-        glow(light, t * w, y * h, w * .045, h * height, .078);
-        glow(accent, t * w, (y + .09) * h, w * .04, h * .18, .1);
-      }
-    } else if (kind === 'lightning') {
+      ctx.globalAlpha = 1;
+      ctx.drawImage(veil, 0, 0, w, h * .7);
+      return;
+    }
+    if (kind === 'lightning') {
       const age = (time + offset) % 12;
       if (age > .52) return;
       ctx.beginPath();
@@ -131,6 +132,25 @@ export function createBackdrop(container, motion = () => true) {
     }
   }
 
+  function diffuse(kind) {
+    if (kind === 'mist') {
+      for (let i = 0; i < 8; i++) {
+        const x = wrap(i * .39 + time * (.006 + i * .0008)) * 1.8 - .4;
+        const y = .35 + .2 * sin(offset + i * 8 + time * .12);
+        glow(accent, x * w, y * h, .87 * w, (.08 + i * .014) * h, .135, skyLayer);
+      }
+    } else if (kind === 'aurora') {
+      // A pair of overlapping curtains of diffuse light, made of vertical filaments.
+      for (let i = 0; i < 90; i++) {
+        const t = i / 90;
+        const y = .06 + .12 * sin(offset + t * 7 - time * .16) + .034 * cos(t * 25 + time * .32);
+        const height = .43 + .15 * cos(t * 43 - time * .6);
+        glow(light, t * w, y * h, w * .045, h * height, .078, skyLayer);
+        glow(accent, t * w, (y + .09) * h, w * .04, h * .18, .1, skyLayer);
+      }
+    }
+  }
+
   function atmosphere() {
     const kind = theme.weather;
     const [vx, vy, count] = speed;
@@ -143,8 +163,8 @@ export function createBackdrop(container, motion = () => true) {
       const p = weather[i];
       const phase = p.phase + time * p.speed;
       const drift = fixed || rain ? 0 : .019 * sin(phase * .71) + .011 * sin(time * .85 + p.phase);
-      const x = (wrap(p.x + time * vx * wind * p.depth + drift) * 1.04 - .02) * w;
-      const y = (wrap(p.y + time * vy * p.depth + drift * 1.35) * .78 - .04) * h;
+      const x = (wrap(p.x + (time * vx * wind + driftX) * p.depth + drift) * 1.04 - .02) * w;
+      const y = (wrap(p.y + (time * vy - lift) * p.depth + drift * 1.35) * .78 - .04) * h;
       if (y < -20 || y > h * .7) continue;
       const size = unit * p.depth;
       const opacity = (.5 + .48 * sin(phase * 1.7)) * min(1, p.depth);
@@ -330,10 +350,19 @@ export function createBackdrop(container, motion = () => true) {
   function frame(now) {
     pending = 0;
     if (!running()) return reset();
+    // Let the final cast finish under the results sheet, then leave the
+    // last frame in place until the player returns to the game.
+    if (!effects.length && covered()) { last = 0; return; }
     pending = requestAnimationFrame(frame);
     // Idle drift needs fewer samples. During a run use native display timing.
     if (!effects.length && last && now - last < 31) return;
-    time += last ? min(.07, (now - last) / 1000) : 0;
+    const dt = last ? min(.07, (now - last) / 1000) : 0;
+    time += dt;
+    // Every cast nudges the nearby weather up and forward. A block blows
+    // it back. Integrate velocity so a new press never teleports a particle.
+    driftX += gust * dt * .065;
+    lift += gust * dt * .045;
+    gust *= Math.exp(-dt * 7);
     last = now;
     ctx.clearRect(0, 0, w, h);
     atmosphere();
@@ -350,7 +379,8 @@ export function createBackdrop(container, motion = () => true) {
 
   function reset() {
     effects.length = 0;
-    blockTime = -Infinity;
+    blockTime = skyAt = -Infinity;
+    gust = driftX = lift = 0;
     last = 0;
     ctx.clearRect(0, 0, w, h);
   }
@@ -368,6 +398,11 @@ export function createBackdrop(container, motion = () => true) {
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * .7 * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      if (skyLayer) {
+        veil.width = Math.ceil(w / 3);
+        veil.height = Math.ceil(h * .7 / 3);
+        skyLayer.setTransform(veil.width / w || 1, 0, 0, veil.height / (.7 * h) || 1, 0, 0);
+      }
       unit = max(.68, min(1.45, h / 415, w / 1080));
       reset();
     }
@@ -399,11 +434,13 @@ export function createBackdrop(container, motion = () => true) {
     const x = theme.bladeX != null ? w * theme.bladeX : w * theme.x + min(.04 * w, unit * 48);
     const y = theme.bladeY != null ? h * min(.665, theme.bladeY) : h * min(.585, theme.y - .04);
     if (!correct) {
+      gust = -1.5;
       if (time - blockTime > .12) burst(x, y, 1, true);
       blockTime = time;
       return;
     }
     const power = streak > 0 && streak % 10 === 0 ? 2 : space ? 1 : 0;
+    gust = min(2.1, max(0, gust) + .37 + power * .5);
     const secondary = power || streak % 4 === 0;
     const endX = (.68 + .17 * clamp(progress) + .075 * rand()) * w;
     const endY = (.31 + .19 * rand()) * h;
