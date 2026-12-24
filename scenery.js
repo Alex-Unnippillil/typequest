@@ -1,3 +1,4 @@
+import { createVista } from './living-world.js';
 import { stageSheet, worldSheet } from './preload.js';
 
 // Reading order within each sheet, with the weather and spell palette for each stop.
@@ -82,6 +83,7 @@ export const worldName = index => places[index][0];
 
 export function createScenery(canvas, backdrop) {
   const context = canvas.getContext('2d');
+  const vista = createVista(canvas);
   let current = -1, magic;
   let sheet = -1;
   let artwork;
@@ -133,8 +135,9 @@ export function createScenery(canvas, backdrop) {
     // Loading a sheet should not erase spells fired while it was in transit.
     if (activeTheme === geometry) return;
     activeTheme = geometry;
+    vista?.configure(current,w,h,left,top,sw,sh,cellWidth,cellHeight);
     backdrop.level(current, {
-      color, secondary, weather, magic,
+      color, secondary, weather, magic, vista,
       x:.19, y:.44,
     });
   }

@@ -265,7 +265,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       projectile(ctx,e.hero.id,e.hero.color,t,diameter*.55,Math.atan2(y-y0,x-x0));
       ctx.restore();
     }
-    glyph(x,y,t,e.miss,e.phase,diameter,1);
+    if (!e.echo) glyph(x,y,t,e.miss,e.phase,diameter,1);
     if (strength >= 2) {
       for (let i = 1; i <= 6; i++) {
         const a = max(0, t - i * .042);
@@ -440,6 +440,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     last = now;
     ctx.clearRect(0, 0, w, h);
     player?.paint(now);
+    theme.vista?.paint(time, gust, wardPhase, accent);
     atmosphere();
     orbit();
     for (let i = effects.length - 1; i >= 0; i--) {
@@ -447,7 +448,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       const t = (time - e.start) / e.duration;
       if (t >= 1) {
         effects.splice(i, 1);
-        if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e);
+        if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e.echo ? null : e);
       } else if (e.signature) signature(ctx,e,t,w,h);
       else if (e.ward) shards(e,t);
       else if (e.shot) bolt(e, t);
@@ -457,6 +458,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   function reset() {
     effects.length = 0;
+    theme.vista?.reset();
     blockTime = skyAt = -Infinity;
     gust = driftX = lift = 0;
     last = 0;
@@ -525,7 +527,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   // Every hero combines their weapon with this encounter's spell. A miss
   // sends the boss's own counterspell back to the player's guard.
-  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, space = false }) {
+  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, overdrive, space = false }) {
     if (!running()) return;
     const miss = !correct;
     const hero = player?.hero;
@@ -554,6 +556,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     effects.push({ shot:true, hero, x, y, endX, endY, start:time, power, phase, color, texture, miss, assist,
       lift:h * arc * (.22 + .46 * rand() + .075 * power),
       duration:final ? .25 : miss ? .4 : .38 + .075 * rand() });
+    if (overdrive && hero && !miss && !assist) {
+      // One secondary bolt per keystroke, sharing the 44-effect limit.
+      // Keep its trajectory out of the title and above the main cast.
+      effects.push({shot:true, hero, x, y, endX:endX-.016*w, endY:endY-.085*h,
+        start:time, power:1, phase, color:hero.deep, texture:accent, echo:true,
+        lift:h*(.91+.28*sin(2.7*streak)), duration:final ? .22 : .32});
+    }
     if (phaseUp) burst(endX, endY, 2);
     if (effects.length > 44) effects.splice(0,effects.length - 44);
   }
