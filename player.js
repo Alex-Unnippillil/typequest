@@ -3,6 +3,7 @@ import { drawRunner } from './runner.js';
 import { drawArcanist } from './arcanist.js';
 import { drawRanger } from './ranger.js';
 import { combatMotion } from './combat.js';
+import { actionCostume } from './flourish.js';
 import { weaponEffects } from './techniques.js';
 import { paintPose, warmPoses } from './poses.js';
 import { costumeSet } from './armaments.js';
@@ -47,12 +48,12 @@ function orbit(c,rig,hero,time,front) {
   c.restore();
 }
 
-export function createPlayer(ground, actor, motion) {
+export function createPlayer(ground, actor, motion, fullEffects = () => true) {
   const base = ground.getContext('2d');
   const c = actor.getContext('2d');
   const island = new Image();
   island.decoding = 'async';
-  let hero = heroFor(), rig, width, height, costume;
+  let hero = heroFor(), rig, width, height, costume, alternate;
   const combat = combatMotion();
   let overdrive = false;
 
@@ -66,7 +67,10 @@ export function createPlayer(ground, actor, motion) {
     const state = combat.sample(hero.id,now);
     c.clearRect(0,0,width,height);
     if (overdrive) orbit(c,rig,hero,now,false);
-    if (!costume?.(c,rig,state.body)) drawHero(c,hero.id,{...rig,...state});
+    const extra = state.action && alternate?.(c,rig,state,combat,now,fullEffects());
+    if (!extra && !costume?.(c,rig,state.body)) drawHero(c,hero.id,{...rig,...state});
+    const action = extra ? state.action : state.pose;
+    if (actor.dataset.action!==action) actor.dataset.action=action;
     if (animated) weaponEffects(c,hero,rig,state,combat.contacts,now);
     if (overdrive) orbit(c,rig,hero,now,true);
   }
@@ -108,12 +112,21 @@ export function createPlayer(ground, actor, motion) {
   }
 
   function equip(id) {
-    if (hero.id!==id) costume = null;
+    if (hero.id!==id) {
+      costume = alternate = null;
+      delete actor.dataset.arts;
+    }
     hero = heroFor(id);
     combat.reset();
     overdrive = false;
     actor.dataset.hero = hero.id;
     actor.dataset.art = 'vector';
+    if (!alternate) warmPoses(hero.id+'-arts').then(ok=>{
+      if(ok && hero.id===id) {
+        alternate ??= actionCostume(hero);
+        actor.dataset.arts='ready';
+      }
+    });
     warmPoses(hero.id).then(ok=>{
       if (ok && hero.id===id) {
         costume ??= costumeSet(hero);
@@ -128,8 +141,8 @@ export function createPlayer(ground, actor, motion) {
     if (motion()) combat.entrance(performance.now());
   }
 
-  function hit(miss, special, final, rhythm) {
-    if (motion()) combat.hit(hero.id,performance.now(),miss,special,final,rhythm);
+  function hit(miss, special, final, rhythm, event) {
+    if (motion()) combat.hit(hero.id,performance.now(),miss,special,final,rhythm,event);
   }
 
   island.onload = resize;

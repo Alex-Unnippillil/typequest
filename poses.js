@@ -26,6 +26,7 @@ export const strides = {
 };
 
 const sheets = new Map();
+export const poseImage = id => sheets.get(id)?.image;
 
 // Decode once, off the input path. Preserve the vector rig as a fallback
 // for data-saving browsers, missing art and the first frame on slow links.
@@ -35,7 +36,7 @@ export function warmPoses(id) {
   sheets.set(id,entry);
   const img = new Image();
   img.decoding = 'async';
-  img.fetchPriority = id==='stride' ? 'low' : 'high';
+  img.fetchPriority = id==='stride' || id.endsWith('-arts') ? 'low' : 'high';
   entry.ready = new Promise(resolve=>{
     img.onload = async () => {
       try {

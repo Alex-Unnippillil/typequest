@@ -1,4 +1,5 @@
 import { samplePose } from './poses.js';
+import { actionFrame } from './flourish.js';
 
 const clamp = x => Math.min(1,Math.max(0,x));
 const smooth = t => clamp(t)**2*(3-2*clamp(t));
@@ -8,11 +9,13 @@ const resting = () => ({pose:'idle', start:0, duration:0});
 // Contacts have short, independent lifetimes so fast hands can light the
 // weapon repeatedly even while the body is still committed to a jump.
 export function combatMotion() {
+  let casts = 0;
   let move = resting(), last = -Infinity, reverse = false, cursor = 0;
   const contacts = Array.from({length:4},()=>({start:-Infinity}));
 
   function reset() {
     move = resting();
+    casts = 0;
     last = -Infinity;
     reverse = false;
     for (const contact of contacts) contact.start = -Infinity;
@@ -34,7 +37,17 @@ export function combatMotion() {
       return {body,pose:stance,t,stride};
     }
     const body = samplePose(id,pose,t,stride,move.reverse);
+    const action = !done && move.action;
     if (!done) {
+      if (action && pose==='special') {
+        const leap = action==='vault' || action==='finale';
+        const u = clamp((t-.115)/.55);
+        const rush = smooth((t-.12)/.35)-smooth((t-.65)/.35);
+        const high = id==='arcanist' ? .186 : id==='ranger' ? .163 : .151;
+        body.lift = leap ? 4*u*(1-u)*high : id==='arcanist' ? rush*.078 : 0;
+        body.dx = rush*(id==='vanguard' ? .178 : id==='ranger' ? .089 : .11);
+        if (leap && u>=1) body.dx += .015*Math.sin(Math.PI*clamp((t-.665)/.18));
+      }
       // Carry the previous pivot through the opening frames. An interrupt
       // cannot teleport the weight-bearing foot or abruptly ground a jump.
       const carry = 1-smooth(age/Math.min(move.duration*.4,68));
@@ -47,6 +60,7 @@ export function combatMotion() {
     } else if (pose==='idle' && move.duration) {
       body.lift *= smooth((age-move.duration)/180);
     }
+    if (action) return {body,pose,t,stride,action,cel:actionFrame(action,t)};
     return {body,pose,t,stride};
   }
 
@@ -54,8 +68,10 @@ export function combatMotion() {
     move = {pose,start:now,duration,x,y,final,reverse};
   }
 
-  function hit(id,now,miss,special,final,rhythm={}) {
+  function hit(id,now,miss,special,final,rhythm={},event) {
     const gap = now-last;
+    const recover = move.pose==='hurt' && gap<720;
+    if (event && !miss && (final || event.phaseUp)) special = true;
     const energy = clamp(rhythm.energy ?? 0);
     const flow = clamp(rhythm.flow ?? 0);
     const interval = Math.max(70,Math.min(800,rhythm.interval ?? gap));
@@ -71,12 +87,26 @@ export function combatMotion() {
       move.final ||= final;
       return;
     }
+    if (!special && !final && !miss && (move.action==='draw' || move.action==='return') &&
+      now-move.start < move.duration*.72) return;
     if (!special && !final && move.pose===(miss ? 'hurt' : 'attack') && now-move.start<65) return;
     const {body} = sample(id,now);
-    const duration = miss ? 183 : special ? 457-energy*56 :
+    let action;
+    if (event) {
+      if (miss) action='guard';
+      else if (special) {
+        casts++;
+        action = final || event.stageArt ? 'finale' :
+          event.overdrive || casts%2===0 ? 'vault' : 'launch';
+      } else if (recover) action='return';
+      else if (event.space || event.overdrive && event.streak%4===0) action='draw';
+    }
+    const duration = action==='finale' ? 566 : action==='vault' ? 504-energy*34 :
+      miss ? 183 : special ? 457-energy*56 : action ? 258-energy*24 :
       142+Math.min(91,(interval-70)*.56);
     begin(now,miss ? 'hurt' : special ? 'special' : 'attack',
       duration,body.dx,body.lift,final);
+    move.action=action;
   }
 
   return {reset,hit,sample,contacts, entrance(now) {

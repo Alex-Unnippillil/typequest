@@ -59,7 +59,9 @@ export function createBattleView(backdrop, motion, player) {
     const milestone = result && next.streak > 0 && next.streak % 10 === 0;
     const final = next.defeated && !before.defeated;
     const assist = !result && more;
-    if (result) player.hit(miss,special || !!artName,run.end!==null,rhythm);
+    if (result) player.hit(miss,special || !!artName,run.end!==null,rhythm,{
+      phaseUp,space:result==='space',stageArt:!!artName,overdrive,streak:run.streak
+    });
     backdrop.hit({
       correct:!miss, streak:assist ? 0 : next.streak, phase:next.phase, space:result === 'space',
       phaseUp, assist, final, special, overdrive, rhythm, stageArt:!!artName,
