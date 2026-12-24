@@ -159,7 +159,7 @@ export const quotes = [
     author: "Seneca Falls Convention",
     year: "1848",
     source: "Declaration of Sentiments",
-    url: "https://www.loc.gov/classroom-materials/womens-suffrage-their-rights-and-nothing-less/",
+    url: "https://www.nps.gov/wori/learn/historyculture/declaration-of-sentiments.htm",
     fact: "The delegates inserted two words into the Declaration of Independence's famous assertion of equality. Those words were “and women”."
   },
   {
@@ -199,7 +199,7 @@ export const quotes = [
     author: "United Nations",
     year: "1948",
     source: "Universal Declaration of Human Rights, art. 1",
-    url: "https://www.un.org/about-us/universal-declaration-of-human-rights",
+    url: "https://en.wikisource.org/wiki/Universal_Declaration_of_Human_Rights",
     fact: "The UN credits India's Hansa Mehta with helping change the article's opening from “All men” to “All human beings”."
   },
   {
@@ -271,7 +271,7 @@ export const quotes = [
     author: "Lord Sankey",
     year: "1929",
     source: "Edwards v. Canada, the Persons Case",
-    url: "https://www.fadedpage.com/books/20250416/html.php",
+    url: "https://chaire-droit-public-politique-compares.fr/wp-content/uploads/2024/09/Edwards-v-Canada-AG-1929-UKPC-8662.pdf#page=2",
     fact: "The Privy Council used this image to explain its ruling that women were eligible for appointment to Canada's Senate."
   },
   {
