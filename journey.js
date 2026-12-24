@@ -1,12 +1,14 @@
 import { drawHero } from './player.js';
 import { heroFor } from './heroes.js';
 import { projectile } from './techniques.js';
+import { procession } from './procession.js';
 
 const { sin, cos, min, max, PI } = Math;
 const tau = 2 * PI;
 const clamp = n => min(1, max(0,n));
 const span = (ms, start, end) => clamp((ms-start)/(end-start));
 const ease = x => 1-(1-x)**3;
+const smooth = x => x*x*(3-2*x);
 const frac = x => x-Math.floor(x);
 const gold = '#ffcc64', ivory = '#fff6ce', night = '#0a0919';
 
@@ -156,27 +158,64 @@ function horizon(c, w, top, height, index, progress, sheet, color) {
 
 // Pavement joints radiate from the vanishing point. The paving passes
 // faster than the railings and the distant sky.
-function bridge(c, w, ground, size, distance, color) {
+const paving = [
+  ['#56394a','#bd7364'], ['#303556','#5b9086'], ['#49437d','#879fcc'], ['#231953','#675fc6'],
+  ['#421f35','#ae533f'], ['#152546','#4169a4'], ['#471738','#c24b6a'], ['#382458','#9b88ba'],
+];
+function bridge(c, w, ground, size, distance, color, chapter) {
   const unit = size*.44;
   const left = -(distance%unit), back = ground-size*.048, edge = ground+size*.086;
+  const [dark,pale] = paving[chapter];
   c.fillStyle = '#151127';
   c.fillRect(0,back,w,c.canvas.height);
-  c.fillStyle = '#716079';
+  c.fillStyle = pale;
   c.fillRect(0,back,w,size*.125);
   for (let i=left-unit;i<w+unit;i+=unit) {
     const x = (i-w*.5)*.91+w*.5;
     const f = (i-w*.5)*1.12+w*.5;
-    path(c,'#332c49',x,back,x+unit*.9,back,f+unit*1.09,edge,f,edge);
-    path(c,'#514761',x,back,x+unit*.9,back,x+unit*.9-2,back+size*.018,x-3,back+size*.018);
+    path(c,dark,x,back,x+unit*.9,back,f+unit*1.09,edge,f,edge);
+    path(c,pale,x,back,x+unit*.9,back,x+unit*.9-2,back+size*.018,x-3,back+size*.018);
     const mid = f+unit*.57;
     const d = size*.033;
     path(c,color,mid-d,edge+d*1.5,mid,edge+d*.6,mid+d,edge+d*1.5,mid,edge+d*2.4);
-    path(c,'#655370',mid+d,edge+d*1.5,mid+d*4,edge+d,mid+d*9,edge+d*1.5,mid+d*4,edge+d*1.8);
+    path(c,pale,mid+d,edge+d*1.5,mid+d*4,edge+d,mid+d*9,edge+d*1.5,mid+d*4,edge+d*1.8);
   }
   c.fillStyle = '#f4ca91';
   c.fillRect(0,back,w,size*.008);
   c.fillStyle = color;
   c.fillRect(0,edge,w,size*.009);
+}
+
+// These near-side fixtures move faster than the paving. At a standstill
+// they frame the actors at the edges, leaving the weapon and seal clear.
+function roadside(c,w,floor,s,travel,chapter) {
+  const [base,alloy] = paving[chapter];
+  const d = 1-travel/1.0725;
+  for (let i=-2;i<=1;i++) {
+    const x = w*(.092+i*.816+1.67*d);
+    if (x < -.27*s || x > w+.27*s) continue;
+    c.save();
+    c.translate(x,floor+.22*s);
+    c.scale(s,s);
+    if (d>.01) {
+      const blur = .32*min(1,d*7);
+      const tail = c.createLinearGradient(0,0,blur,0);
+      tail.addColorStop(0,alloy+'a0');
+      tail.addColorStop(1,alloy+'00');
+      path(c,tail,0,-.25,blur,-.2,blur,.03,0,.05);
+      path(c,gold+'9f',0,-.185,blur*1.36,-.178,0,-.16);
+    }
+    path(c,night,-.12,.08,-.092,-.13,-.126,-.18,-.126,-.208,0,-.26,
+      .126,-.208,.126,-.18,.092,-.13,.12,.08);
+    path(c,base,-.112,-.187,.112,-.187,.077,-.133,.078,.065,-.078,.065,-.077,-.133);
+    path(c,alloy,-.112,-.207,0,-.254,.112,-.207,0,-.196);
+    path(c,gold,-.112,-.207,0,-.254,0,-.245);
+    path(c,alloy,-.08,-.124,0,-.15,.08,-.124,0,-.138);
+    path(c,alloy,-.054,-.061,0,-.12,.054,-.061,0,.019);
+    path(c,night,-.048,-.061,0,-.108,.048,-.061,0,.004);
+    path(c,ivory,-.03,-.061,0,-.094,.03,-.061,0,-.015);
+    c.restore();
+  }
 }
 
 function crest(c, x, y, r, t, magic, fade) {
@@ -278,38 +317,152 @@ function landmarks(c, w, top, height, index, progress, travel) {
   }
 }
 
-function travel(c,w,h,ms,scene) {
-  const {index,magic} = scene;
+// Acceleration falls smoothly into the landing. The integral of the
+// braking velocity (1-land)^3 over 290ms gives .0725 of a stride track.
+export function trackingShot(w,h,ms,index) {
   const top = min(.17*h,max(.11*h,(h-w*.43)/2));
   const height = h-2*top;
-  const size = min(height*.47,w*.33);
+  const size = min(height*.455,w*.33);
   const floor = top + height*.868;
   const distance = span(ms,910,1910);
   const land = span(ms,1910,2200), slash = span(ms,2200,2640);
   const impact = span(ms,2410,2780);
-  const travel = distance + .072*ease(land);
+  const travel = distance + .0725*(1-(1-land)**4);
   const runWidth = w*.39-size*.14;
   const cycles = max(2,Math.ceil(runWidth/(1.08*size)))+.5;
-  const dx = runWidth*travel;
-  const x = size*.16+dx;
+  const x = size*.16+runWidth*travel;
   const progress = span(ms,865,2680);
-  const target = w*.416 + size*.95 + (1-distance)*w*(w<h ? .38 : .55);
+  const target = w*.416 + size*.95 + (1-smooth(distance))*w*(w<h ? .38 : .55);
   const cy = floor-size*.54;
-  const jump = [0,.31,.12,.45][index%4];
+  const jump = [0,.24,.12,.32][index%4];
   const air = span(ms,1340,1910);
   const lift = size*4*jump*air*(1-air);
+  // A short push as the hero plants their feet. The recoil follows the
+  // seal breaking and damps before the new level is exposed.
+  const zoom = 1+.035*smooth(distance)+.11*smooth(span(ms,1850,2410))
+    -.077*ease(span(ms,2410,2550));
+  return {top,height,size,floor,distance,land,slash,impact,travel,runWidth,cycles,
+    x,progress,target,cy,jump,air,lift,zoom};
+}
+
+// Trace the leap in reverse to avoid retaining earlier frames. At the
+// landing, the loose ends of each trail catch up with the hero.
+function wake(c,hero,shot) {
+  const {x,size,floor,jump,distance,land,progress} = shot;
+  if (land===1 || !distance) return;
+  const fade = 1-smooth(land);
+  c.save();
+  c.translate(x,floor);
+  c.scale(size,size);
+  c.globalAlpha = fade*.91;
+  const spell = hero.id==='arcanist', bow = hero.id==='ranger';
+  const width = spell ? .012 : bow ? .019 : .032;
+  const length = min(1,distance*3)*(.06+1.37*fade);
+  const phase = progress*tau*3.4;
+  for (let i=-1;i<=1;i++) {
+    c.beginPath();
+    for (let side=-1;side<=1;side+=2) {
+      for (let j=0;j<=18;j++) {
+        const t = side===-1 ? j/18 : 1-j/18;
+        const air = span(910+1000*distance-365*t*fade,1340,1910);
+        const offset = spell ? sin(phase-6*t+i*tau/3)*.135 :
+          bow ? i*.21*sin(t*4-.5)+.09*sin(phase-4*t) : i*.097+.04*sin(phase*1.4-10*t+i);
+        const py = -.53-4*jump*air*(1-air)+offset+t*.07;
+        c.lineTo(-t*length,py+side*width*(1-t));
+      }
+    }
+    const tint = c.createLinearGradient(0,0,-length,0);
+    tint.addColorStop(0,ivory);
+    tint.addColorStop(.47,i ? hero.deep : hero.color);
+    tint.addColorStop(1,hero.deep+'00');
+    c.fillStyle = tint;
+    c.fill();
+  }
+  c.restore();
+}
+
+function release(c,hero,x,y,size,t) {
+  const r = ease(t)*size;
+  c.save();
+  c.translate(x,y);
+  c.globalAlpha = 1-t;
+  c.scale(r,r);
+  c.rotate(t*.32);
+  if (hero.id==='vanguard') {
+    for(let i=0;i<2;i++) {
+      c.rotate(i ? 1.16 : -.58);
+      path(c,hero.deep,0,-1.38,.075,-.09,0,1.42,-.075,.09);
+      path(c,ivory,0,-1.68,.035,-.13,0,1.53,-.035,.09);
+    }
+  } else if (hero.id==='arcanist') {
+    c.strokeStyle = hero.color;
+    c.lineWidth = .018;
+    c.beginPath();
+    for(let i=0;i<=8;i++) c.lineTo(.87*sin(i*tau*3/8),.87*cos(i*tau*3/8));
+    c.stroke();
+    for(let i=0;i<8;i++) {
+      c.rotate(tau/8);
+      path(c,ivory,0,.68,.07,.87,0,1.12,-.07,.87);
+    }
+  } else {
+    for(let i=-2;i<=2;i++) projectile(c,hero.id,hero.color,t,.32,i*.48);
+  }
+  c.restore();
+}
+
+// An eight-stop chapter path occupies the negative space between the
+// lobby and skip buttons. It follows the destination, even on replays.
+function waypoint(c,w,h,bar,index,ms,hero) {
+  const stop = index%8;
+  const gap = min(w*.043,bar*.63);
+  const r = gap*.119;
+  const arrive = smooth(span(ms,1270,2360));
+  const glow = sin(PI*span(ms,2320,2720));
+  const x = (stop-1+arrive)*gap;
+  c.save();
+  c.translate(w*.5-gap*3.5,h-bar*.5);
+  c.globalAlpha = smooth(span(ms,1050,1340));
+  c.fillStyle = '#5a4254';
+  c.fillRect(-gap,-1,gap*9,2);
+  c.fillStyle = gold;
+  c.fillRect(-gap,-1,gap+x,2);
+  for (let i=0;i<8;i++) {
+    const mark = i*gap;
+    const near = i===stop;
+    const d = near ? r*1.5 : r;
+    path(c,near ? ivory : i<stop ? gold : '#7d667d',
+      mark-d,0,mark,-d,mark+d,0,mark,d);
+    path(c,i<stop ? '#ffc23c' : night,mark-d*.66,0,mark,-d*.66,mark+d*.66,0,mark,d*.66);
+  }
+  c.globalAlpha *= .72+.28*glow;
+  beam(c,x,0,r*(3+3*glow),hero.color);
+  const d = r*(1.1+.6*glow);
+  path(c,ivory,x-d*1.6,0,x-d*.36,-d*.36,x,-d*1.6,x+d*.36,-d*.36,
+    x+d*1.6,0,x+d*.36,d*.36,x,d*1.6,x-d*.36,d*.36);
+  c.restore();
+}
+
+function travel(c,w,h,ms,scene) {
+  const {index,magic} = scene;
+  const hero = heroFor(scene.hero);
+  const shot = trackingShot(w,h,ms,index);
+  const {top,height,size,floor,distance,land,slash,impact,travel,runWidth,cycles,
+    x,progress,target,cy,lift,zoom} = shot;
   c.fillStyle = night;
   c.fillRect(0,0,w,h);
   c.save();
   c.beginPath();
   c.rect(0,top,w,height);
   c.clip();
+  c.translate(w*.5*(1-zoom),(floor-size*.43)*(1-zoom));
+  c.scale(zoom,zoom);
   if (scene.image === undefined) {
     scene.image = route?.ready && route.sheet===Math.floor(index/32) ? route.image : null;
   }
   horizon(c,w,top,height,index,travel*.8+progress*.2,scene.image,magic.color);
+  procession(c,w,floor,size,index,progress,travel);
   landmarks(c,w,top,height,index,progress,travel);
-  bridge(c,w,floor,size,travel*(cycles*size*1.08-runWidth),magic.accent);
+  bridge(c,w,floor,size,travel*(cycles*size*1.08-runWidth),magic.accent,Math.floor(index/8));
   c.globalAlpha = .58;
   c.fillStyle = '#100923';
   c.beginPath();
@@ -323,7 +476,7 @@ function travel(c,w,h,ms,scene) {
     const d = size*(.005+.007*frac(i*.445));
     path(c,i%3 ? ivory : magic.color,px,py,px+d*(2+(1-land)*(i%10)),py-d*.4,px,py-d,px-d*1.5,py-d*.5);
   }
-  if (distance > .23 && !impact) crest(c,target,cy,size*.323,progress,magic,1);
+  if (distance > .23 && !impact) crest(c,target,cy,size*.323,progress,magic,smooth(span(distance,.23,.42)));
   const feet = floor-lift;
   if (!land && lift<size*.04) {
     for (let j=1;j<=12;j++) {
@@ -335,7 +488,10 @@ function travel(c,w,h,ms,scene) {
     }
   }
   sparks(c,x,floor,size*.35,land,magic.color);
-  const hero = heroFor(scene.hero);
+  wake(c,hero,shot);
+  // The panorama is deliberately pixelated. The higher resolution combat
+  // cells need filtering on small displays to prevent shimmering outlines.
+  c.imageSmoothingEnabled = true;
   drawHero(c,hero.id,{x,y:feet,height:size,stride:distance*cycles,
     pose: distance<1 ? 'run' : land<1 ? 'land' : 'slash', t:land<1 ? land : slash});
   if (hero.id==='vanguard' && slash>.29 && slash<.82) {
@@ -361,13 +517,16 @@ function travel(c,w,h,ms,scene) {
     c.restore();
   }
   if (impact) {
+    release(c,hero,target,cy,size,impact);
     sparks(c,target,cy,size*1.24,impact,magic.color);
     c.globalAlpha = (1-impact)**2;
     beam(c,target,cy,size*1.6,ivory);
     c.globalAlpha = 1;
   }
+  roadside(c,w,floor,size,travel,Math.floor(index/8));
   c.restore();
   const bar = min(h*.095,w*.12);
+  waypoint(c,w,h,top,index,ms,hero);
   c.fillStyle = gold;
   c.fillRect(0,top-1,w,1);
   c.fillRect(0,h-top,w,1);
