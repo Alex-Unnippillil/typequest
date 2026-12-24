@@ -1,4 +1,5 @@
 import { sprites, islands } from './frames.js';
+import { stageSheet } from './preload.js';
 
 // Crisp static artwork, independent from the animated FX canvas. Ground and
 // actor anchors are shared across all viewport sizes, including portrait.
@@ -6,28 +7,21 @@ const tau = Math.PI * 2;
 export function paintArena(canvas) {
   const ctx = canvas.getContext('2d');
   const root = canvas.parentElement;
-  const cache = new Map();
+  let portrait, platform;
   let current = -1, chapter, magic, phase = 0, clear = false;
   let lastStamp = '';
 
-  function atlas(kind) {
-    const key = kind + '-' + chapter;
-    if (cache.has(key)) return cache.get(key);
-    const image = new Image();
-    image.decoding = 'async';
-    image.fetchPriority = 'high';
-    image.onload = render;
-    image.onerror = () => {
-      // Retrying an older request must never evict the current chapter.
-      if (cache.get(key) !== image) return;
-      cache.delete(key);
-      if (key !== kind + '-' + chapter) return;
-      root.dataset.missing = 'true';
-    };
-    image.src = new URL('./assets/' + key + '.webp', import.meta.url);
-    cache.set(key, image);
-    if (cache.size > 4) cache.delete(cache.keys().next().value);
-    return image;
+  function atlas(kind, previous) {
+    const entry = stageSheet(kind, current);
+    if (entry !== previous && !entry.loaded) {
+      entry.ready.then(ok => {
+        // The player can skip, retry or choose another stage while loading.
+        if (entry !== portrait && entry !== platform) return;
+        if (!ok) root.dataset.missing = 'true';
+        render();
+      });
+    }
+    return entry;
   }
 
   function ward(cx, cy, r) {
@@ -86,10 +80,10 @@ export function paintArena(canvas) {
 
   function render() {
     if (!ctx || current < 0) return;
-    const hero = atlas('boss'), land = atlas('land');
+    const hero = portrait.image, land = platform.image;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
-    const stamp = [width,height,current,phase,clear,hero.naturalWidth,land.naturalWidth].join(':');
+    const stamp = [width,height,current,phase,clear,portrait.loaded,platform.loaded].join(':');
     if (stamp === lastStamp) return;
     lastStamp = stamp;
     const dpr = Math.min(2,window.devicePixelRatio || 1);
@@ -104,7 +98,7 @@ export function paintArena(canvas) {
     const r = Math.min(height * (compact ? .237 : .286), width * .41);
     ward(x,height*(compact ? .488 : .44),r);
 
-    if (land.naturalWidth) {
+    if (platform.loaded) {
       const [sx,sy,sw,sh,surface] = islands[current];
       const w = Math.min(width * 1.04, height * .91);
       const scale = w/sw;
@@ -121,7 +115,7 @@ export function paintArena(canvas) {
     ctx.fillRect(-1,-1,2,2);
     ctx.restore();
 
-    if (hero.naturalWidth) {
+    if (portrait.loaded) {
       const [sx,sy,sw,sh] = sprites[current];
       const scale = Math.min(height*(compact ? .475 : .555)/sh,width*.83/sw);
       const w = sw*scale, h = sh*scale;
@@ -129,7 +123,7 @@ export function paintArena(canvas) {
       ctx.shadowBlur = Math.max(2,r*.035);
       ctx.drawImage(hero,sx,sy,sw,sh,x-w/2,foot-h,w,h);
     }
-    canvas.dataset.ready = String(!!(hero.naturalWidth && land.naturalWidth));
+    canvas.dataset.ready = String(portrait.loaded && platform.loaded);
   }
 
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(render).observe(canvas);
@@ -143,6 +137,9 @@ export function paintArena(canvas) {
       clear = false;
       delete root.dataset.missing;
       canvas.dataset.stage = index + 1;
+      portrait = atlas('boss',portrait);
+      platform = atlas('land',platform);
+      canvas.dataset.ready = String(portrait.loaded && platform.loaded);
       render();
     },
     phase(next,defeated) {

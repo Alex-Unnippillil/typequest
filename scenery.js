@@ -1,3 +1,5 @@
+import { stageSheet, worldSheet } from './preload.js';
+
 // Reading order within each sheet, with the weather and spell palette for each stop.
 const places = [
   ['Rome at Sunset', 'embers', '#ffb354', '#ffeda0'],
@@ -94,7 +96,7 @@ export function createScenery(canvas, backdrop) {
   const context = canvas.getContext('2d');
   let current = -1, magic;
   let sheet = -1;
-  let image;
+  let artwork;
   let drawn = '';
   let activeTheme = '';
 
@@ -102,7 +104,7 @@ export function createScenery(canvas, backdrop) {
     const w = canvas.clientWidth;
     const h = canvas.clientHeight;
     if (!w || !h || current < 0) return;
-    const loaded = image.complete && image.naturalWidth > 0;
+    const {image, loaded} = artwork;
     const geometry = [current, w, h].join('/');
     const stamp = geometry + '/' + loaded;
     if (drawn === stamp) return;
@@ -135,6 +137,8 @@ export function createScenery(canvas, backdrop) {
       canvas.height = sh * zoom;
       context.imageSmoothingEnabled = false;
       context.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
+    } else {
+      context?.clearRect(0, 0, canvas.width, canvas.height);
     }
 
     // Loading a sheet should not erase spells fired while it was in transit.
@@ -151,16 +155,13 @@ export function createScenery(canvas, backdrop) {
     magic = spells;
     if (current === index) backdrop.reset();
     current = index;
-    const next = index < 8 ? Math.floor(index / 4) : 1 + Math.floor(index / 8);
-    if (sheet !== next || (image.complete && !image.naturalWidth)) {
-      sheet = next;
-      if (image) image.onload = image.onerror = null;
-      image = new Image();
-      image.decoding = 'async';
-      image.fetchPriority = 'high';
-      image.onload = render;
-      image.onerror = () => context?.clearRect(0, 0, canvas.width, canvas.height);
-      image.src = new URL('./assets/world-' + next + '.webp', import.meta.url);
+    sheet = worldSheet(index);
+    const entry = stageSheet('world',index);
+    if (artwork !== entry) {
+      artwork = entry;
+      if (!entry.loaded) entry.ready.then(() => {
+        if (entry === artwork) render();
+      });
     }
     render();
   }
