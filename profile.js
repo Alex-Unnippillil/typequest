@@ -23,14 +23,36 @@ export function saveProfile(data) {
   }
 }
 
-export function record(data, result, level, total, mode, won) {
-  const xp = reward(result);
+// One rotation for everyone, independent of timezone. A stride of 17 visits
+// every passage in the 64-level catalog before the sequence repeats.
+export function dailyQuest(total, time = Date.now()) {
+  const day = Math.floor(time / 86400000);
+  return { day, level: (day * 17 + 7) % total };
+}
+
+export function resumeCampaign(data, total) {
+  // A previously completed final level can now lead into new content.
+  const previous = data.unlocked;
+  if (previous < total - 1 && data.best[previous]) {
+    data.unlocked++;
+    if (data.level === previous) data.level++;
+  }
+}
+
+export function record(data, result, level, total, mode, won, dailyDay) {
+  const bonus = mode === 'daily' && Number.isInteger(dailyDay) &&
+    (data.daily?.day ?? -1) < dailyDay ? 100 : 0;
+  if (bonus) data.daily = {
+    day: dailyDay,
+    streak: data.daily?.day === dailyDay - 1 ? data.daily.streak + 1 : 1,
+  };
+  const xp = reward(result) + bonus;
   const rating = stars(result.accuracy);
   data.xp += xp;
   data.plays++;
   if (mode === 'coop') data.team++;
   if (won && mode === 'versus') data.wins++;
-  // Short co-op halves earn XP but never overwrite full-passage records.
+  // Co-op sections earn XP but never overwrite full-passage records.
   const previous = data.best[level];
   const personalBest = mode !== 'coop' && !!previous && result.wpm > previous.wpm;
   if (mode !== 'coop') {
@@ -46,5 +68,5 @@ export function record(data, result, level, total, mode, won) {
   }
   data.history = [{ wpm: result.wpm, accuracy: result.accuracy, level, mode }, ...data.history].slice(0, 20);
   const saved = saveProfile(data);
-  return { xp, rating, personalBest, saved };
+  return { xp, bonus, rating, personalBest, saved };
 }
