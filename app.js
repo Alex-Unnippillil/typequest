@@ -7,6 +7,9 @@ import { createScenery, worldName } from './scenery.js';
 import { createBattleView, encounters } from './encounters.js';
 import { sprites } from './frames.js';
 import { Match } from './matches.js';
+import { warmStage } from './preload.js';
+import { warmRoute } from './journey.js';
+import { createInterlude } from './interlude.js';
 
 const $ = selector => document.querySelector(selector);
 const profile = loadProfile();
@@ -32,6 +35,51 @@ const scenery = createScenery($('#art'), backdrop);
 const battle = createBattleView(backdrop,motion);
 let resultsScreen, quest, pulseAnimation;
 const q = () => quotes[level];
+const cinema = createInterlude($('#interlude'));
+const scenesOn = () => profile.cutscenes && motion();
+let previousRun, transition, enterTimer;
+
+function dismissEntrance() {
+  clearTimeout(enterTimer);
+  $('#entrance').hidden = true;
+}
+function entrance() {
+  if (!scenesOn() || panel.open || run.correct || run.errors) return;
+  $('#entrance').hidden = false;
+  enterTimer = setTimeout(dismissEntrance, 960);
+}
+
+function advance(saved, fromResults = false) {
+  const index = saved.index + 1;
+  if (panel.open) hide();
+  $('#announcer').textContent = saved.title + ' ' + saved.stats + '. Level ' +
+    (index+1) + ', ' + quotes[index].author + '.';
+  cinema.play({
+    ...saved, index, chapter:chapterNames[Math.floor(index/8)], world:worldName(index),
+    author:quotes[index].author, magic:encounters[index],
+    party:!!match, host:!!match?.host,
+    prepare: match ? null : () => begin(index,null,null,saved),
+    enter: entrance,
+  },scenesOn(),fromResults);
+}
+
+function skip() {
+  cinema.skip();
+  if (!match) focusGame();
+}
+
+function previewNext() {
+  if (quest || level + 1 >= quotes.length || (match && !match.continuous)) return;
+  warmStage(level+1);
+  if (scenesOn()) warmRoute(level+1);
+}
+
+prefersStill.addEventListener('change', () => {
+  if (!motion()) {
+    dismissEntrance();
+    if (cinema.active) cinema.skip();
+  }
+});
 
 function notify(text) {
   clearTimeout(noticeTimer);
@@ -127,7 +175,19 @@ function revealCaret() {
     quote.scrollTop += top - (quote.clientHeight > 2.5 * el.offsetHeight ? el.offsetHeight : 0);
   }
 }
-function begin(i, start = null, challenge = null) {
+function begin(i, start = null, challenge = null, recap = null) {
+  if (!recap) cinema.cancel();
+  dismissEntrance();
+  previousRun = recap;
+  transition = null;
+  const resultButton = $('#recap');
+  resultButton.hidden = !recap;
+  if (recap) {
+    resultButton.innerHTML = goldStars(recap.rating) + '<span>' + recap.data.wpm + ' WPM · ' + recap.data.accuracy +
+      '%</span><b>Results ' + icon('caret-right') + '</b>';
+    resultButton.title = quotes[recap.index].author + ' · ' + recap.stats;
+    resultButton.setAttribute('aria-label', 'Previous results for ' + resultButton.title);
+  }
   quest = challenge;
   pauseAt = null;
   level = i;
@@ -168,6 +228,8 @@ function begin(i, start = null, challenge = null) {
   refresh();
   if (touch && (document.activeElement === input || match)) focusGame();
   else if (!touch) window.scrollTo({ top: 0, behavior: 'instant' });
+  if (!recap) entrance();
+  if (match?.continuous) previewNext();
 }
 function paintRace(remote = true) {
   if (!match) return;
@@ -236,12 +298,21 @@ function burst(el, count, big = false) {
   }
 }
 function press(key) {
+  if (cinema.active) {
+    if (match) return;
+    if (key === ' ') return skip();
+    const first = quotes[cinema.active.index].text[0];
+    if (key !== first && (profile.exact || first.toLowerCase() !== key.toLowerCase())) return;
+    skip();
+  }
   if (panel.open || state === 'done' || match?.mine || (match && match.state !== 'playing')) return;
   const now = performance.now();
   if (state === 'countdown') {
     if (now < run.start) return;
     refresh();
   }
+  dismissEntrance();
+  if (state === 'idle') previewNext();
   const el = letters[run.correct];
   const result = run.press(key, now, !match && profile.exact);
   if (!result) return;
@@ -295,7 +366,6 @@ function goldStars(count) {
 }
 function finish(data, players = []) {
   state = 'done';
-  input.blur();
   document.body.classList.remove('playing');
   const mode = match?.mode || (quest ? quest.pace ? 'challenge' : 'daily' : 'solo');
   const party = players.length > 1;
@@ -341,15 +411,30 @@ function finish(data, players = []) {
   // Keep the board optional and off the input path. Only complete solo runs qualify.
   if (!match) rememberRun(data);
   const share = !match && canRank(level, data) ? button('submit','Share ' + data.wpm + ' WPM on leaderboard','trophy','post') : '';
-  resultsScreen = [title,
-    '<div id="boss-win">' + icon('shield-star-duotone') + encounters[level].title + ' defeated</div>' +
+  const details = '<div id="boss-win">' + icon('shield-star-duotone') + encounters[level].title + ' defeated</div>' +
     '<div class="awards">' + goldStars(result.rating) + '<b>+' + result.xp + ' XP</b>' +
     (result.personalBest ? '<b>New best!</b>' : '') + '</div>' + progress +
     scoreGrid([[data.wpm,'WPM'],[data.accuracy+'%','Accuracy'],[data.longest,'Best streak'],[(data.elapsed/1000).toFixed(1)+'s','Time']]) +
     other + (mode === 'coop' ? '<blockquote>“' + q().text + '”</blockquote>' : '') +
     '<div class="history-note"><b>' + q().author + ' · ' + q().year + '</b>' + aboutText() + '</div>' +
     (!result.saved ? '<p>Storage is unavailable. Progress lasts until you reload.</p>' : '') +
-    share + controls + follow + actions];
+    share;
+  resultsScreen = [title,details + controls + follow + actions];
+  const more = !quest && !last && (!match || match.advancing);
+  if (more) {
+    const verdict = party ? (mode === 'coop' ? 'TEAM CLEAR!' : won ? 'YOU WIN!' :
+      tied ? 'TIE!' : 'FINISH!') : complete ? 'CHAPTER CLEAR!' : data.errors ? 'VICTORY!' : 'PERFECT!';
+    const stats = data.wpm + ' WPM   ·   ' + data.accuracy + '%   ·   +' + result.xp + ' XP';
+    const recapControls = '<div class="buttons">' + button('replay','Retry','arrow-clockwise','secondary') +
+      button('close','Continue','arrow-right','primary') + '</div>';
+    transition = {index:level, title, verdict, stats, rating:result.rating, data,
+      screen:[title,details + recapControls + actions]};
+    if (match || profile.autoNext) {
+      advance(transition);
+      return;
+    }
+  }
+  input.blur();
   show('results', ...resultsScreen);
   burst($('.stars'), 38, true);
 }
@@ -420,12 +505,14 @@ function settings() {
   const option = (id,title,sub) => '<label class="setting"><span>' + title + '<small>' + sub + '</small></span><input type="checkbox" data-setting="' +
     id + '"' + (profile[id] ? ' checked' : '') + '></label>';
   show('settings','Settings', option('sound','Sound effects','Keystrokes, streaks and finish cues') +
-    option('motion','Animations','Spells, weather and key flashes') +
+    option('autoNext','Auto-advance','Go straight to the next campaign boss. Open Results to retry.') +
+    option('cutscenes','Battle cutscenes','Show the knight’s journey and boss entrances.') +
+    option('motion','Animations','Spells, weather, cutscenes and key flashes') +
     option('exact','Match capitals','Campaign only. Use Shift for uppercase letters.') +
     option('pacer','Race your best','A violet flag follows your best pace on replays.') +
     '<div class="guide"><h3>How to play</h3><p>Every correct key removes one boss HP, including spaces and punctuation. A missed key triggers a counterspell and resets your streak. Type the highlighted character to keep going.</p>' +
     '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Every ten keys in your longest streak add 5 bonus XP. Speed is measured in five-character words per minute.</p>' +
-    '<p>Press Esc to restart a solo run. Press Enter on the results screen to continue.</p></div>' +
+    '<p>Type the next opening letter to skip a cutscene and start the clock. Enter or Space skips without starting. Esc restarts a solo run during play.</p></div>' +
     button('close','Back to game',null,'primary full'));
 }
 function playerField() {
@@ -450,6 +537,8 @@ function multiplayer() {
   $('#nickname').value = profile.nickname || '';
 }
 function lobby(reason = '') {
+  if (match.advancing) return;
+  cinema.cancel();
   const { host, players, mode, maxPlayers, countdown, index } = match;
   const count = players.length;
   const sync = match.state === 'sync';
@@ -464,8 +553,10 @@ function lobby(reason = '') {
     config('mode','Mode',[['versus','Versus'],['coop','Co-op']],mode) +
     config('maxPlayers','Party size',[1,2,3,4].filter(n => n >= count).map(n => [n,n]),maxPlayers) +
     config('countdownTime','Countdown',[0,3,5,10].map(n => [n,n ? n+' sec' : 'Off']),countdown) + '</div>' +
-    '<label class="level-select">Passage' + chooseLevel(match.level,'partyLevel') + '</label>' :
-    '<p class="dim">Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author + ' · ' + (countdown ? countdown + 's countdown' : 'Instant start') + '</p>';
+    '<label class="level-select">Passage' + chooseLevel(match.level,'partyLevel') + '</label>' +
+    '<label class="setting"><span>Continuous rounds<small>Start the next boss together after every finish.</small></span>' +
+    '<input type="checkbox" id="continuous"' + (match.continuous ? ' checked' : '') + '></label>' :
+    '<p class="dim">Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author + ' · ' + (countdown ? countdown + 's countdown' : 'Instant start') + (match.continuous ? ' · Continuous rounds' : '') + '</p>';
   const invite = host && !sync && maxPlayers > 1 ? '<div class="invite"><input id="link" readonly aria-label="Invite link">' +
     button('copy','Copy invite','copy','secondary') + (navigator.share ? '<button class="tool" data-action="share" aria-label="Share invite">' + icon('share-network') + '</button>' : '') + '</div>' : '';
   const keep = modal === 'lobby' && document.activeElement?.id;
@@ -495,6 +586,7 @@ function connect(id, i, usePeer = peer) {
   show('joining',id ? 'Joining room' : 'Creating room','<p class="dim">Connecting…</p>' + button('leave','Cancel',null,'secondary full'));
   match = new Match({id, name:profile.nickname, mode:selection, level:i, peer:usePeer, ui:{
     error(reason) {
+      cinema.cancel();
       const completed = modal === 'results';
       match = null;
       if (completed) {
@@ -537,6 +629,11 @@ async function copyLink(btn) {
   btn.innerHTML = icon('check') + 'Copied';
 }
 function act(action, el) {
+  if (action === 'skip') return skip();
+  if (cinema.active) {
+    if (match && action !== 'lobby') return;
+    if (!match) skip();
+  }
   if (match && action === 'restart' && match.host) {
     show('confirm','Return to the lobby?', '<p>End this round and keep the party together. The clock is still running.</p>' +
       '<div class="buttons">' + button('lobby','End round',null,'secondary') + button('close','Keep playing',null,'primary') + '</div>');
@@ -554,6 +651,8 @@ function act(action, el) {
   }
   switch (action) {
     case 'close': closeView(); break;
+    case 'recap': if (previousRun && !match) show('recap',...previousRun.screen); break;
+    case 'replay': if (previousRun && !match) { begin(previousRun.index); playSound('start'); } break;
     case 'focus': focusGame(); break;
     case 'sound':
       profile.sound = !profile.sound;
@@ -578,7 +677,8 @@ function act(action, el) {
       button('close','Back to game',null,'primary full')); break;
     case 'next': case 'retry': {
       const i = level + Number(action === 'next');
-      if (match) { match.reset(i); match.start(); }
+      if (match) { if (match.reset(i)) match.start(); }
+      else if (action === 'next' && transition) return advance(transition,true);
       else begin(i,null,action === 'retry' ? quest : null);
       playSound('start');
       break;
@@ -621,6 +721,7 @@ panel.addEventListener('click',event => {
   if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeView();
 });
 panel.addEventListener('change', event => {
+  if (match?.host && event.target.id === 'continuous') return match.configure({continuous:event.target.checked});
   if (event.target.id === 'direct') { peer = event.target.checked; return; }
   if (event.target.id === 'pick') {
     panel.querySelector('.opponent').outerHTML = opponent(Number(event.target.value));
@@ -649,6 +750,12 @@ window.addEventListener('keydown',event => {
     }
     return;
   }
+  if (cinema.active && ['Escape','Enter',' '].includes(event.key)) {
+    if (event.target.closest('[data-action="lobby"]') && event.key !== 'Escape') return;
+    event.preventDefault();
+    if (!event.repeat) skip();
+    return;
+  }
   if (event.key === 'Escape') {
     if (!match && !event.repeat) act('restart');
     return;
@@ -673,6 +780,7 @@ function checkInvite() {
   const params = new URLSearchParams(location.hash.slice(1));
   const id = params.get('room');
   if (!id || match) return;
+  if (cinema.active) cinema.skip();
   history.replaceState(null,'',location.pathname + location.search);
   if (!/^[0-9a-f]{32}$/.test(id)) return notify('This invite is invalid.');
   show('invitePrompt','Join a friend?', '<p>Join a private party of up to four players. Only accept invites from people you trust. A direct connection may share your IP address with the host.</p>' + playerField() +
@@ -773,8 +881,10 @@ async function publish(btn) {
     saveProfile(profile);
     if (candidate === pending) {
       candidate = null;
-      if (resultsScreen && !match) resultsScreen[1] = resultsScreen[1].replace(/<button class="post"[^>]*>.*?<\/button>/, '');
-      if (modal === 'results') panel.querySelector('.post')?.remove();
+      for (const screen of [resultsScreen,previousRun?.screen,transition?.screen]) {
+        if (screen && !match) screen[1] = screen[1].replace(/<button class="post"[^>]*>.*?<\/button>/, '');
+      }
+      if (modal === 'results' || modal === 'recap') panel.querySelector('.post')?.remove();
     }
     if (modal === 'publish' && status.isConnected) leaderboard(pending.level,'Your best shared run is on the board.');
   } catch {
@@ -791,4 +901,3 @@ checkInvite();
 setInterval(() => {
   if (state === 'countdown' || (state === 'typing' && pauseAt == null && run.end == null)) refresh();
 },100);
-

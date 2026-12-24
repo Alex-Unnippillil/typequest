@@ -11,6 +11,7 @@
   <link rel="preload" href="./assets/mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <link rel="stylesheet" href="./battle.css">
+  <link rel="stylesheet" href="./cinema.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -44,6 +45,7 @@
           <b></b><span id="boss-phase" aria-hidden="true"><span id="phase-text"></span></span><span class="bar-cap"></span>
         </div>
       </div>
+      <div id="entrance" hidden aria-hidden="true"><i></i><b>VS</b><i></i></div>
       <div id="spell" aria-hidden="true" hidden></div>
     </div>
     <div id="stage">
@@ -71,12 +73,20 @@
       <div class="actions">
         <button class="subtle" data-action="map" id="map"><i data-i="map-trifold"></i>Level map</button>
         <button class="hint" data-action="focus" id="hint"><i data-i="keyboard"></i><span>Start typing to begin</span></button>
+        <button id="recap" data-action="recap" hidden></button>
         <button class="subtle" data-action="restart" id="restart"><i data-i="arrow-clockwise"></i>Restart <kbd>Esc</kbd></button>
       </div>
     </div>
     <noscript>Enable JavaScript to play TypeQuest.</noscript>
   </main>
   <dialog id="panel" aria-labelledby="panel-title"></dialog>
+  <aside id="interlude" aria-label="Between battles" hidden>
+    <canvas aria-hidden="true" hidden></canvas>
+    <div class="waiting" hidden><strong></strong><span></span><small></small></div>
+    <button data-action="lobby" hidden><i data-i="users"></i>Lobby</button>
+    <button data-action="skip">Skip <kbd>Enter</kbd><i data-i="caret-right"></i></button>
+  </aside>
+  <div id="announcer" class="sr" role="status" aria-atomic="true"></div>
   <div id="notice" role="status"></div>
   <div id="fx" aria-hidden="true"></div>
 </body>
