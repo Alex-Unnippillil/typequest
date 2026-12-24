@@ -1,4 +1,5 @@
 import { reward, stars } from './engine.js';
+import { runeXP } from './runes.js';
 
 const key = 'typequest-v1';
 const fresh = () => ({
@@ -40,14 +41,14 @@ export function resumeCampaign(data, total) {
   }
 }
 
-export function record(data, result, level, total, mode, won, dailyDay) {
+export function record(data, result, level, total, mode, won, dailyDay, earned = 0) {
   const bonus = mode === 'daily' && Number.isInteger(dailyDay) &&
     (data.daily?.day ?? -1) < dailyDay ? 100 : 0;
   if (bonus) data.daily = {
     day: dailyDay,
     streak: data.daily?.day === dailyDay - 1 ? data.daily.streak + 1 : 1,
   };
-  const xp = reward(result) + bonus;
+  const xp = reward(result) + bonus + earned * runeXP;
   const rating = stars(result.accuracy);
   data.xp += xp;
   data.plays++;
@@ -59,6 +60,7 @@ export function record(data, result, level, total, mode, won, dailyDay) {
   if (mode !== 'coop') {
     data.best[level] = {
       stars: Math.max(rating, previous?.stars ?? 0),
+      runes: Math.max(earned, previous?.runes ?? 0),
       wpm: Math.max(result.wpm, previous?.wpm ?? 0),
       streak: Math.max(result.longest, previous?.streak ?? 0),
     };
