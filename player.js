@@ -47,10 +47,11 @@ export function createPlayer(ground, actor, motion) {
     if (!width || !height) return;
     const dpr = Math.min(devicePixelRatio || 1,2,1200/width);
     for (const layer of [ground,actor]) {
-      layer.width = Math.round(width*dpr);
-      layer.height = Math.round(height*dpr);
+      if (layer.width !== Math.round(width*dpr)) layer.width = Math.round(width*dpr);
+      if (layer.height !== Math.round(height*dpr)) layer.height = Math.round(height*dpr);
       layer.getContext('2d').setTransform(dpr,0,0,dpr,0,0);
     }
+    base.clearRect(0,0,width,height);
     rig = heroPlacement(w,height,hero.id);
     const {x,y,height:s} = rig;
     const light = base.createRadialGradient(x,y-s*.5,0,x,y-s*.5,s*.79);

@@ -34,7 +34,7 @@ let run, letters, match, pauseAt, noticeTimer;
 let peer = !crypto.subtle;
 let selection = 'versus', state = 'idle', modal = '';
 const player = createPlayer($('#ground'),$('#actor'),motion);
-const surge = createSurge($('#surge'),() => motion() && !panel.open);
+const surge = createSurge($('#surge'),() => motion() && profile.particles && !panel.open);
 const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player);
 const scenery = createScenery($('#art'), backdrop);
 const battle = createBattleView(backdrop,motion,player);
@@ -146,6 +146,7 @@ function hide() {
   modal = '';
   panel.close();
   panel.replaceChildren();
+  layout = null;
   backdrop.refresh();
   if (run?.start === null) normalHint();
   if (!touch) focusGame();
@@ -173,7 +174,9 @@ function normalHint() {
   else if (run.streak >= 10) hint(run.streak + ' key streak · +' + Math.floor(run.longest / 10) * 5 + ' bonus XP', 'fire-fill');
   else hint(run.errors + (run.errors === 1 ? ' mistake' : ' mistakes'), run.errors ? 'target' : 'check-circle');
 }
+let layout;
 function drawText() {
+  layout = null;
   quote.replaceChildren();
   quote.classList.toggle('long', run.text.length > 92);
   $('#passage').textContent = run.text;
@@ -193,13 +196,35 @@ function drawText() {
   letters[0].classList.add('current');
   quote.scrollTop = 0;
 }
-function revealCaret() {
-  const el = letters[run.correct];
-  if (!el || quote.scrollHeight <= quote.clientHeight) return;
-  const top = el.getBoundingClientRect().top - quote.getBoundingClientRect().top;
-  if (top + el.offsetHeight > quote.clientHeight + 1 || top < -1) {
-    quote.scrollTop += top - (quote.clientHeight > 2.5 * el.offsetHeight ? el.offsetHeight : 0);
+// The passage is typeset once. Reuse its geometry until the viewport, font
+// or content changes. Reading layout after every hit forces the browser to
+// resolve all the pending animations in the middle of a fast burst of keys.
+function measure() {
+  if (!layout) {
+    const top = quote.getBoundingClientRect().top;
+    const scroll = quote.scrollTop;
+    const height = quote.clientHeight;
+    const boxes = letters.map(el => {
+      const r = el.getBoundingClientRect();
+      return {x:r.left+r.width*.5, y:r.top-top+scroll, h:r.height};
+    });
+    layout = {top, scroll, height, boxes, max:quote.scrollHeight-height};
   }
+  return layout;
+}
+function revealCaret() {
+  if (!letters?.[run.correct]) return;
+  const page = measure();
+  if (page.max <= 0) return;
+  const {y,h} = page.boxes[run.correct];
+  if (y+h > page.scroll+page.height+1 || y < page.scroll-1) {
+    page.scroll = Math.min(page.max,Math.max(0,Math.round(y-(page.height > 2.5*h ? h : 0))));
+    quote.scrollTop = page.scroll;
+  }
+}
+function reflow() {
+  layout = null;
+  revealCaret();
 }
 function heroStyle(hero) {
   return '--tint:' + hero.color + ';--fire:' + hero.deep + ';--portrait:' +
@@ -217,7 +242,8 @@ function heroMenu() {
       '</b><span>' + hero.description + '</span></span></button>';
   }).join('');
   show('heroes','Choose your hero',
-    '<div class="roster">' + cards + '</div><p class="roster-tip">Choose a hero to play. Switch in the Heroes menu during solo play.</p>');
+    '<div class="roster">' + cards + '</div><p class="roster-tip">' +
+    (profile.hero ? 'You keep your progress and streak when you switch.' : 'You can switch heroes during solo play.') + '</p>');
   panel.querySelector('[data-hero="' + player.hero.id + '"]').focus({preventScroll:true});
 }
 function equip(id) {
@@ -237,10 +263,13 @@ function equip(id) {
 }
 function setHero(hero) {
   player.equip(hero.id);
-  document.body.style.cssText = heroStyle(hero);
+  document.body.style.setProperty('--tint',hero.color);
+  document.body.style.setProperty('--fire',hero.deep);
+  document.body.style.setProperty('--portrait',heroes.indexOf(hero)*50 + '%');
   $('#heroes').title = hero.name + ' · Change hero';
   $('#power-name').innerHTML = icon(hero.icon) + hero.ability;
   $('#power').title = hero.name + ' · ' + hero.description;
+  $('#power').setAttribute('aria-label',hero.ability + '. ' + hero.description + (match ? '' : ' Change hero.'));
   $('#power').disabled = !!match;
   $('#heroes').disabled = !!match;
   showCharge(chargeFor(hero.id,run));
@@ -400,17 +429,19 @@ function press(key) {
   }
   dismissEntrance();
   if (state === 'idle') previewNext();
-  const el = letters[run.correct];
+  const index = run.correct;
+  const el = letters[index];
   const result = run.press(key, now, !match && profile.exact);
   if (!result) return;
   // Read the old position before any class or text changes. Scroll only
   // when a new word can be on a different line.
   const milestone = result !== 'miss' && run.streak % 10 === 0;
   const charge = chargeFor(player.hero.id,run,result);
-  if (motion()) {
-    const rect = el.getBoundingClientRect();
+  if (motion() && profile.particles) {
+    const page = measure();
+    const box = page.boxes[index];
     surge.hit({hero:player.hero.id, streak:run.streak, magic:encounters[level],
-      x:rect.left+rect.width*.5, y:rect.top+rect.height*.26, miss:result==='miss',
+      x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
       final:run.end!==null, special:charge.special});
   }
   if (state !== 'typing') document.body.classList.add('playing');
@@ -434,7 +465,7 @@ function press(key) {
     letters[run.correct]?.classList.add('current');
     if (result === 'space') revealCaret();
     if ((charge.special || milestone) && run.end === null) {
-      if (charge.special) playSound('streak');
+      if (charge.special) playSound(player.hero.id);
       if (motion()) $('#streak').animate([{transform:'scale(1.42)',color:player.hero.color},{transform:'none'}], 320);
     }
     normalHint();
@@ -600,7 +631,8 @@ function settings() {
     id + '"' + (profile[id] ? ' checked' : '') + '></label>';
   show('settings','Settings', option('sound','Sound effects','Keystrokes, streaks and finish cues') +
     option('autoNext','Auto-advance','Go straight to the next campaign boss. Open Results to retry.') +
-    option('cutscenes','Battle cutscenes','Show the knight’s journey and boss entrances.') +
+    option('cutscenes','Battle cutscenes','Show your hero’s journey and boss entrances.') +
+    option('particles','Combo particles','Light up the screen edges as your streak grows.') +
     option('motion','Animations','Spells, weather, cutscenes and key flashes') +
     option('exact','Match capitals','Campaign only. Use Shift for uppercase letters.') +
     option('pacer','Race your best','A violet flag follows your best pace on replays.') +
@@ -838,8 +870,10 @@ panel.addEventListener('change', event => {
   if (pref === 'sound') playSound('key');
 });
 $('#game').addEventListener('click',focusGame);
-window.addEventListener('resize',revealCaret);
-document.fonts?.ready.then(revealCaret);
+window.addEventListener('resize',reflow);
+window.addEventListener('scroll',() => { layout = null; },{passive:true});
+if (typeof ResizeObserver!=='undefined') new ResizeObserver(reflow).observe(quote);
+document.fonts?.ready.then(reflow);
 window.addEventListener('keydown',event => {
   if (event.ctrlKey || event.metaKey || event.altKey || event.isComposing || event.key === 'Process') return;
   if (panel.open) {

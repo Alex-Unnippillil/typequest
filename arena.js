@@ -87,9 +87,10 @@ export function paintArena(canvas) {
     if (stamp === lastStamp) return;
     lastStamp = stamp;
     const dpr = Math.min(2,window.devicePixelRatio || 1);
-    canvas.width = Math.round(width*dpr);
-    canvas.height = Math.round(height*dpr);
+    if (canvas.width !== Math.round(width*dpr)) canvas.width = Math.round(width*dpr);
+    if (canvas.height !== Math.round(height*dpr)) canvas.height = Math.round(height*dpr);
     ctx.setTransform(dpr,0,0,dpr,0,0);
+    ctx.clearRect(0,0,width,height);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     // The canvas occupies the rightmost 40% of the battle panorama.
@@ -119,9 +120,11 @@ export function paintArena(canvas) {
       const [sx,sy,sw,sh] = sprites[current];
       const scale = Math.min(height*(compact ? .475 : .555)/sh,width*.83/sw);
       const w = sw*scale, h = sh*scale;
+      ctx.save();
       ctx.shadowColor = '#0a0921';
       ctx.shadowBlur = Math.max(2,r*.035);
       ctx.drawImage(hero,sx,sy,sw,sh,x-w/2,foot-h,w,h);
+      ctx.restore();
     }
     canvas.dataset.ready = String(portrait.loaded && platform.loaded);
   }

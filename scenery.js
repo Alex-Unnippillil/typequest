@@ -122,8 +122,8 @@ export function createScenery(canvas, backdrop) {
       // Upscale by whole pixels first, then let CSS fit the final fractional
       // scale. This keeps small pixel details crisp without uneven pixel widths.
       const zoom = Math.min(3, Math.max(1, Math.ceil(w / sw)));
-      canvas.width = sw * zoom;
-      canvas.height = sh * zoom;
+      if (canvas.width!==sw*zoom) canvas.width = sw*zoom;
+      if (canvas.height!==sh*zoom) canvas.height = sh*zoom;
       context.imageSmoothingEnabled = false;
       context.drawImage(image, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     } else {

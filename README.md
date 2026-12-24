@@ -2,9 +2,25 @@
 
 [**Play TypeQuest on GitHub Pages**](https://alex-unnippillil.github.io/typequest/) · [Latest changes](https://github.com/Alex-Unnippillil/typequest/commits/main/)
 
-![A knight overlooking the Colosseum and the river at sunset](assets/rome.webp)
+![Vanguard, Arcanist and Ranger](assets/heroes.webp)
 
 Break the wards of 64 bosses by typing historical passages across eight illustrated chapters. Journey from Marcus Aurelius in Rome to Nelson Mandela at the Cape of Hope. Along the way, meet Ashoka, Murasaki Shikibu, Thiruvalluvar, Olaudah Equiano, Albert Einstein and many others. Every level includes a short historical note and a link to the source.
+
+## Choose a hero
+
+On your first visit, click a portrait or press **1**, **2** or **3**. The browser remembers your choice. Open **Heroes** or select the meter under your character to change heroes during solo play. This pauses your clock and keeps your passage, streak and mistakes. The new meter reflects the keys you have already typed. Choose your hero before entering a multiplayer room.
+
+| Key | Hero | Ability | How to charge it |
+| --- | --- | --- | --- |
+| 1 | Vanguard | Solar Cleave sends two fiery slashes through the ward. | Type 10 consecutive keys without a miss. |
+| 2 | Arcanist | Starfall rains crystals on the boss. | Type 12 correct keys. Mistakes preserve this charge. |
+| 3 | Ranger | Gale Volley launches a fan of homing arrows. | Finish 3 clean words in a row, including their trailing spaces. |
+
+Skills fire automatically and the last key always triggers a finishing move. Each hero uses the current boss’s spell design and colors. Damage, speed and leaderboard rules are identical across all three heroes.
+
+### Streak effects
+
+The five diamonds under **Streak** light up at 5, 10, 20, 35 and 50 consecutive correct keys. Each tier adds sparks, color and motion at the edges of the screen. A miss breaks the streak. In **Settings**, turn off **Combo particles** to keep arena animations without screen-wide effects. The system reduced-motion setting also turns off these effects.
 
 ## Boss battles
 
@@ -35,7 +51,7 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 
 ### Between bosses
 
-The last key banks your score. A victory banner shows your stars, WPM, accuracy and XP. The knight then crosses one of eight chapter landscapes and cuts through the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
+The last key banks your score. A victory banner shows your stars, WPM, accuracy and XP. Your hero then crosses one of eight chapter landscapes and breaks the next boss’s emblem. The new passage waits for your first keystroke. You can type through the entrance.
 
 | During a campaign transition | Action |
 | --- | --- |
@@ -119,7 +135,10 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 | `engine.js`, `profile.js` | Typing rules, scoring and local records |
 | `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
 | `arena.js`, `frames.js`, `preload.js` | Sprite and island placement, shield rings and decoded scene cache |
-| `interlude.js`, `journey.js`, `runner.js`, `cinema.css` | Transition timing, panoramic routes, animated knight and entrances |
+| `heroes.js`, `heroes.css`, `player.js` | Selection, ability charge, battlefield placement and pose timing |
+| `runner.js`, `arcanist.js`, `ranger.js` | Articulated hero sprites for combat and travel |
+| `techniques.js`, `surge.js` | Class attacks, streak tiers and a fixed pool of 320 particles with adaptive emission |
+| `interlude.js`, `journey.js`, `cinema.css` | Transition timing, panoramic routes and entrances |
 | `magic-early.js`, `magic-late.js` | 64 hand-coded pairs of animated spells |
 | `quotes.js` | Campaign text, authors, dates, context and sources |
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
@@ -132,10 +151,10 @@ GitHub Pages publishes the root of `gh-pages`. After testing a release on `main`
 
 ## Sources and credits
 
-The passage collection is a curated selection. Historical dates may be approximate. Several texts use older English translations. Capitalization, punctuation and line breaks have been normalized for standard English keyboards. Click the author or open the results to inspect the source. Scenery and portraits are artistic interpretations. The historical figures are still illustrations. Animations depict the player knight, weather, spells and magic wards.
+The passage collection is a curated selection. Historical dates may be approximate. Several texts use older English translations. Capitalization, punctuation and line breaks have been normalized for standard English keyboards. Click the author or open the results to inspect the source. Scenery and portraits are artistic interpretations. The historical figures are still illustrations. Animations depict the three playable heroes, weather, spells and magic wards.
 
 - [Phosphor Icons](https://phosphoricons.com/) 2.1.1, MIT. The bundled sprite contains a selection of icons.
 - Outfit, JetBrains Mono, Pixelify Sans and Vollkorn via [Fontsource](https://fontsource.org/), with license files under `assets/`.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools) 2.26.1 with Noble Curves and Hashes 2.0.1. Bundled notices are in [vendor/nostr.LICENSE](vendor/nostr.LICENSE).
 - PeerJS 1.5.5, MIT, bundled in `vendor/` for direct mode.
-- Original pixel-art landscapes, islands and portraits generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into two audio sprites. See [audio credits](audio/credits.txt).
+- Original pixel-art landscapes, islands and portraits generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into three audio sprites. See [audio credits](audio/credits.txt).
