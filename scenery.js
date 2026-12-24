@@ -135,7 +135,7 @@ export function createScenery(canvas, backdrop) {
     // Loading a sheet should not erase spells fired while it was in transit.
     if (activeTheme === geometry) return;
     activeTheme = geometry;
-    vista?.configure(current,w,h,left,top,sw,sh,cellWidth,cellHeight);
+    vista?.configure(current,w,h,left,top,sw,sh,cellWidth,cellHeight,weather);
     backdrop.level(current, {
       color, secondary, weather, magic, vista,
       x:.19, y:.44,

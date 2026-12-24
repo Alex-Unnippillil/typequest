@@ -157,6 +157,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   function atmosphere() {
     const kind = theme.weather;
+    const front = theme.vista?.front;
     const [vx, vy, count] = speed;
     const rain = kind === 'rain' || kind === 'lightning';
     const fixed = kind === 'stars' || kind === 'aurora';
@@ -168,10 +169,12 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       const phase = p.phase + time * p.speed;
       const drift = fixed || rain ? 0 : .019 * sin(phase * .71) + .011 * sin(time * .85 + p.phase);
       const x = (wrap(p.x + (time * vx * wind + driftX) * p.depth + drift) * 1.04 - .02) * w;
-      const y = (wrap(p.y + (time * vy - lift) * p.depth + drift * 1.35) * .78 - .04) * h;
+      const wave = front?.sample(x/w) ?? 0;
+      const y = ((wrap(p.y + (time * vy - lift) * p.depth + drift * 1.35) * .78 - .04) -
+        wave*p.depth*(rain ? .021 : fixed ? .009 : .048)) * h;
       if (y < -20 || y > h * .7) continue;
-      const size = unit * p.depth;
-      const opacity = (.5 + .48 * sin(phase * 1.7)) * min(1, p.depth);
+      const size = unit * p.depth * (1 + .45*abs(wave));
+      const opacity = min(1, .5 + .48 * sin(phase * 1.7) + abs(wave)*.3) * min(1, p.depth);
       const color = i % 3 ? theme.color : theme.secondary;
       if (rain) {
         ctx.lineWidth = size * .9;
@@ -179,13 +182,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
         ctx.globalAlpha = .23 * p.depth;
         ctx.beginPath();
         ctx.moveTo(x, y);
-        ctx.lineTo(x - w * vx * wind * .029 * p.depth, y - h * vy * .029 * p.depth);
+        ctx.lineTo(x - w * (vx*wind + .37*wave) * .029 * p.depth, y - h * vy * .029 * p.depth);
         ctx.stroke();
       } else if (flutter) {
         // Irregular rotation and foreshortening as petals turn edge-on in the wind.
         ctx.save();
         ctx.translate(x, y);
-        ctx.rotate(phase + .9 * sin(phase * .57));
+        ctx.rotate(phase + .9 * sin(phase * .57) + 1.7*wave);
         ctx.scale(1, .28 + abs(sin(phase * 1.62)) * .72);
         const r = size * (kind === 'petals' ? 5.1 : 6.4);
         ctx.globalAlpha = .64 + .26 * sin(phase);
@@ -440,7 +443,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     last = now;
     ctx.clearRect(0, 0, w, h);
     player?.paint(now);
-    theme.vista?.paint(time, gust, wardPhase, accent);
+    theme.vista?.paint(time, gust, wardPhase, accent, danger);
     atmosphere();
     orbit();
     for (let i = effects.length - 1; i >= 0; i--) {
@@ -527,12 +530,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   // Every hero combines their weapon with this encounter's spell. A miss
   // sends the boss's own counterspell back to the player's guard.
-  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, overdrive, space = false }) {
+  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, overdrive, rhythm, space = false }) {
     if (!running()) return;
     const miss = !correct;
     const hero = player?.hero;
     const rig = heroPlacement(w,h,hero?.id);
     const power = final ? 3 : special || phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
+    if (!assist) theme.vista?.front?.hit(time,correct,rhythm,power>0);
     const boundary = w * .8 - min(.21*h, .121*w);
     const x = miss ? boundary : rig.originX;
     const y = miss ? h * .45 : rig.originY;

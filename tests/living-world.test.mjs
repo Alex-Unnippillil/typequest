@@ -68,3 +68,65 @@ test('the world clock samples at most once per frame and responds to both wind d
   assert.notEqual(camera(1.5),camera(0));
   assert.equal(createVista({}),undefined);
 });
+
+test('weather follows each onset in both directions and the first recovery splits the wake',t=>{
+  const {vista,paint}=scene(t);
+  vista.configure(0,1200,350,280,0,500,200,768,256,'embers');
+  const field=vista.front;
+  function sample(correct,interval,energy,flow,recovery=false,beat=1){
+    vista.reset();
+    if(recovery) field.hit(-1,false);
+    field.hit(0,correct,{interval,energy,flow,beat});
+    const calls=paint(.21);
+    const band=Array.from({length:101},(_,i)=>field.sample(i/100));
+    const peak=Math.max(...band.map(Math.abs));
+    return {calls,peak,tip:band.findIndex(x=>Math.abs(x)===peak),sign:Math.sign(band.find(x=>Math.abs(x)===peak))};
+  }
+  const steady=sample(true,450,.45,1);
+  const slow=sample(true,800,.45,1);
+  const fast=sample(true,70,.45,1);
+  assert.ok(fast.tip>steady.tip && steady.tip>slow.tip);
+  assert.ok(steady.peak>sample(true,450,.45,0).peak);
+  assert.ok(steady.peak<sample(true,450,.95,1).peak);
+  assert.ok(sample(false,450,.45,1).sign<0 && steady.sign>0);
+  assert.ok(sample(true,450,.45,1,true).calls.length>steady.calls.length);
+  assert.ok(sample(true,450,.45,1,false,4).calls.length>steady.calls.length);
+});
+
+test('high-rate fronts stay within a fixed footprint and decay fully without input',t=>{
+  const {vista,paint}=scene(t);
+  vista.configure(3,3840,720,280,0,500,200,768,256,'rain');
+  vista.reset();
+  const field=vista.front;
+  for(let i=0;i<2500;i++) field.hit(0,true,{energy:1,interval:70,flow:1,beat:i});
+  assert.equal(field.count,8);
+  paint(.23);
+  assert.ok(field.sample(.5)>.25);
+  for(let i=-10;i<110;i++) assert.ok(Math.abs(field.sample(i/100))<=1);
+  paint(2);
+  assert.equal(field.count,0);
+  assert.equal(field.sample(.5),0);
+  field.hit(2,false);
+  vista.reset();
+  assert.equal(field.count,0);
+  assert.equal(field.sample(.5),0);
+});
+
+test('each weather family bends the local environment without changing camera drift',t=>{
+  const {vista,plate,paint}=scene(t);
+  for(const [index,weather] of ['embers','rain','lightning','dust','mist','stars','aurora','spores','leaves','petals','snow','fireflies'].entries()){
+    vista.configure(index,400,250,250,5,498,230,768,256,weather);
+    vista.reset();
+    paint(0);
+    const still=paint(.21);
+    const camera=plate.style.transform;
+    vista.reset();
+    paint(0);
+    vista.front.hit(0,true,{energy:.83,flow:.84,beat:4,interval:111});
+    const dynamic=paint(.21);
+    assert.notDeepEqual(dynamic,still);
+    assert.equal(plate.style.transform,camera);
+    vista.front.hit(.24,false);
+    assert.ok(paint(.36).length>still.length);
+  }
+});

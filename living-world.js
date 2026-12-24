@@ -1,3 +1,5 @@
+import { createFront } from './weather-front.js';
+
 // Every landmark is registered in a 450 by 150 design space covering its
 // complete painted plate. The actual crop varies with the device. This keeps
 // the light on the beacon and the spray on the falls, even in portrait.
@@ -92,8 +94,8 @@ function light(s, x, y, width, height, alpha) {
 // The origin remains on the painted sun, moon, brazier or lamp. Light spreads
 // across multiple depths, opening into a fan when a ward breaks.
 function sunlight(s, x, y, ink) {
-  const {c,t,h,charge,bright} = s;
-  const r = h*(.29+.013*cos(t*2)+charge*.06);
+  const {c,t,h,charge,bright,source} = s;
+  const r = h*(.29+.013*cos(t*2)+charge*.06+source*.08);
   light(s,x,y,r,r,.43+bright*.18);
   light(s,x,y,r*1.75,r*.071,.48+bright*.28);
   if (y > h*.78 || y < -h*.38) return;
@@ -104,7 +106,7 @@ function sunlight(s, x, y, ink) {
   fall.addColorStop(1,ink+'00');
   c.fillStyle = fall;
   for (let i=0;i<6;i++) {
-    const a = (i-2.5)*.41+.15*sin(t*.45)+.052*sin(t*.79+i);
+    const a = (i-2.5)*(.41+.12*source)+.15*sin(t*.45)+.052*sin(t*.79+i);
     const width = (.02+.024*(i%3))*(1+charge*.7);
     c.globalAlpha = (.09 + .04*cos(t+i*2) + bright*.072) * (1-.46*s.counter);
     c.beginPath();
@@ -117,7 +119,7 @@ function sunlight(s, x, y, ink) {
 }
 
 function beacon(s,x,y,d) {
-  const r = d*(1.6+.34*sin(s.t*4)+s.bright*.7);
+  const r = d*(1.6+.34*sin(s.t*4)+s.bright*.7+s.landmark*.64);
   light(s,x,y,r,r,.82);
   light(s,x,y,r*3,r*.11,.7);
 }
@@ -143,9 +145,10 @@ function colosseum(s,x,y,d) {
   }
   for (let i=0;i<12;i++) {
     const u = (i/12)**1.35;
-    const r = d*(.053+.058*u);
-    const fire = .38+.17*sin(i*27+s.t*4)+.3*s.bright;
-    light(s,x+d*u,y+d*.048*(1-u)**3,r,r*1.42,fire);
+    const crest = s.front.sample((x+d*u)/s.w);
+    const r = d*(.053+.058*u+.029*abs(crest));
+    const fire = min(1,.38+.17*sin(i*27+s.t*4)+.3*s.bright+.32*abs(crest));
+    light(s,x+d*u,y+d*.048*(1-u)**3-.057*r*crest,r,r*(1.42+crest*.91),fire);
   }
 }
 
@@ -154,14 +157,14 @@ function falls(s,x,y,d,drop) {
   c.fillStyle = '#f4ffff';
   for (let i=0;i<22;i++) {
     const u = cycle(i*.39+t*(.82+.37*cycle(i*7.32)));
-    const xp = x+d*(cycle(i*.631)-.5)-u*u*drop*.087;
+    const xp = x+d*(cycle(i*.631)-.5)-u*u*drop*(.087-.1*s.landmark);
     const yp = y+drop*u*u;
     c.globalAlpha = sin(PI*u)*(.36+.25*bright);
     c.fillRect(xp,yp,.55+(i%3)*.28,drop*u*.14);
   }
   for (let i=0;i<8;i++) {
     const u = cycle(t*.58+i*.73);
-    const r = (8+u*18)*(1+bright*.34);
+    const r = (8+u*18)*(1+bright*.34+abs(s.landmark)*.65);
     light(s,x+d*(cycle(i*.61)-.5)-drop*.087+sin(i*13)*u*14,y+drop-10*u,r,r*.75,.5*sin(PI*u));
   }
 }
@@ -170,7 +173,7 @@ function plume(s,x,y,d) {
   for(let i=0;i<14;i++) {
     const u = cycle(i/14+s.t*.27);
     const r = d*(.33+u*1.28);
-    light(s,x+d*(u*u*1.7+sin(i*3+s.t)*.18),y-u*d*2,r,r*.88,(1-u)*.3);
+    light(s,x+d*(u*u*(1.7+.48*s.landmark)+sin(i*3+s.t)*.18),y-u*d*2,r,r*.88,(1-u)*.3);
   }
 }
 
@@ -179,10 +182,19 @@ function water(s,x,y,d) {
   for(let i=0;i<40;i++) {
     const u = cycle(i*.61+t*.19);
     const px = x+d*(cycle(i*.312)*2-1)+4*sin(i+t*3);
-    const py = y+u*24;
+    const wave = s.front.sample(px/s.w);
+    const py = y+u*24-wave*5;
     c.fillStyle = i%2 ? ink : ice;
     c.globalAlpha = sin(PI*u)*(.45+.21*sin(t*4+i)+.32*bright);
-    c.fillRect(px,py,(1+cycle(i*.763)*8)*(.65+u),.68+.4*u);
+    c.fillRect(px,py,(1+cycle(i*.763)*8)*(.65+u+abs(wave)*1.5),.68+.4*u);
+    if (wave>.24 && i%5===0) {
+      c.lineWidth=.85;
+      c.strokeStyle=ice;
+      c.globalAlpha=wave*.72;
+      c.beginPath();
+      c.ellipse(px,py,15*s.u*wave,4*s.u*wave,0,.33,2.86);
+      c.stroke();
+    }
   }
 }
 
@@ -209,9 +221,10 @@ function flock(s, pale, swift) {
       const elbow = -.38+(.6+.42*bright)*sin(beat)*(.7+.3*cos(wind*2+i));
       const tip = elbow+.44*sin(beat-.84);
       c.save();
-      c.translate(px,py);
+      const wave = s.front.sample(px/w);
+      c.translate(px,py-h*.046*wave);
       c.scale(r*dir,r);
-      c.rotate(.13*cos(t*.72+j));
+      c.rotate(.13*cos(t*.72+j)-.32*wave);
       c.globalAlpha = j ? .58 : .94;
       c.fillStyle = pale ? '#ffffee' : '#26172b';
       c.strokeStyle = pale ? '#51506b' : '#ffc789';
@@ -240,12 +253,13 @@ function lamps(s) {
     const d = .58 + cycle(i*.344)*.93;
     const phase = cycle(i*.869+wind*.071*d+index*.024);
     const x = (cycle(i*.713+index*.217)+.034*sin(t*.86+i)+s.sway)*w;
-    const y = (.8-phase*.89)*h;
+    const wave = s.front.sample(x/w);
+    const y = (.8-phase*.89-.049*wave)*h;
     const r = d*8*u;
-    light(s,x,y,r*5.8,r*6.6,.43);
+    light(s,x,y,r*5.8,r*6.6,.43+.43*wave);
     c.save();
     c.translate(x,y);
-    c.rotate(.12*cos(i+t)+s.sway*4);
+    c.rotate(.12*cos(i+t)+s.sway*4+.39*wave);
     c.scale(r,r);
     c.globalAlpha = .96;
     c.fillStyle = '#942533';
@@ -270,7 +284,7 @@ function butterflies(s) {
   for (let i=0;i<11;i++) {
     const d = .54+cycle(i*.713)*.94;
     const x = w*(cycle(.13+i*.23+wind*.052*d+index*.07)*1.18-.09);
-    const y = h*(.39+.18*sin(i*4+t*.84)+.063*cos(wind*3.7+i*5)-.07*s.charge);
+    const y = h*(.39+.18*sin(i*4+t*.84)+.063*cos(wind*3.7+i*5)-.07*s.charge-.076*s.front.sample(x/w));
     const r = d*13*u;
     light(s,x,y,r*3.1,r*3.1,.52);
     c.save();
@@ -302,11 +316,12 @@ function kites(s) {
   for (let i=0;i<5;i++) {
     const d = .63+cycle((i+1)*.716)*.92;
     const x = w*(cycle(i*.397+.1+index*.14+wind*.046*d)*1.25-.12);
-    const y = h*(.29+.17*sin(i*5+wind*1.1)-s.charge*.07);
+    const wave = s.front.sample(x/w);
+    const y = h*(.29+.17*sin(i*5+wind*1.1)-s.charge*.07-.06*wave);
     const r = 14*u*d;
     c.save();
     c.translate(x,y);
-    c.rotate(-.32+.21*cos(i+wind*1.1));
+    c.rotate(-.32+.21*cos(i+wind*1.1)-.29*wave);
     c.scale(r,r);
     c.globalAlpha = .87;
     c.lineWidth = .078;
@@ -339,11 +354,12 @@ function airships(s) {
   const {w,h,u,c,t,index,ink,wind} = s;
   for (let i=0;i<3;i++) {
     const x = w*(cycle(i*.42+wind*(.042-i*.009)+.33+.18*index)*1.26-.13);
-    const y = h*(.24+.071*sin(t+i)+.115*i-.05*s.charge);
+    const wave = s.front.sample(x/w);
+    const y = h*(.24+.071*sin(t+i)+.115*i-.05*s.charge-.022*wave);
     const r = u*(40-i*10);
     c.save();
     c.translate(x,y);
-    c.rotate(.043*sin(t*1.4+i));
+    c.rotate(.043*sin(t*1.4+i)-.08*wave);
     c.scale(r,r);
     c.lineWidth = .044;
     c.strokeStyle = '#392037';
@@ -406,7 +422,7 @@ function planets(s,x,y) {
   c.rotate(-.24);
   c.strokeStyle = ink;
   for (let i=0;i<3;i++) {
-    const r = h*(.37+.21*i);
+    const r = h*(.37+.21*i+.05*s.source);
     c.globalAlpha = .32;
     c.lineWidth = .84*u;
     c.beginPath();
@@ -432,10 +448,11 @@ export function createVista(plate) {
   layer.setAttribute('aria-hidden','true');
   layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
   plate.after(layer);
-  const s = { c };
+  const front = createFront();
+  const s = { c, front };
   let last, focus, feature, zoom;
   let px, py, fx, fy, d, drop;
-  function configure(index,w,h,left,top,sw,sh,cellW,cellH) {
+  function configure(index,w,h,left,top,sw,sh,cellW,cellH,weather) {
     const [move,x,y,ink,spot,a,b,span,rise] = scenes[index];
     const scale = min(1.75, window.devicePixelRatio || 1, Math.sqrt(850000/(w*h)));
     const width = Math.round(w*scale), height = Math.round(h*scale);
@@ -453,23 +470,28 @@ export function createVista(plate) {
       d = span*dx;
       drop = rise*dy;
     }
-    Object.assign(s,{ index, ink, w,h, u:max(.53,min(1.7,w/1080,h/380)) });
+    Object.assign(s,{ index, ink, weather, w,h, u:max(.53,min(1.7,w/1080,h/380)) });
     focus = move;
     feature = spot;
   }
   function reset() {
     last = null;
     zoom = 0;
+    front.reset();
     s.wind = s.sway = s.charge = s.bright = s.counter = 0;
     c.clearRect(0,0,s.w,s.h);
     plate.style.transform = '';
   }
-  function paint(t,gust,phase,glow) {
+  function paint(t,gust,phase,glow,warning) {
     if (last!==null && t-last<.015) return;
     const dt = last===null ? 0 : min(.1,t-last);
     last = s.t = t;
     s.glow = glow;
+    s.warning = warning;
     const {w,h,index} = s;
+    front.advance(t);
+    s.source=front.sample(px/w);
+    s.landmark=feature ? front.sample(fx/w) : 0;
     // Ease the camera separately from foreground flight. It follows sustained
     // typing with a gentle push, returning smoothly when the player rests.
     s.charge += (min(1,abs(gust)*.85)-s.charge)*(1-exp(-dt*5));
@@ -490,11 +512,12 @@ export function createVista(plate) {
     feature?.(s,fx,fy,d,drop);
     if (focus===planets) focus(s,px,py);
     c.restore();
+    front.draw(s);
     if (focus!==planets) {
       c.save();
       focus(s);
       c.restore();
     }
   }
-  return { configure, paint, reset };
+  return { configure, paint, reset, front };
 }
