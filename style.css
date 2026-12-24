@@ -419,3 +419,20 @@ dialog.wide{width:min(550px,94vw)}
   .config label{font-size:13px}
   .config select{padding-left:2px}
 }
+
+.daily-card{width:100%;text-align:left;justify-content:start;gap:12px;background:linear-gradient(105deg,#39304a,#29253b);color:#ffe5a8;border:1px solid #68516b;padding:12px 14px;border-radius:12px;margin-bottom:14px;font-weight:500}
+.daily-card>.icon:first-child{height:30px;width:30px;color:var(--gold)}
+.daily-card b{margin-left:auto;white-space:nowrap;font-size:14px;color:var(--gold)}
+.daily-card .icon:last-child{width:16px}
+.daily-card small{line-height:1.4}
+.daily-card:hover{background:#403549}
+.levels-list{max-height:48svh}
+button.rank{width:100%;text-align:left;border-radius:8px}
+button.rank:hover{background:#fff1cf12}
+button.rank strong{color:var(--gold)}
+@media(max-width:450px){
+  .daily-card{padding:10px;gap:8px;font-size:14px}
+  .daily-card>.icon:first-child{width:23px}
+  .daily-card b,.daily-card small{font-size:12px}
+  .daily-card .icon:last-child{display:none}
+}

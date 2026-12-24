@@ -1,6 +1,6 @@
 import { quotes } from './quotes.js';
 import { Run, timeString } from './engine.js';
-import { loadProfile, saveProfile, record } from './profile.js';
+import { loadProfile, saveProfile, record, dailyQuest, resumeCampaign } from './profile.js';
 import { playSound, setSound } from './sounds.js';
 import { createBackdrop } from './backdrop.js';
 import { createScenery, worldName } from './scenery.js';
@@ -8,6 +8,7 @@ import { Match } from './matches.js';
 
 const $ = selector => document.querySelector(selector);
 const profile = loadProfile();
+resumeCampaign(profile, quotes.length);
 const panel = $('#panel');
 const input = $('#capture');
 const quote = $('#quote');
@@ -26,7 +27,7 @@ let peer = !crypto.subtle;
 let selection = 'versus', state = 'idle', modal = '';
 const backdrop = createBackdrop($('#motes'), motion);
 const scenery = createScenery($('#art'), backdrop);
-let resultsScreen;
+let resultsScreen, quest;
 const q = () => quotes[level];
 
 function notify(text) {
@@ -75,11 +76,13 @@ function hint(text, symbol = 'keyboard') {
   $('#hint').innerHTML = icon(symbol) + '<span>' + text + '</span>';
 }
 function bestPace() {
+  if (quest?.pace) return quest.pace;
   return !match && profile.pacer ? profile.best[level]?.wpm : 0;
 }
 function normalHint() {
   if (state === 'done') return;
-  if (run.start === null && bestPace()) hint((touch ? 'Tap to race' : 'Race') + ' your best · ' + bestPace() + ' WPM','flag-banner');
+  if (run.start === null && quest?.pace) hint('Beat ' + quest.pace + ' WPM · ' + (touch ? 'Tap to start' : 'Start typing'), 'flag-banner');
+  else if (run.start === null && bestPace()) hint((touch ? 'Tap to race' : 'Race') + ' your best · ' + bestPace() + ' WPM','flag-banner');
   else if (run.start === null) hint(touch ? 'Tap to start typing' : 'Start typing to begin');
   else if (match?.mine) hint('Waiting for the party', 'clock');
   else if (match && touch && document.activeElement !== input) hint('Tap to type');
@@ -115,13 +118,14 @@ function revealCaret() {
     quote.scrollTop += top - (quote.clientHeight > 2.5 * el.offsetHeight ? el.offsetHeight : 0);
   }
 }
-function begin(i, start = null) {
+function begin(i, start = null, challenge = null) {
+  quest = challenge;
   pauseAt = null;
   level = i;
   resultsScreen = null;
   backdrop.reset();
   $('#game').classList.remove('charged');
-  if (!match) {
+  if (!match && !quest) {
     profile.level = level;
     saveProfile(profile);
   }
@@ -131,7 +135,7 @@ function begin(i, start = null) {
   $('#countdown').hidden = start === null;
   $('#campaign').classList.toggle('active', !match);
   $('#multi').classList.toggle('active', !!match);
-  $('#level span').textContent = (match ? match.title + ' · ' : '') + 'Level ' + pad(level+1);
+  $('#level span').textContent = (match ? match.title + ' · ' : quest ? (quest.pace ? 'Pace race · ' : 'Daily · ') : '') + 'Level ' + pad(level+1);
   $('#author').textContent = q().author;
   const title = q().source.split(',')[0].replace(/ [0-9]+(\.[0-9]+)?$/, '');
   $('#byline').innerHTML = (title.length < 38 ? title + '<i></i>' : '') + q().year;
@@ -189,7 +193,7 @@ function refresh() {
   pacer.hidden = !pace || state !== 'typing';
   if (!pacer.hidden) {
     pacer.style.left = Math.min(100, data.elapsed * pace / (120 * run.text.length)) + '%';
-    pacer.title = 'Personal best · ' + pace + ' WPM';
+    pacer.title = (quest?.pace ? 'Target · ' : 'Personal best · ') + pace + ' WPM';
   }
   $('#count').textContent = data.correct + ' / ' + run.text.length;
   $('#xp span').textContent = (profile.xp + (state === 'done' ? 0 : data.correct)) + ' XP';
@@ -276,7 +280,7 @@ function finish(data, players = []) {
   input.blur();
   document.body.classList.remove('playing');
   backdrop.finish();
-  const mode = match?.mode || 'solo';
+  const mode = match?.mode || (quest ? quest.pace ? 'challenge' : 'daily' : 'solo');
   const party = players.length > 1;
   const order = players.map((p, i) => ({
     player:p, me:i === match.index, time:p.score?.correct === match.lengthFor(i) ? Math.round(p.score.elapsed) : Infinity,
@@ -285,13 +289,15 @@ function finish(data, players = []) {
   const first = racers[0]?.time;
   const tied = party && first === racers[1]?.time;
   const won = party && mode === 'versus' && !tied && racers[0]?.me && racers.length > 1;
-  const result = record(profile, data, level, quotes.length, mode, won);
+  const result = record(profile, data, level, quotes.length, mode, won, quest?.day);
   refresh();
   const last = level === quotes.length - 1;
   const chapter = Math.floor(level / 8);
-  const complete = !match && profile.best[level] && (level + 1) % 8 === 0 &&
+  const complete = !match && !quest && profile.best[level] && (level + 1) % 8 === 0 &&
     Array.from({length:8},(_,i) => !!profile.best[chapter * 8 + i]).every(Boolean);
-  const title = party ? (mode === 'coop' ? 'Quest complete!' : won ? 'You won!' : tied ? 'Photo finish!' : 'Race complete') :
+  const title = mode === 'daily' ? 'Daily quest complete!' : mode === 'challenge' ?
+    (data.elapsed < quest.elapsed ? 'You beat the pace!' : 'Pace race complete') :
+    party ? (mode === 'coop' ? 'Quest complete!' : won ? 'You won!' : tied ? 'Photo finish!' : 'Race complete') :
     !match && last && Object.keys(profile.best).length === quotes.length ? 'Campaign complete!' :
     complete ? 'Chapter ' + (chapter+1) + ' complete!' : data.errors === 0 ? 'Perfect run!' : 'Level complete!';
   if (mode === 'versus') order.sort((a, b) => a.time - b.time);
@@ -304,11 +310,15 @@ function finish(data, players = []) {
         '<span>Left</span>') + '</div>').join('') + '</div>';
   const controls = match && !match.host ? '<p class="dim">Waiting for the host to choose the next round.</p>' :
     '<div class="buttons">' + button('retry',match ? 'Rematch' : 'Retry','arrow-clockwise','secondary') +
-    button(last ? (match ? 'lobby' : 'all') : 'next',last ? match ? 'Lobby' : 'Level map' : 'Next level',last ? 'map-trifold' : 'arrow-right','primary') + '</div>';
+    (quest ? button('home','Campaign','map-trifold','primary') :
+     button(last ? (match ? 'lobby' : 'all') : 'next',last ? match ? 'Lobby' : 'Level map' : 'Next level',last ? 'map-trifold' : 'arrow-right','primary')) + '</div>';
   playSound('level');
-  const progress = complete ? '<div class="seal">' + icon('shield-star-duotone') + chapterNames[chapter] + ' · ' +
+  const progress = mode === 'daily' ? '<div class="seal">' + icon('fire-fill') + profile.daily.streak +
+    ' day streak' + (result.bonus ? ' · 100 bonus XP included' : '') + '</div>' : mode === 'challenge' ?
+    '<div class="seal">' + icon('flag-banner') + quest.pace + ' WPM target · ' +
+    (Math.abs(quest.elapsed - data.elapsed)/1000).toFixed(2) + 's ' + (data.elapsed < quest.elapsed ? 'ahead' : 'behind') + '</div>' : complete ? '<div class="seal">' + icon('shield-star-duotone') + chapterNames[chapter] + ' · ' +
     chapterStars(chapter) + ' / 24 stars</div>' : '';
-  const follow = !match && !last ? '<div class="upnext">Next · ' + worldName(level+1) + ' · ' + quotes[level+1].author + '</div>' : '';
+  const follow = !match && !quest && !last ? '<div class="upnext">Next · ' + worldName(level+1) + ' · ' + quotes[level+1].author + '</div>' : '';
   const actions = match ? '<div class="below">' + (match.host && !last ? button('lobby','Lobby','users','plain') : '') + button('leave','Leave room','sign-out','plain') + '</div>' :
     '<div class="below">' + button('map','Level map','map-trifold','plain') + button('board','Leaderboard','trophy','plain') + '</div>';
   // Keep the board optional and off the input path. Only complete solo runs qualify.
@@ -331,6 +341,13 @@ const chapterNames = ['First light','The open road','Voices of freedom','Beyond 
 function chapterStars(chapter) {
   return Array.from({length:8},(_,i) => profile.best[chapter * 8 + i]?.stars || 0).reduce((a,b)=>a+b,0);
 }
+function dailyCard() {
+  const { day, level:i } = dailyQuest(quotes.length);
+  const done = profile.daily?.day === day;
+  return '<button data-action="daily" class="daily-card">' + icon(done ? 'check-circle-fill' : 'compass') +
+    '<span>Daily quest · ' + quotes[i].author + '<small>' + worldName(i) + ' · ' + quotes[i].text.length + ' keys</small></span>' +
+    '<b>' + (done ? profile.daily.streak + ' day streak' : '+100 XP') + '</b>' + icon('caret-right') + '</button>';
+}
 function levelMap() {
   const rows = quotes.map((item,i) => {
     const best = profile.best[i];
@@ -345,7 +362,7 @@ function levelMap() {
       icon(locked ? 'lock-simple' : 'caret-right') + '</button>';
   }).join('');
   show('levels', 'Level map', '<p class="dim">' + Object.keys(profile.best).length + ' of ' + quotes.length +
-    ' cleared. Finish a passage to unlock the next.</p><div class="levels-list">' + rows + '</div>');
+    ' cleared. Finish a passage to unlock the next.</p>' + dailyCard() + '<div class="levels-list">' + rows + '</div>');
   const list = $('.levels-list');
   list.scrollTop = Math.max(0, $('.selected').offsetTop - list.offsetTop - list.clientHeight * .35);
 }
@@ -361,7 +378,7 @@ function statistics() {
       '<div>' + icon(i) + name + '<b>' + v + '</b></div>').join('') + '</div>' +
     (recent.length ? '<h3>Recent runs</h3>' + recent.slice(0,5).map(item =>
       '<div class="recent"><span>' + quotes[item.level].author + '<small>' +
-      ({solo:'Campaign',coop:'Co-op',versus:'Versus'})[item.mode] + '</small></span><div class="meter"><div style="width:' +
+      ({solo:'Campaign',coop:'Co-op',versus:'Versus',daily:'Daily quest',challenge:'Pace race'})[item.mode] + '</small></span><div class="meter"><div style="width:' +
       Math.round(100 * item.wpm/high) + '%"></div></div><b>' + item.wpm + ' WPM</b><small>' + item.accuracy + '%</small></div>').join('') :
       '<p class="dim">Finish your first passage to see your speed history.</p>') +
     '<p class="footnote">Saved in this browser. Co-op runs count toward XP and recent runs.</p>');
@@ -466,7 +483,7 @@ function leave() {
 }
 function closeView() {
   if (['waiting','lobby','joining','offline','error'].includes(modal) || (modal === 'results' && match)) return leave();
-  if (modal === 'results') return begin(level);
+  if (modal === 'results') return begin(quest ? profile.level : level);
   if (modal === 'publish' && state === 'done') return show('results', ...resultsScreen);
   if (modal === 'publish') return leaderboard(candidate?.level);
   if (state === 'done' && resultsScreen && !match) return show('results', ...resultsScreen);
@@ -511,7 +528,14 @@ function act(action, el) {
       playSound('key');
       if (!touch) focusGame();
       break;
-    case 'home': case 'restart': begin(level); playSound('start'); break;
+    case 'home': begin(quest ? profile.level : level); playSound('start'); break;
+    case 'restart': begin(level,null,quest); playSound('start'); break;
+    case 'daily': {
+      const daily = dailyQuest(quotes.length);
+      begin(daily.level,null,daily);
+      playSound('start');
+      break;
+    }
     case 'map': levelMap(); break;
     case 'choose': begin(Number(el.dataset.level)); playSound('start'); break;
     case 'settings': settings(); break;
@@ -521,7 +545,7 @@ function act(action, el) {
     case 'next': case 'retry': {
       const i = level + Number(action === 'next');
       if (match) { match.reset(i); match.start(); }
-      else begin(i);
+      else begin(i,null,action === 'retry' ? quest : null);
       playSound('start');
       break;
     }
@@ -637,7 +661,13 @@ function renderRanking() {
   rows.replaceChildren();
   scores.forEach((s,i) => {
     if (i >= 100 && !s.mine) return;
-    const row = document.createElement('div');
+    const row = document.createElement('button');
+    row.title = 'Race this pace · ' + s.wpm + ' WPM';
+    row.setAttribute('aria-label', 'Race ' + s.name + ' at ' + s.wpm + ' WPM on level ' + (s.level+1));
+    row.onclick = () => {
+      begin(s.level, null, { pace:s.wpm, elapsed:s.elapsed });
+      playSound('start');
+    };
     row.className = 'rank' + (s.mine ? ' self' : '');
     row.innerHTML = (i === 0 ? icon('crown-duotone') : '<span>' + (i+1) + '</span>') +
       '<div><b></b><small>Lv ' + pad(s.level + 1) + ' · ' + quotes[s.level].author + '</small></div><span>' +
@@ -645,11 +675,11 @@ function renderRanking() {
     row.querySelector('b').textContent = s.name + (s.mine ? ' (you)' : '');
     rows.append(row);
   });
-  $('#rankState').textContent = boardStatus || (scores.length ? 'Best result per player · Top 100' : 'No scores yet. Be the first to post a run.');
+  $('#rankState').textContent = boardStatus || (scores.length ? 'Top 100 · Select a run to race its pace' : 'No scores yet. Be the first to post a run.');
 }
 async function leaderboard(filter = 'all', message = '') {
   const request = ++boardRequest;
-  show('leaderboard','Global leaderboard','<div class="filters">' +
+  show('leaderboard','Global leaderboard',dailyCard() + '<div class="filters">' +
     chooseLevel(0,'ranking').replace('<select id="ranking">','<select aria-label="Leaderboard passage" id="ranking"><option value="all">All levels</option>') +
     '<button data-action="reloadScores" class="tool" aria-label="Refresh scores">' + icon('arrow-clockwise') + '</button></div>' +
     '<div class="rank legend"><span>#</span><span>Player</span><span>Acc.</span><span>WPM</span></div>' +
