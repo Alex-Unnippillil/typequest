@@ -321,5 +321,197 @@ export const quotes = [
     source: "Address to the Congress of Angostura, trans. F. J. Yánes",
     url: "https://upload.wikimedia.org/wikipedia/commons/d/d4/California_Digital_Library_%28IA_addressofbolivar00boli%29.pdf#page=38",
     fact: "Bolívar asked lawmakers in Venezuela to build a republic that abolished slavery, monarchy and inherited privileges."
+  },
+  {
+    text: "Let the oppressed, who has a case at law, come and stand before this my image as king of righteousness.",
+    author: "Hammurabi",
+    year: "c. 1750 BCE",
+    source: "Code of Hammurabi, epilogue, trans. L. W. King",
+    url: "https://avalon.law.yale.edu/ancient/hamcode.asp",
+    fact: "The Babylonian king imagined someone with a grievance walking up to his carved image and reading the laws on the stone."
+  },
+  {
+    text: "Be not proud because thou art learned; but discourse with the ignorant man, as with the sage.",
+    author: "Ptahhotep",
+    year: "c. 1850 BCE",
+    source: "The Instruction of Ptah-Hotep 1, trans. B. G. Gunn",
+    url: "https://www.gutenberg.org/cache/epub/30508/pg30508-images.html",
+    fact: "An Egyptian papyrus preserves this advice as a conversation between an ageing vizier and his son."
+  },
+  {
+    text: "Therefore concord is best, so that all may learn to know and willingly listen to each other's religion.",
+    author: "Ashoka",
+    year: "3rd century BCE",
+    source: "Girnar Rock Edict XII, trans. H. Kern",
+    url: "https://indike.org/pramana/inp.epigraphy.asoka.re.re12%2Agirnar-kern1876~en-kern",
+    fact: "The Mauryan emperor had this appeal for religious tolerance carved into rock at Girnar in modern Gujarat."
+  },
+  {
+    text: "He who loves others is constantly loved by them. He who respects others is constantly respected by them.",
+    author: "Mencius",
+    year: "4th century BCE",
+    source: "Mencius 4B.28, trans. James Legge",
+    url: "https://ruism.org/library/mencius/4B?show=zh%2Cnotes",
+    fact: "Mencius immediately tests his own claim by asking how a good person should respond to unreasonable treatment."
+  },
+  {
+    text: "In any triangle two sides taken together in any manner are greater than the remaining one.",
+    author: "Euclid",
+    year: "c. 300 BCE",
+    source: "Elements 1.20, trans. Thomas Heath",
+    url: "https://geometor.github.io/euclid/heath/volume_I/book_i/propositions/20/index.html",
+    fact: "Euclid proved the triangle inequality by extending one side of a triangle and drawing a new line."
+  },
+  {
+    text: "The Moving Finger writes; and, having writ, Moves on: nor all thy Piety nor Wit Shall lure it back to cancel half a Line.",
+    author: "Omar Khayyam",
+    year: "1859",
+    source: "Rubaiyat, stanza 51, adapted by Edward FitzGerald",
+    url: "https://www.gutenberg.org/cache/epub/246/pg246-images.html",
+    fact: "FitzGerald's first English version gives time a writing hand. Even half a line of the past is beyond revision."
+  },
+  {
+    text: "When the calamity of time afflicts one limb The other limbs cannot remain at rest.",
+    author: "Saadi",
+    year: "1258",
+    source: "Gulistan, The Children of Adam, trans. Edward Rehatsek",
+    url: "https://blogs.loc.gov/international-collections/2021/01/sa%CA%BBdi-and-his-mystical-humanist-literature-at-the-library-of-congress/",
+    fact: "The Persian poet opens this passage by imagining every human being as part of a single body."
+  },
+  {
+    text: "Your children are not your children. They are the sons and daughters of Life's longing for itself.",
+    author: "Kahlil Gibran",
+    year: "1923",
+    source: "The Prophet, On Children",
+    url: "https://www.gutenberg.org/cache/epub/58585/pg58585-images.html",
+    fact: "In Gibran's book, a woman holding a baby asks the departing prophet to speak about children."
+  },
+  {
+    text: "The light of an unclouded full-moon shone between the ill-fitting planks of the roof and flooded the room.",
+    author: "Murasaki Shikibu",
+    year: "c. 1010",
+    source: "The Tale of Genji, trans. Arthur Waley",
+    url: "https://www.gutenberg.org/cache/epub/66057/pg66057-images.html",
+    fact: "Prince Genji is lying in a strange attic, far from the polished rooms of Japan's imperial court."
+  },
+  {
+    text: "Those who cannot feel the littleness of great things in themselves are apt to overlook the greatness of little things in others.",
+    author: "Kakuzō Okakura",
+    year: "1906",
+    source: "The Book of Tea, The Cup of Humanity",
+    url: "https://www.gutenberg.org/cache/epub/769/pg769-images.html",
+    fact: "Okakura wrote in English to show Western readers how a Japanese tea ceremony could express a whole philosophy of living."
+  },
+  {
+    text: "Let a man learn thoroughly whatever he may learn, and let his conduct be worthy of his learning.",
+    author: "Thiruvalluvar",
+    year: "1886",
+    source: "Tirukkural 391, English commentary",
+    url: "https://projectmadurai.org/pm_etexts/tscii/pmtsc0153.html",
+    fact: "The ancient Tamil work packs its teaching into 1,330 couplets. This one opens the chapter on learning."
+  },
+  {
+    text: "Liberty is to man what education is to the intelligence, and the friars' unwillingness that we have it is the origin of our discontent.",
+    author: "José Rizal",
+    year: "1891",
+    source: "El Filibusterismo, trans. Charles Derbyshire",
+    url: "https://www.gutenberg.org/cache/epub/10676/pg10676-images.html",
+    fact: "Rizal puts this challenge to colonial education in the mouth of a Filipino student arguing with a friar."
+  },
+  {
+    text: "I was conscious only of following my fancies as a butterfly, and was unconscious of my individuality as a man.",
+    author: "Zhuangzi",
+    year: "4th century BCE",
+    source: "Zhuangzi, ch. 2, trans. Herbert Giles",
+    url: "https://en.wikisource.org/wiki/Chuang_Tz%C5%AD_(Giles)/Chapter_2",
+    fact: "After waking up, the philosopher wonders whether a butterfly is now dreaming that it is a man."
+  },
+  {
+    text: "The little that we can see is as nothing compared to the vastness of that which we cannot.",
+    author: "Jagadish Chandra Bose",
+    year: "1917",
+    source: "The Voice of Life, inaugural address",
+    url: "https://www.gutenberg.org/cache/epub/22085/pg22085-images.html",
+    fact: "At the opening of his research institute, Bose described instruments as new organs that extend our senses."
+  },
+  {
+    text: "I set out alone, finding no companion to cheer the way with friendly intercourse, and no party of travellers with whom to associate myself.",
+    author: "Ibn Battuta",
+    year: "1350s",
+    source: "Travels in Asia and Africa, trans. H. A. R. Gibb",
+    url: "https://sourcebooks.fordham.edu/source/1354-ibnbattuta.asp",
+    fact: "Ibn Battuta left Tangier in 1325 on a pilgrimage to Mecca. His account follows nearly thirty years of journeys."
+  },
+  {
+    text: "Nations should live in an atmosphere of self-criticism because criticism is healthy, but always with one heart and one mind.",
+    author: "José Martí",
+    year: "1891",
+    source: "Our America, English translation",
+    url: "https://www.columbia.edu/itc/spanish/sorensen/3490/lathumreadings/Our%20America.pdf#page=5",
+    fact: "The Cuban writer argued that governments in Latin America should take their form from the people and places they serve."
+  },
+  {
+    text: "We must, with one last act of national authority, forever assure the empire of liberty in the country of our birth.",
+    author: "Jean-Jacques Dessalines",
+    year: "1804",
+    source: "Haitian Declaration of Independence, trans. Dubois and Garrigus",
+    url: "https://today.duke.edu/showcase/haitideclaration/declarationstext.html",
+    fact: "Haiti's declaration called on its generals to swear that they would defend independence for the rest of their lives."
+  },
+  {
+    text: "And I am always saying, when I observe these small details: If Aristotle had been a cook, he would have written much more.",
+    author: "Sor Juana Inés de la Cruz",
+    year: "1691",
+    source: "Reply to Sor Filotea, 1988 translation",
+    url: "https://broadviewpress.com/wp-content/uploads/2022/12/Sor-Juana.pdf#page=10",
+    fact: "The Mexican scholar defended women's learning with examples from her kitchen, including the way an egg changes in heat."
+  },
+  {
+    text: "I think the time has arrived when these colonies should be united by some federal bond of connection.",
+    author: "Henry Parkes",
+    year: "1867",
+    source: "Intercolonial conference, Melbourne",
+    url: "https://www.nma.gov.au/defining-moments/resources/tenterfield-oration",
+    fact: "Parkes made this argument for federation more than three decades before the Australian colonies united in 1901."
+  },
+  {
+    text: "We are tired of having a \"sphere\" doled out to us, and of being told that anything outside that sphere is \"unwomanly.\"",
+    author: "Kate Sheppard",
+    year: "19th century",
+    source: "Women's suffrage campaign, New Zealand",
+    url: "https://content.rnzb.org.nz/wp-content/uploads/2023/10/Strength-and-Grace-Resource-010-final.pdf#page=11",
+    fact: "In 1893, Sheppard and her fellow campaigners collected nearly 32,000 signatures in support of votes for women."
+  },
+  {
+    text: "I determined to make every exertion to obtain my freedom, and to return to Old England.",
+    author: "Olaudah Equiano",
+    year: "1789",
+    source: "The Interesting Narrative of the Life of Olaudah Equiano",
+    url: "https://www.gutenberg.org/cache/epub/15399/pg15399-images.html",
+    fact: "Equiano's account follows his efforts to earn enough from trading goods to purchase his freedom."
+  },
+  {
+    text: "Events which are simultaneous with reference to the embankment are not simultaneous with respect to the train, and vice versa (relativity of simultaneity).",
+    author: "Albert Einstein",
+    year: "1920",
+    source: "Relativity, ch. 9, trans. Robert W. Lawson",
+    url: "https://www.gutenberg.org/cache/epub/30155/pg30155-images.html",
+    fact: "Einstein asks whether a passenger and someone beside the tracks would agree that two lightning strikes happened at the same time."
+  },
+  {
+    text: "Here men from the planet Earth first set foot upon the moon, July 1969 A.D. We came in peace for all mankind.",
+    author: "Apollo 11",
+    year: "1969",
+    source: "Lunar module plaque",
+    url: "https://science.nasa.gov/resource/apollo-11-plaque/",
+    fact: "The astronauts left this plaque attached to the ladder on the part of the lunar module that stayed on the Moon."
+  },
+  {
+    text: "We must therefore act together as a united people, for national reconciliation, for nation building, for the birth of a new world.",
+    author: "Nelson Mandela",
+    year: "1994",
+    source: "Presidential inauguration, May 10",
+    url: "https://www.gov.za/news/speeches/president-nelson-mandela-1994-presidential-inauguration-10-may-1994",
+    fact: "The first South African national election open to voters of all races had taken place just two weeks before this speech."
   }
 ];
