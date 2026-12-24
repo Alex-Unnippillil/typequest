@@ -69,7 +69,7 @@ const smooth = t => clamp(t)**2*(3-2*clamp(t));
 
 // All positions are evaluated against elapsed time, so an animation can
 // miss a frame without delaying the next key, cast or cutscene.
-export function samplePose(id,pose,t,stride=0) {
+export function samplePose(id,pose,t,stride=0,reverse=false) {
   const mage = id==='arcanist', bow = id==='ranger';
   if (pose==='run') {
     const s = stride-Math.floor(stride);
@@ -91,16 +91,21 @@ export function samplePose(id,pose,t,stride=0) {
     return {frame,dx:step*(bow ? .035 : mage ? .079 : .155),
       lift:leap ? air*(bow ? .083 : mage ? .135 : .172) : 0};
   }
-  const frame = t<.18 ? 4 : t<(bow ? .47 : .32) ? 5 : t<.74 ? 6 : 7;
-  const step = smooth((t-.19)/.23)-smooth((t-.57)/.43);
+  // A release holds briefly at contact. At speed the next swing comes
+  // from the opposite guard, or goes straight back to the bowstring.
+  const release = bow ? .32 : mage ? .28 : .235;
+  const windup = reverse ? (mage ? 7 : bow ? 5 : 4) : 5;
+  const frame = t<.095 ? (reverse ? 7 : 4) : t<release ? windup :
+    t<.62 ? 6 : t<.81 && reverse && !bow ? (mage ? 5 : 4) : 7;
+  const step = smooth((t-.08)/release)-smooth((t-.52)/.4);
   return {frame,dx:step*(bow ? .02 : mage ? .053 : .093),lift:mage ? .04*arc(t) : 0};
 }
 
-export function paintPose(c,id,{x,y,height,pose,t,stride}) {
+export function paintPose(c,id,{x,y,height,pose,t,stride,body}) {
   const running = pose==='run';
   const image = sheets.get(running ? 'stride' : id)?.image;
   if (!image) return false;
-  const {frame,dx,lift} = samplePose(id,pose,t,stride);
+  const {frame,dx,lift} = body ?? samplePose(id,pose,t,stride);
   const [u,v,w,h,pivot=w*.59,ref=id==='arcanist' ? 318 : 300] = (running ? strides : poses)[id][frame];
   const scale = height/ref;
   const left = x+height*dx-pivot*scale;

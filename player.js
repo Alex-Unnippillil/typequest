@@ -2,6 +2,8 @@ import { heroFor, heroPlacement } from './heroes.js';
 import { drawRunner } from './runner.js';
 import { drawArcanist } from './arcanist.js';
 import { drawRanger } from './ranger.js';
+import { combatMotion } from './combat.js';
+import { weaponEffects } from './techniques.js';
 import { paintPose, warmPoses } from './poses.js';
 
 const draw = { vanguard:drawRunner, arcanist:drawArcanist, ranger:drawRanger };
@@ -13,7 +15,6 @@ export function drawHero(ctx,id,state) {
 
 // Sprite atlas coordinates for the top, bottom and walkable surface.
 const rocks = { vanguard:[30,400,145], arcanist:[409,804,514], ranger:[810,1254,902] };
-const lifetimes = {attack:254, special:525, hurt:224, entrance:610, victory:1200};
 const tau = Math.PI*2;
 
 // The runes orbit the boots in perspective, passing behind the actor at
@@ -50,37 +51,21 @@ export function createPlayer(ground, actor, motion) {
   const island = new Image();
   island.decoding = 'async';
   let hero = heroFor(), rig, width, height;
-  let pose = 'idle', start = 0, queued = false, finishing = false, overdrive = false;
+  const combat = combatMotion();
+  let overdrive = false;
 
   function paint(now) {
     if (!rig || !c) return;
-    if (!motion()) {
-      pose = 'idle';
-      queued = finishing = false;
+    const animated = motion();
+    if (!animated) {
+      combat.reset();
       now = 0;
     }
-    if (pose !== 'idle' && now-start >= lifetimes[pose]) {
-      // At racing speed finish the current movement without stockpiling
-      // animations. Every key still fires its projectile immediately.
-      pose = finishing ? 'victory' : queued && now-start < lifetimes[pose]+180 ? 'attack' : 'idle';
-      finishing = false;
-      start = now;
-      queued = false;
-    }
-    const t = pose==='idle' ? (now%3200)/3200 : Math.max(0,(now-start)/lifetimes[pose]);
+    const state = combat.sample(hero.id,now);
     c.clearRect(0,0,width,height);
-    let {x,y,height:s} = rig;
-    let stance = pose;
-    if (pose==='entrance') {
-      // A short takeoff, ballistic descent, plant and recovery.
-      const a = Math.min(1,t/.7);
-      stance = a<1 ? 'special' : t<.87 ? 'land' : 'idle';
-      x -= s*.57*(1-a)**2;
-      y -= s*.42*a*(1-a);
-    }
-    const state = {x,y,height:s,pose:stance,t:pose==='entrance' ? .25+.42*t : t,stride:now/1660};
     if (overdrive) orbit(c,rig,hero,now,false);
-    drawHero(c,hero.id,state);
+    drawHero(c,hero.id,{...rig,...state});
+    if (animated) weaponEffects(c,hero,rig,state,combat.contacts,now);
     if (overdrive) orbit(c,rig,hero,now,true);
   }
 
@@ -126,8 +111,8 @@ export function createPlayer(ground, actor, motion) {
 
   function equip(id) {
     hero = heroFor(id);
-    pose = 'idle';
-    queued = finishing = overdrive = false;
+    combat.reset();
+    overdrive = false;
     actor.dataset.hero = hero.id;
     actor.dataset.art = 'vector';
     warmPoses(hero.id).then(ok=>{
@@ -140,25 +125,11 @@ export function createPlayer(ground, actor, motion) {
   }
 
   function entrance() {
-    if (!motion()) return;
-    start = performance.now();
-    pose = 'entrance';
+    if (motion()) combat.entrance(performance.now());
   }
 
-  function hit(miss, special, final) {
-    if (!motion()) return;
-    const next = miss ? 'hurt' : special ? 'special' : 'attack';
-    finishing = !!final;
-    // A rune can land just after a charged strike. Keep the hero airborne
-    // through both casts instead of restarting a leap in mid-flight.
-    if (next==='special' && pose==='special' && performance.now()-start<285) return;
-    if (next==='attack' && pose!=='idle' && pose!=='entrance') {
-      queued = true;
-    } else {
-      queued = false;
-      pose = next;
-      start = performance.now();
-    }
+  function hit(miss, special, final, rhythm) {
+    if (motion()) combat.hit(hero.id,performance.now(),miss,special,final,rhythm);
   }
 
   island.onload = resize;
