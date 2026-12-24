@@ -1,7 +1,9 @@
 import { quotes } from './quotes.js';
-import { Run, passage, timeString } from './engine.js';
+import { Run, timeString } from './engine.js';
 import { loadProfile, saveProfile, record } from './profile.js';
 import { playSound, setSound } from './sounds.js';
+import { createBackdrop } from './backdrop.js';
+import { createScenery, worldName } from './scenery.js';
 import { Match } from './matches.js';
 
 const $ = selector => document.querySelector(selector);
@@ -22,9 +24,9 @@ let level = profile.level;
 let run, letters, match, pauseAt, noticeTimer;
 let peer = !crypto.subtle;
 let selection = 'versus', state = 'idle', modal = '';
-const sceneKeys = ['rome', 'china', 'india', 'america', 'britain'];
-const scenes = [0,1,2,3,4, 4,4,1,2,1, 3,2,4,3,0, 2,4,3,3,3, 2,3,0,3,3, 3,3,1,0,4, 3,4,0,4,0, 2,4,0,4,3];
-const scene = i => './assets/' + sceneKeys[scenes[i] ?? i % 5] + '.webp';
+const backdrop = createBackdrop($('#motes'), motion);
+const scenery = createScenery($('#art'), backdrop);
+let resultsScreen;
 const q = () => quotes[level];
 
 function notify(text) {
@@ -35,6 +37,7 @@ function notify(text) {
 }
 function applySettings() {
   setSound(profile.sound);
+  backdrop.refresh();
   document.body.classList.toggle('still', !profile.motion);
   const sound = $('#sound');
   sound.innerHTML = icon(profile.sound ? 'speaker-high' : 'speaker-slash');
@@ -64,6 +67,7 @@ function hide() {
   }
   modal = '';
   panel.close();
+  panel.replaceChildren();
   if (run?.start === null) normalHint();
   if (!touch) focusGame();
 }
@@ -77,10 +81,10 @@ function normalHint() {
   if (state === 'done') return;
   if (run.start === null && bestPace()) hint((touch ? 'Tap to race' : 'Race') + ' your best · ' + bestPace() + ' WPM','flag-banner');
   else if (run.start === null) hint(touch ? 'Tap to start typing' : 'Start typing to begin');
-  else if (match?.mine) hint('Waiting for your friend', 'clock');
+  else if (match?.mine) hint('Waiting for the party', 'clock');
   else if (match && touch && document.activeElement !== input) hint('Tap to type');
-  else if (match) hint(match.mode === 'coop' ? (match.host ? 'Type the first half' : 'Type the second half') : 'Race to the finish', 'flag-banner');
-  else if (run.streak >= 10) hint(run.streak + ' keys in a row!', 'fire-fill');
+  else if (match) hint(match.mode === 'coop' ? 'Section ' + (match.index + 1) + ' of ' + match.players.length : 'Race to the finish', 'flag-banner');
+  else if (run.streak >= 10) hint(run.streak + ' key streak · +' + Math.floor(run.longest / 10) * 5 + ' bonus XP', 'fire-fill');
   else hint(run.errors + (run.errors === 1 ? ' mistake' : ' mistakes'), run.errors ? 'target' : 'check-circle');
 }
 function drawText() {
@@ -114,11 +118,14 @@ function revealCaret() {
 function begin(i, start = null) {
   pauseAt = null;
   level = i;
+  resultsScreen = null;
+  backdrop.reset();
+  $('#game').classList.remove('charged');
   if (!match) {
     profile.level = level;
     saveProfile(profile);
   }
-  run = new Run(passage(q().text, match?.mode, match?.host), start);
+  run = new Run(match ? match.text : q().text, start);
   state = start === null ? 'idle' : 'countdown';
   document.body.classList.remove('playing');
   $('#countdown').hidden = start === null;
@@ -128,16 +135,18 @@ function begin(i, start = null) {
   $('#author').textContent = q().author;
   const title = q().source.split(',')[0].replace(/ [0-9]+(\.[0-9]+)?$/, '');
   $('#byline').innerHTML = (title.length < 38 ? title + '<i></i>' : '') + q().year;
-  if ($('#art').getAttribute('src') !== scene(i)) $('#art').src = scene(i);
+  scenery.level(i);
+  $('#level').title = 'Chapter ' + (1 + Math.floor(i / 8)) + ' · ' + worldName(i);
   $('#race').hidden = !match;
   $('#map').innerHTML = match ? icon('sign-out') + 'Leave room' : icon('map-trifold') + 'Level map';
-  $('#restart').hidden = !!match;
+  $('#restart').hidden = !!match && !match.host;
+  $('#restart').innerHTML = match ? icon('users') + 'Lobby' : icon('arrow-clockwise') + 'Restart <kbd>Esc</kbd>';
   $('#hint').disabled = false;
   input.value = '';
   drawText();
   if (match) {
-    $('#race').innerHTML = ['You', 'Friend'].map((name,i) =>
-      '<div><span>' + name + '</span><div class="meter"><div></div></div><small>0%</small></div>').join('');
+    $('#race').innerHTML = match.players.map((p,i) =>
+      '<div><span>' + (match.index === i ? 'You' : p.name) + '</span><div class="meter"><div></div></div><small>0%</small></div>').join('');
     paintRace();
   }
   hide();
@@ -148,11 +157,12 @@ function begin(i, start = null) {
 }
 function paintRace() {
   if (!match) return;
-  const scores = [run.correct / run.text.length, (match.other?.correct || 0) / match.length];
   $('#race').querySelectorAll(':scope > div').forEach((track, i) => {
-    const value = Math.floor(100 * scores[i]) + '%';
+    const p = match.players[i];
+    const n = i === match.index ? run.correct : p.score?.correct || 0;
+    const value = Math.floor(100 * n / match.lengthFor(i)) + '%';
     track.querySelector('.meter div').style.width = value;
-    track.querySelector('small').textContent = value;
+    track.querySelector('small').textContent = value === '100%' ? 'Done' : p.left ? 'Left' : value;
   });
 }
 function refresh() {
@@ -218,6 +228,8 @@ function press(key) {
   state = 'typing';
   document.body.classList.add('playing');
   playSound(result);
+  backdrop.hit({correct:result !== 'miss', streak:run.streak, progress:run.correct / run.text.length, space:result === 'space'});
+  $('#game').classList.toggle('charged', run.streak >= 10);
   if (result === 'miss') {
     el.classList.add('wrong');
     const target = run.text[run.correct];
@@ -225,7 +237,12 @@ function press(key) {
     if (motion()) el.animate([{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], 135);
   } else {
     const milestone = run.streak % 10 === 0;
-    burst(el, milestone ? 12 : 3);
+    burst(el, milestone ? 12 : result === 'space' ? 6 : 3);
+    if (motion()) {
+      const pulse = $('#flare');
+      pulse.getAnimations().forEach(a => a.cancel());
+      pulse.animate([{transform:'scale(.3)',opacity:1},{transform:'scale(' + (milestone ? 4.5 : 2.2) + ')',opacity:0}],340);
+    }
     el.className = 'letter typed' + (run.misses.has(run.correct - 1) ? ' fixed' : '');
     letters[run.correct]?.classList.add('current');
     revealCaret();
@@ -254,49 +271,83 @@ function scoreGrid(pairs) {
 function goldStars(count) {
   return '<span class="stars">' + [1,2,3].map(n => icon(n <= count ? 'star-fill' : 'star')).join('') + '</span>';
 }
-function finish(data, rival) {
+function finish(data, players = []) {
   state = 'done';
   input.blur();
   document.body.classList.remove('playing');
+  backdrop.finish();
   const mode = match?.mode || 'solo';
-  const tie = rival && Math.round(data.elapsed) === Math.round(rival.elapsed);
-  const won = rival && !tie && data.elapsed < rival.elapsed;
+  const party = players.length > 1;
+  const order = players.map((p, i) => ({
+    player:p, me:i === match.index, time:p.score?.correct === match.lengthFor(i) ? Math.round(p.score.elapsed) : Infinity,
+  }));
+  const racers = order.filter(row => isFinite(row.time)).sort((a,b) => a.time - b.time);
+  const first = racers[0]?.time;
+  const tied = party && first === racers[1]?.time;
+  const won = party && mode === 'versus' && !tied && racers[0]?.me && racers.length > 1;
   const result = record(profile, data, level, quotes.length, mode, won);
   refresh();
   const last = level === quotes.length - 1;
-  const next = !last && (!match || match.host);
-  const title = mode === 'coop' ? 'Quest complete!' : rival ? (tie ? 'A tie!' : won ? 'You won!' : 'Race complete') :
-    last ? 'Campaign complete!' : 'Level complete!';
-  const other = rival ? '<div class="comparison"><b>' + (mode === 'coop' ? 'Team time ' +
-    (Math.max(data.elapsed,rival.elapsed)/1000).toFixed(2) + 's' : 'Your time ' + (data.elapsed/1000).toFixed(2) + 's') +
-    '</b><span>Friend · ' + (rival.elapsed/1000).toFixed(2) + 's · ' + rival.wpm + ' WPM · ' + rival.accuracy + '%</span></div>' : '';
+  const chapter = Math.floor(level / 8);
+  const complete = !match && profile.best[level] && (level + 1) % 8 === 0 &&
+    Array.from({length:8},(_,i) => !!profile.best[chapter * 8 + i]).every(Boolean);
+  const title = party ? (mode === 'coop' ? 'Quest complete!' : won ? 'You won!' : tied ? 'Photo finish!' : 'Race complete') :
+    !match && last && Object.keys(profile.best).length === quotes.length ? 'Campaign complete!' :
+    complete ? 'Chapter ' + (chapter+1) + ' complete!' : data.errors === 0 ? 'Perfect run!' : 'Level complete!';
+  if (mode === 'versus') order.sort((a, b) => a.time - b.time);
+  const other = !party ? '' : '<div class="standings">' + (mode === 'coop' ?
+    '<b>Team time · ' + (racers.at(-1).time/1000).toFixed(2) + 's</b>' : '') +
+    order.map(({time,player,me},i) => '<div class="' + (me ? 'self' : '') + '">' +
+      (mode === 'coop' ? icon('check-circle') : time === first ? icon('crown') : '<span>' + (i+1) + '</span>') +
+      '<b>' + player.name + (me ? ' (you)' : '') + '</b>' +
+      (isFinite(time) ? '<span>' + player.score.wpm + ' WPM</span><span>' + (time/1000).toFixed(2) + 's</span>' :
+        '<span>Left</span>') + '</div>').join('') + '</div>';
   const controls = match && !match.host ? '<p class="dim">Waiting for the host to choose the next round.</p>' :
     '<div class="buttons">' + button('retry',match ? 'Rematch' : 'Retry','arrow-clockwise','secondary') +
-    button(next ? 'next' : 'all',next ? 'Next level' : match ? 'New match' : 'Level map',next ? 'arrow-right' : 'map-trifold','primary') + '</div>';
+    button(last ? (match ? 'lobby' : 'all') : 'next',last ? match ? 'Lobby' : 'Level map' : 'Next level',last ? 'map-trifold' : 'arrow-right','primary') + '</div>';
   playSound('level');
-  show('results', title,
+  const progress = complete ? '<div class="seal">' + icon('shield-star-duotone') + chapterNames[chapter] + ' · ' +
+    chapterStars(chapter) + ' / 24 stars</div>' : '';
+  const follow = !match && !last ? '<div class="upnext">Next · ' + worldName(level+1) + ' · ' + quotes[level+1].author + '</div>' : '';
+  const actions = match ? '<div class="below">' + (match.host && !last ? button('lobby','Lobby','users','plain') : '') + button('leave','Leave room','sign-out','plain') + '</div>' :
+    '<div class="below">' + button('map','Level map','map-trifold','plain') + button('board','Leaderboard','trophy','plain') + '</div>';
+  // Keep the board optional and off the input path. Only complete solo runs qualify.
+  if (!match) rememberRun(data);
+  const share = !match && canRank(level, data) ? button('submit','Share ' + data.wpm + ' WPM on leaderboard','trophy','post') : '';
+  resultsScreen = [title,
     '<div class="awards">' + goldStars(result.rating) + '<b>+' + result.xp + ' XP</b>' +
-    (result.personalBest ? '<b>New best!</b>' : '') + '</div>' +
+    (result.personalBest ? '<b>New best!</b>' : '') + '</div>' + progress +
     scoreGrid([[data.wpm,'WPM'],[data.accuracy+'%','Accuracy'],[data.longest,'Best streak'],[(data.elapsed/1000).toFixed(1)+'s','Time']]) +
     other + (mode === 'coop' ? '<blockquote>“' + q().text + '”</blockquote>' : '') +
     '<div class="history-note"><b>' + q().author + ' · ' + q().year + '</b>' + aboutText() + '</div>' +
     (!result.saved ? '<p>Storage is unavailable. Progress lasts until you reload.</p>' : '') +
-    controls + (match ? button('leave','Leave room','sign-out','plain') : ''));
+    share + controls + follow + actions];
+  show('results', ...resultsScreen);
   burst($('.stars'), 38, true);
 }
 
+const chapterNames = ['First light','The open road','Voices of freedom','Beyond the horizon',
+  'The turning tide','Ancient echoes','Across the seas','A new dawn'];
+function chapterStars(chapter) {
+  return Array.from({length:8},(_,i) => profile.best[chapter * 8 + i]?.stars || 0).reduce((a,b)=>a+b,0);
+}
 function levelMap() {
   const rows = quotes.map((item,i) => {
     const best = profile.best[i];
     const locked = i > profile.unlocked;
-    return '<button class="level-row ' + (level === i ? 'selected' : '') + '" data-action="choose" data-level="' + i +
+    const c = Math.floor(i/8);
+    const band = i % 8 === 0 ? '<div class="chapter">' + icon('shield-star') + (c+1) + ' · ' + chapterNames[c] +
+      '<span>' + chapterStars(c) + ' / 24 ' + icon('star-fill') + '</span></div>' : '';
+    return band + '<button class="level-row ' + (level === i ? 'selected' : '') + '" data-action="choose" data-level="' + i +
       '" ' + (locked ? 'disabled' : '') + '><span>' + pad(i+1) + '</span><div>' + item.author +
-      '<small>' + item.year + ' · ' + item.text.length + ' keys</small></div>' +
-      (best ? goldStars(best.stars) : '') + icon(locked ? 'lock-simple' : 'caret-right') + '</button>';
+      '<small>' + worldName(i) + ' · ' + item.text.length + ' keys</small></div>' +
+      (best ? '<div class="map-best">' + goldStars(best.stars) + '<small>' + best.wpm + ' WPM</small></div>' : '') +
+      icon(locked ? 'lock-simple' : 'caret-right') + '</button>';
   }).join('');
   show('levels', 'Level map', '<p class="dim">' + Object.keys(profile.best).length + ' of ' + quotes.length +
     ' cleared. Finish a passage to unlock the next.</p><div class="levels-list">' + rows + '</div>');
-  $('.selected')?.scrollIntoView({ block: 'nearest' });
+  const list = $('.levels-list');
+  list.scrollTop = Math.max(0, $('.selected').offsetTop - list.offsetTop - list.clientHeight * .35);
 }
 function statistics() {
   const best = Object.values(profile.best);
@@ -319,64 +370,93 @@ function settings() {
   const option = (id,title,sub) => '<label class="setting"><span>' + title + '<small>' + sub + '</small></span><input type="checkbox" data-setting="' +
     id + '"' + (profile[id] ? ' checked' : '') + '></label>';
   show('settings','Settings', option('sound','Sound effects','Keystrokes, streaks and finish cues') +
-    option('motion','Animations','Sparks, key flashes and floating embers') +
+    option('motion','Animations','Spells, weather and key flashes') +
     option('exact','Match capitals','Campaign only. Use Shift for uppercase letters.') +
     option('pacer','Race your best','A violet flag follows your best pace on replays.') +
     '<div class="guide"><h3>How to play</h3><p>Type the passage, including punctuation. A missed key resets your streak. Type the highlighted character to keep going.</p>' +
-    '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Speed is measured in five-character words per minute.</p>' +
+    '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Every ten keys in your longest streak add 5 bonus XP. Speed is measured in five-character words per minute.</p>' +
     '<p>Press Esc to restart a solo run. Press Enter on the results screen to continue.</p></div>' +
     button('close','Back to game',null,'primary full'));
+}
+function playerField() {
+  return '<label class="level-select">Display name<input maxlength="20" id="nickname" type="text" placeholder="Choose a nickname" autocomplete="off"></label>';
+}
+function chooseLevel(i, id) {
+  return '<select id="' + id + '">' + quotes.map((item, j) =>
+    '<option value="' + j + '" ' + (j === i ? 'selected' : '') + '>' + pad(j + 1) + ' · ' + item.author + '</option>').join('') + '</select>';
 }
 function multiplayer() {
   const choice = (id, name, desc, symbol) => '<button class="choice ' + (selection === id ? 'selected' : '') +
     '" data-action="' + id + '" aria-pressed="' + (selection === id) + '">' + icon(symbol) + '<span>' + name + '<small>' + desc +
     '</small></span>' + icon(selection === id ? 'check-circle-fill' : 'caret-right') + '</button>';
-  show('multi','Multiplayer','<p class="dim">Host a private game for two. Share the invite link with a friend on another computer.</p>' +
-    choice('versus','Versus','Race through the same quote. Fastest time wins.','sword-duotone') +
-    choice('coop','Co-op','Split a quote and finish it together.','users-duotone') +
-    '<label class="level-select">Starting passage<select id="pick">' + quotes.map((item,i) =>
-      '<option value="' + i + '" ' + (i === level ? 'selected' : '') + '>' + pad(i+1) + ' · ' + item.author + '</option>').join('') +
-    '</select></label>' + (location.protocol === 'https:' ?
+  show('multi','Multiplayer','<p class="dim">Play solo or invite up to three friends. You decide when the round starts.</p>' +
+    choice('versus','Versus','Race through the same passage. Fastest time wins.','sword-duotone') +
+    choice('coop','Co-op','Split the passage and finish as a team.','users-duotone') +
+    playerField() + '<label class="level-select">Starting passage' + chooseLevel(level,'pick') +
+    '</label>' + (location.protocol === 'https:' ?
     '<label class="setting"><span>Direct connection<small>Use WebRTC instead of the encrypted relay</small></span><input type="checkbox" id="direct"' +
     (peer ? ' checked' : '') + '></label>' : '') + button('host','Create room','link-simple','primary full') +
-    '<p class="footnote">Keep this tab open. Only invite someone you trust. Direct connections may share your IP address with the other player.</p>');
+    '<p class="footnote">Keep this tab open. Only invite people you trust. Direct connections may share your IP address.</p>');
+  $('#nickname').value = profile.nickname || '';
 }
-function lobby() {
-  const status = ready => ready ? '<span class="ready">' + icon('check-circle') + ' Ready</span>' : '<span>Joined</span>';
-  show('lobby',match.title + ' room','<p class="dim">Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author + '</p>' +
-    '<div class="lobby-row"><b>You</b>' + status(match.localReady) + '</div><div class="lobby-row"><b>Friend</b>' + status(match.remoteReady) + '</div>' +
-    '<p>' + (match.mode === 'coop' ? 'Type the ' + (match.host ? 'first' : 'second') + ' half. You finish as a team.' :
-     'Type the same quote. The fastest finish wins.') + ' Capitalization is optional.</p>' +
-    (match.localReady ? '<p class="dim">' + (match.remoteReady ? 'Starting…' : 'Waiting for your friend…') + '</p>' :
-      button('ready','Ready to play','check','primary full')) + button('leave','Leave room','sign-out','plain'));
+function lobby(reason = '') {
+  const { host, players, mode, maxPlayers, countdown, index } = match;
+  const count = players.length;
+  const sync = match.state === 'sync';
+  const config = (key, label, list, value) => '<label>' + label + '<select id="' + key + '" data-config="' + key + '">' +
+    list.map(([v,name]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + name + '</option>').join('') + '</select></label>';
+  const seats = players.map(({id,name}, i) =>
+    '<div class="seat">' + icon(i === 0 ? 'crown-duotone' : 'user') + '<span>' + name + (i === index ? ' (you)' : '') +
+    '<small>' + (i === 0 ? 'Host' : 'Player ' + (i+1)) + ' · ' + match.lengthFor(i) + ' keys</small></span>' +
+    (host && i > 0 && !sync ? '<button class="tool" aria-label="Remove ' + name + '" title="Remove player" data-action="kick" data-id="' + id + '">' + icon('x') + '</button>' : '') +
+    '</div>').join('');
+  const options = host && !sync ? '<div class="config">' +
+    config('mode','Mode',[['versus','Versus'],['coop','Co-op']],mode) +
+    config('maxPlayers','Party size',[1,2,3,4].filter(n => n >= count).map(n => [n,n]),maxPlayers) +
+    config('countdownTime','Countdown',[0,3,5,10].map(n => [n,n ? n+' sec' : 'Off']),countdown) + '</div>' +
+    '<label class="level-select">Passage' + chooseLevel(match.level,'partyLevel') + '</label>' :
+    '<p class="dim">Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author + ' · ' + (countdown ? countdown + 's countdown' : 'Instant start') + '</p>';
+  const invite = host && !sync && maxPlayers > 1 ? '<div class="invite"><input id="link" readonly aria-label="Invite link">' +
+    button('copy','Copy invite','copy','secondary') + (navigator.share ? '<button class="tool" data-action="share" aria-label="Share invite">' + icon('share-network') + '</button>' : '') + '</div>' : '';
+  const keep = modal === 'lobby' && document.activeElement?.id;
+  const scroll = modal === 'lobby' ? panel.scrollTop : 0;
+  show('lobby',match.title + ' room', invite + '<div class="online"><i></i> Party · ' + count + ' / ' + maxPlayers +
+    (count === maxPlayers ? ' · Full' : '') + '</div><div class="seats">' + seats + '</div>' + options +
+    (reason ? '<p id="roomReason"></p>' : '') +
+    '<p class="footnote">' + (mode === 'coop' ? 'Each player types one section. Finish together.' :
+     'Fastest finish wins.') + ' Capitals are optional.</p>' +
+    (host && !sync ? button('start','Start with ' + count + (count === 1 ? ' player' : ' players'),'play-fill','primary full') :
+      '<p class="online"><i></i>' + (sync ? 'Synchronizing clocks…' : 'Waiting for the host to start…') + '</p>') +
+    button('leave',host ? 'Close room' : 'Leave room','sign-out','plain'),true);
+  if (invite) {
+    $('#link').value = match.invite;
+    $('#link').onclick = () => $('#link').select();
+  }
+  if (reason) $('#roomReason').textContent = reason;
+  if (keep) document.getElementById(keep)?.focus({preventScroll:true});
+  panel.scrollTop = scroll;
 }
 function connect(id, i, usePeer = peer) {
   if (match) return;
+  profile.nickname = $('#nickname').value.trim().slice(0,20);
+  saveProfile(profile);
   if (run.start !== null && run.end === null) pauseAt ??= performance.now();
   show('joining',id ? 'Joining room' : 'Creating room','<p class="dim">Connecting…</p>' + button('leave','Cancel',null,'secondary full'));
-  match = new Match({id, mode:selection, level:i, peer:usePeer, ui:{
-    waiting() {
-      show('waiting',match.title + ' room','<p class="dim">Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author +
-        '</p><p>Send this invite to one friend. Keep the room open until they join.</p>' +
-        '<div class="invite"><input id="link" readonly aria-label="Invite link">' + button('copy','Copy link','copy','primary') + '</div>' +
-        '<p class="online"><i></i> Waiting for a friend…</p>' + button('leave','Close room',null,'secondary full'));
-      $('#link').value = match.invite;
-      $('#link').onclick = () => $('#link').select();
-    },
+  match = new Match({id, name:profile.nickname, mode:selection, level:i, peer:usePeer, ui:{
     error(reason) {
       const completed = modal === 'results';
       match = null;
       if (completed) {
         panel.querySelectorAll('.buttons, .plain, .dim').forEach(el => el.remove());
-        panel.insertAdjacentHTML('beforeend','<p class="dim">Your friend left the room.</p>' + button('leave','Return to campaign',null,'primary full'));
+        panel.insertAdjacentHTML('beforeend','<p class="dim">The room closed.</p>' + button('leave','Return to campaign',null,'primary full'));
         modal = 'offline';
         return;
       }
-      show('error','Room closed','<p id="reason"></p><p class="dim">Check the link and your network. You can also host on the same Wi-Fi using the local server.</p>' +
+      show('error','Room closed','<p id="reason"></p><p class="dim">Check the invite and your network. You can also host on the same Wi-Fi using the local server.</p>' +
         '<div class="buttons">' + button('leave','Campaign',null,'secondary') + button('another','New room','users','primary') + '</div>');
       $('#reason').textContent = reason;
     },
-    lobby, start: begin, progress: paintRace, finish,
+    lobby, start: begin, progress: paintRace, finish, notice: notify,
   }});
 }
 function leave() {
@@ -387,6 +467,9 @@ function leave() {
 function closeView() {
   if (['waiting','lobby','joining','offline','error'].includes(modal) || (modal === 'results' && match)) return leave();
   if (modal === 'results') return begin(level);
+  if (modal === 'publish' && state === 'done') return show('results', ...resultsScreen);
+  if (modal === 'publish') return leaderboard(candidate?.level);
+  if (state === 'done' && resultsScreen && !match) return show('results', ...resultsScreen);
   hide();
 }
 async function copyLink(btn) {
@@ -403,9 +486,14 @@ async function copyLink(btn) {
   btn.innerHTML = icon('check') + 'Copied';
 }
 function act(action, el) {
-  if (match && ['home','map','multi','stats','settings','restart','about'].includes(action)) {
+  if (match && action === 'restart' && match.host) {
+    show('confirm','Return to the lobby?', '<p>End this round and keep the party together. The clock is still running.</p>' +
+      '<div class="buttons">' + button('lobby','End round',null,'secondary') + button('close','Keep playing',null,'primary') + '</div>');
+    return;
+  }
+  if (match && ['home','map','multi','stats','settings','restart','about','board'].includes(action)) {
     if (['home','map','multi'].includes(action)) {
-      show('confirm','Leave this room?', '<p>This ends the match for both players. The clock will keep running until you leave.</p>' +
+      show('confirm','Leave this room?', '<p>' + (match.host ? 'The party will close for everyone.' : 'You will leave this round.') + ' The clock is still running.</p>' +
         '<div class="buttons">' + button('leave','Leave room',null,'secondary') + button('close','Keep playing',null,'primary') + '</div>');
     } else {
       notify('Available after the match');
@@ -432,22 +520,31 @@ function act(action, el) {
       button('close','Back to game',null,'primary full')); break;
     case 'next': case 'retry': {
       const i = level + Number(action === 'next');
-      if (match) match.offer(i);
+      if (match) { match.reset(i); match.start(); }
       else begin(i);
       playSound('start');
       break;
     }
-    case 'all': if (match) {leave(); multiplayer();} else {begin(level); levelMap();} break;
+    case 'all': if (match) match.reset(); else levelMap(); break;
+    case 'board': leaderboard(); break;
+    case 'submit': submitPrompt(); break;
+    case 'publish': publish(el); break;
+    case 'reloadScores': leaderboard($('#ranking').value); break;
+    case 'share': navigator.share({title:'TypeQuest',text:'Join my ' + match.title + ' party in TypeQuest',url:match.invite})
+      .catch(e => {if (e.name !== 'AbortError' && $('#link')) copyLink($('[data-action="copy"]'));}); break;
     case 'multi': multiplayer(); break;
     case 'coop': case 'versus': {
-      const prior = $('#pick').value;
+      const prior = $('#pick').value, name = $('#nickname').value;
       selection = action;
       multiplayer();
       $('#pick').value = prior;
+      $('#nickname').value = name;
       break;
     }
     case 'host': connect(null,Number($('#pick').value)); break;
-    case 'ready': match.ready(); break;
+    case 'start': match?.start(); break;
+    case 'kick': match?.kick(el.dataset.id); break;
+    case 'lobby': match?.reset(); break;
     case 'copy': copyLink(el); break;
     case 'leave': leave(); break;
     case 'another': leave(); multiplayer(); break;
@@ -466,6 +563,10 @@ panel.addEventListener('click',event => {
 });
 panel.addEventListener('change', event => {
   if (event.target.id === 'direct') { peer = event.target.checked; return; }
+  if (event.target.id === 'ranking') return renderRanking();
+  const key = event.target.dataset.config;
+  if (match?.host && key) return match.configure({[key === 'countdownTime' ? 'countdown' : key]:key === 'mode' ? event.target.value : Number(event.target.value)});
+  if (match?.host && event.target.id === 'partyLevel') return match.configure({level:Number(event.target.value)});
   const pref = event.target.dataset.setting;
   if (!pref) return;
   profile[pref] = event.target.checked;
@@ -510,18 +611,110 @@ function checkInvite() {
   if (!id || match) return;
   history.replaceState(null,'',location.pathname + location.search);
   if (!/^[0-9a-f]{32}$/.test(id)) return notify('This invite is invalid.');
-  show('invitePrompt','Join a friend?', '<p>Join this private two-player game. Only accept invites from people you trust. A direct connection may share your IP address with the host.</p>' +
+  show('invitePrompt','Join a friend?', '<p>Join a private party of up to four players. Only accept invites from people you trust. A direct connection may share your IP address with the host.</p>' + playerField() +
     '<div class="buttons">' + button('close','Cancel',null,'secondary') + button('join','Join room','users','primary') + '</div>');
+  $('#nickname').value = profile.nickname || '';
   $('[data-action="join"]').dataset.id = id;
   $('[data-action="join"]').dataset.direct = params.get('direct') === '1' ? '1' : '0';
 }
 window.addEventListener('hashchange',checkInvite);
-for (let i=0; i<35; i++) {
-  const particle = document.createElement('i');
-  particle.style.cssText = 'left:' + Math.random()*100 + '%;top:' + (48 + Math.random()*50) + '%;width:3px;height:3px;animation-delay:-' +
-    Math.random()*10 + 's;animation-duration:' + (5 + Math.random()*5) + 's';
-  $('#motes').append(particle);
+let publicRuns = [], recentPublic = [], boardStatus = '', boardRequest = 0;
+let candidate, sending = false;
+function canRank(i,data) {
+  return data.correct === quotes[i].text.length && data.accuracy >= 90 && data.wpm > 0 && data.wpm <= 300;
 }
+function rememberRun(data) {
+  candidate = canRank(level,data) ? {level, data} : null;
+}
+function renderRanking() {
+  if (modal !== 'leaderboard') return;
+  const filter = $('#ranking').value;
+  const people = new Set();
+  const scores = [...recentPublic,...publicRuns].filter(s => filter === 'all' || s.level === Number(filter))
+    .sort((a,b) => b.wpm-a.wpm || b.accuracy-a.accuracy || a.elapsed-b.elapsed || a.id.localeCompare(b.id))
+    .filter(s => !people.has(s.id) && people.add(s.id));
+  const rows = $('#ranks');
+  rows.replaceChildren();
+  scores.forEach((s,i) => {
+    if (i >= 100 && !s.mine) return;
+    const row = document.createElement('div');
+    row.className = 'rank' + (s.mine ? ' self' : '');
+    row.innerHTML = (i === 0 ? icon('crown-duotone') : '<span>' + (i+1) + '</span>') +
+      '<div><b></b><small>Lv ' + pad(s.level + 1) + ' · ' + quotes[s.level].author + '</small></div><span>' +
+      s.accuracy + '%</span><strong>' + s.wpm + '</strong>';
+    row.querySelector('b').textContent = s.name + (s.mine ? ' (you)' : '');
+    rows.append(row);
+  });
+  $('#rankState').textContent = boardStatus || (scores.length ? 'Best result per player · Top 100' : 'No scores yet. Be the first to post a run.');
+}
+async function leaderboard(filter = 'all', message = '') {
+  const request = ++boardRequest;
+  show('leaderboard','Global leaderboard','<div class="filters">' +
+    chooseLevel(0,'ranking').replace('<select id="ranking">','<select aria-label="Leaderboard passage" id="ranking"><option value="all">All levels</option>') +
+    '<button data-action="reloadScores" class="tool" aria-label="Refresh scores">' + icon('arrow-clockwise') + '</button></div>' +
+    '<div class="rank legend"><span>#</span><span>Player</span><span>Acc.</span><span>WPM</span></div>' +
+    '<div id="ranks"></div><p class="dim" id="rankState" role="status"></p>' +
+    (message ? '<p class="success" role="status"></p>' : '') +
+    '<p class="footnote">Community-reported solo runs with at least 90% accuracy. Scores are public and may expire on the relays.</p>' +
+    (candidate && !sending ? button('submit','Share level ' + pad(candidate.level+1) + ' · ' + candidate.data.wpm + ' WPM','trophy','secondary full') : '') +
+    button('close',state === 'done' ? 'Back to results' : 'Back to game','arrow-left','plain'),true);
+  if (message) $('.success').textContent = message;
+  $('#ranking').value = filter;
+  boardStatus = 'Checking global scores…';
+  renderRanking();
+  try {
+    const {loadScores} = await import('./leaderboard.js');
+    const data = await loadScores();
+    if (request !== boardRequest) return;
+    publicRuns = data;
+    boardStatus = '';
+  } catch {
+    if (request !== boardRequest) return;
+    boardStatus = 'Could not refresh scores. Check your connection and retry.';
+  }
+  renderRanking();
+}
+function submitPrompt() {
+  if (!candidate || sending) return leaderboard(level);
+  const {level:i,data} = candidate;
+  show('publish','Share your score','<p>' + quotes[i].author + ' · ' + data.wpm + ' WPM · ' + data.accuracy + '% accuracy</p>' +
+    playerField() + '<p class="dim">Use a nickname. This will make your nickname and shared bests public on independent Nostr relays under one browser ID. Copies may remain online permanently.</p>' +
+    '<p id="publishState" role="status"></p><div class="buttons">' + button('close','Cancel',null,'secondary') +
+    button('publish','Post score','trophy','primary') + '</div>');
+  $('#nickname').value = profile.alias || '';
+  $('#nickname').focus();
+}
+async function publish(btn) {
+  if (sending || !candidate) return;
+  const name = $('#nickname').value.trim();
+  const status = $('#publishState');
+  if (!/^[\p{L}\p{M}\p{N} _.-]{1,20}$/u.test(name) || !/[\p{L}\p{N}]/u.test(name)) {
+    status.textContent = 'Include a letter or number. Spaces, dots, underscores and hyphens are allowed.';
+    return;
+  }
+  const pending = candidate;
+  sending = true;
+  btn.disabled = true;
+  status.textContent = 'Checking your best and contacting relays…';
+  try {
+    const {publishScore} = await import('./leaderboard.js');
+    recentPublic = await publishScore(name,pending.level,pending.data);
+    profile.alias = name;
+    saveProfile(profile);
+    if (candidate === pending) {
+      candidate = null;
+      if (resultsScreen && !match) resultsScreen[1] = resultsScreen[1].replace(/<button class="post"[^>]*>.*?<\/button>/, '');
+      if (modal === 'results') panel.querySelector('.post')?.remove();
+    }
+    if (modal === 'publish' && status.isConnected) leaderboard(pending.level,'Your best shared run is on the board.');
+  } catch {
+    status.textContent = 'Could not confirm your score. Check your connection or browser storage and try again.';
+  } finally {
+    sending = false;
+    btn.disabled = false;
+  }
+}
+
 applySettings();
 begin(Math.min(profile.level,quotes.length-1));
 checkInvite();

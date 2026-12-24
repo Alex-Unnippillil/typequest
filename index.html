@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0d0d1b">
-  <meta name="description" content="Type your way through history. Master famous quotes, beat your personal best and invite a friend to a private race or co-op quest.">
+  <meta name="description" content="Type your way through history. Master famous quotes, beat your personal best and invite up to three friends to a private race or co-op quest.">
   <title>TypeQuest · A typing adventure</title>
   <link rel="icon" href="./assets/sword.svg">
-  <link rel="preload" href="./assets/rome.webp" as="image">
+  <link rel="preload" href="./assets/world-0.webp" as="image">
   <link rel="preload" href="./assets/mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <script type="module" src="./app.js"></script>
@@ -19,6 +19,7 @@
       <nav aria-label="Game">
         <button data-action="map" id="campaign" class="active"><i data-i="map-trifold"></i>Campaign</button>
         <button data-action="multi" id="multi"><i data-i="users"></i>Multiplayer</button>
+        <button data-action="board" id="board" aria-label="Global leaderboard"><i data-i="trophy"></i><span>Leaderboard</span></button>
         <button data-action="stats"><i data-i="chart-bar"></i>Stats</button>
       </nav>
       <div class="tools">
@@ -30,7 +31,7 @@
     </div>
   </header>
   <main>
-    <div id="landscape" aria-hidden="true"><img id="art" src="./assets/rome.webp" alt="" fetchpriority="high"><div id="motes"></div></div>
+    <div id="landscape" aria-hidden="true"><canvas id="art"></canvas><div id="motes"></div></div>
     <div id="stage">
       <div class="level-title">
         <button class="kicker" data-action="map" id="level"><span>Level 01</span></button>
@@ -51,7 +52,7 @@
           <span id="passage" class="sr"></span>
           <div id="countdown" hidden></div>
         </div>
-        <div class="track"><div class="meter"><div id="progress"></div><span id="pacer" hidden></span></div><span id="count"></span></div>
+        <div class="track"><div class="meter"><div id="progress"><i id="flare"></i></div><span id="pacer" hidden></span></div><span id="count"></span></div>
       </section>
       <div class="actions">
         <button class="subtle" data-action="map" id="map"><i data-i="map-trifold"></i>Level map</button>
