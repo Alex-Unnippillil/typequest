@@ -4,7 +4,23 @@
 
 ![A knight overlooking the Colosseum and the river at sunset](assets/rome.webp)
 
-Type 64 historical passages across eight illustrated chapters. Journey from Marcus Aurelius in Rome to Nelson Mandela at the Cape of Hope. Along the way, meet Ashoka, Murasaki Shikibu, Thiruvalluvar, Olaudah Equiano, Albert Einstein and many others. Every level includes a short historical note and a link to the source.
+Break the wards of 64 bosses by typing historical passages across eight illustrated chapters. Journey from Marcus Aurelius in Rome to Nelson Mandela at the Cape of Hope. Along the way, meet Ashoka, Murasaki Shikibu, Thiruvalluvar, Olaudah Equiano, Albert Einstein and many others. Every level includes a short historical note and a link to the source.
+
+## Boss battles
+
+Each character you type correctly, including spaces and punctuation, removes **1 HP**. The HP bar has three phases. Cross each threshold to break a ring around the boss. Complete the passage to break the last ward and defeat the boss. A mistake triggers the encounter’s counterspell and resets your streak. You keep all the damage you have dealt.
+
+The 64 stages pair a landscape with a new illustrated island, a still boss portrait, and a pair of animated spells. Select the author's name during a solo run to see the spells and the historical source. In Newton’s hall, orbits and a prism trace the battle. On the lunar surface, a leap meets a meteor shower. Open **Level map** to preview the opponents. In **Multiplayer**, the host can pick any of the 64 passages.
+
+Five passages credit a text, gathering, organization or mission. Their bosses are original symbolic guardians.
+
+| Passage | Guardian |
+| --- | --- |
+| Dhammapada | Golden lotus |
+| Seneca Falls Convention | Mechanical figure of justice |
+| Bhagavad Gita | Celestial chariot wheel |
+| United Nations | Globe and olive branches |
+| Apollo 11 | Lunar lander |
 
 ## Play
 
@@ -13,8 +29,8 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 - **Campaign** unlocks the next passage on completion. Collect 24 stars per chapter. A violet flag on replays tracks your best pace.
 - **Daily quest** is in the level map and leaderboard. Everyone gets the same passage at midnight UTC. Earn 100 extra XP for the first daily clear and build a streak on consecutive days.
 - **Leaderboard** lets you pick a published time and race a flag moving at that player's average pace. Try to finish before the flag reaches the end. The daily quest and pace races preserve your campaign position.
-- **Versus** gives every player the same text. Lowest elapsed time wins.
-- **Co-op** divides a quote into sections at word boundaries. The team finishes when the last section is complete.
+- **Versus** gives each player an independent boss with the same HP and passage. Lowest elapsed time wins.
+- **Co-op** divides a quote into sections at word boundaries. All players damage a single shared boss. Its HP equals the total number of assigned keys. Spaces between separate assignments are excluded. The team wins when the last section is complete.
 - **Stats** shows best speed, streaks, perfect passages, wins and recent results. The current browser saves progress and settings.
 
 Press **Esc** to restart a solo run. Press **Enter** on the result screen to continue. Use the speaker button to mute the game. Settings include strict capitals for solo play, animation controls and a pace marker toggle. The game respects the device’s reduced-motion setting.
@@ -89,6 +105,9 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | Layout, keyboard and touch input, menus and game state |
 | `engine.js`, `profile.js` | Typing rules, scoring and local records |
+| `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
+| `arena.js`, `frames.js` | Sprite and island placement, shield rings and chapter loading |
+| `magic-early.js`, `magic-late.js` | 64 hand-coded pairs of animated spells |
 | `quotes.js` | Campaign text, authors, dates, context and sources |
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
 | `server.mjs` | Static server and four-seat LAN relay |
@@ -100,10 +119,10 @@ GitHub Pages publishes the root of `gh-pages`. After testing a release on `main`
 
 ## Sources and credits
 
-The passage collection is a curated selection. Historical dates may be approximate. Several texts use older English translations. Capitalization, punctuation and line breaks have been normalized for standard English keyboards. Click the author or open the results to inspect the source. The illustrated scenery is thematic.
+The passage collection is a curated selection. Historical dates may be approximate. Several texts use older English translations. Capitalization, punctuation and line breaks have been normalized for standard English keyboards. Click the author or open the results to inspect the source. Scenery and portraits are artistic interpretations. The historical figures are still illustrations. Animated effects depict the weather, spells and magic wards.
 
 - [Phosphor Icons](https://phosphoricons.com/) 2.1.1, MIT. The bundled sprite contains a selection of icons.
 - Outfit, JetBrains Mono, Pixelify Sans and Vollkorn via [Fontsource](https://fontsource.org/), with license files under `assets/`.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools) 2.26.1 with Noble Curves and Hashes 2.0.1. Bundled notices are in [vendor/nostr.LICENSE](vendor/nostr.LICENSE).
 - PeerJS 1.5.5, MIT, bundled in `vendor/` for direct mode.
-- Original pixel-art landscapes generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into one audio sprite. See [audio credits](audio/credits.txt).
+- Original pixel-art landscapes, islands and portraits generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into one audio sprite. See [audio credits](audio/credits.txt).
