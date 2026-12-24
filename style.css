@@ -291,3 +291,7 @@ body:has(#race:not([hidden])) #landscape:after{background:linear-gradient(transp
 .still *,.still *:before,.still *:after{animation:none!important;transition:none!important}
 .still #motes{display:none}
 
+.track .meter{position:relative}
+#pacer{position:absolute;top:-5px;height:16px;width:2px;background:#d4bcff;box-shadow:0 0 6px #af7af75c;border-radius:1px;transition:left .1s linear}
+#pacer:before{content:"";position:absolute;top:-4px;left:0;width:10px;height:9px;background:var(--violet);clip-path:polygon(0 0,100% 0,72% 50%,100% 100%,0 100%)}
+.results blockquote{font:17px/1.5 var(--mono);color:#eeeaff}

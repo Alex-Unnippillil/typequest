@@ -3,7 +3,7 @@ import { reward, stars } from './engine.js';
 const key = 'typequest-v1';
 const fresh = () => ({
   level: 0, unlocked: 0, xp: 0, plays: 0, wins: 0, team: 0,
-  best: {}, history: [], sound: true, exact: false, motion: true,
+  best: {}, history: [], sound: true, exact: false, motion: true, pacer: true,
 });
 
 export function loadProfile() {

@@ -44,6 +44,7 @@ function applySettings() {
 function focusGame() {
   if (panel.open || state === 'done') return;
   input.focus({ preventScroll: true });
+  if (touch && match) normalHint();
   if (touch) $('#game').scrollIntoView({ block: 'center' });
 }
 function show(view, title, content, wide = false) {
@@ -63,15 +64,21 @@ function hide() {
   }
   modal = '';
   panel.close();
+  if (run?.start === null) normalHint();
   if (!touch) focusGame();
 }
 function hint(text, symbol = 'keyboard') {
   $('#hint').innerHTML = icon(symbol) + '<span>' + text + '</span>';
 }
+function bestPace() {
+  return !match && profile.pacer ? profile.best[level]?.wpm : 0;
+}
 function normalHint() {
   if (state === 'done') return;
-  if (run.start === null) hint(touch ? 'Tap to start typing' : 'Start typing to begin');
+  if (run.start === null && bestPace()) hint((touch ? 'Tap to race' : 'Race') + ' your best · ' + bestPace() + ' WPM','flag-banner');
+  else if (run.start === null) hint(touch ? 'Tap to start typing' : 'Start typing to begin');
   else if (match?.mine) hint('Waiting for your friend', 'clock');
+  else if (match && touch && document.activeElement !== input) hint('Tap to type');
   else if (match) hint(match.mode === 'coop' ? (match.host ? 'Type the first half' : 'Type the second half') : 'Race to the finish', 'flag-banner');
   else if (run.streak >= 10) hint(run.streak + ' keys in a row!', 'fire-fill');
   else hint(run.errors + (run.errors === 1 ? ' mistake' : ' mistakes'), run.errors ? 'target' : 'check-circle');
@@ -136,7 +143,7 @@ function begin(i, start = null) {
   hide();
   normalHint();
   refresh();
-  if (touch && document.activeElement === input) focusGame();
+  if (touch && (document.activeElement === input || match)) focusGame();
   else if (!touch) window.scrollTo({ top: 0, behavior: 'instant' });
 }
 function paintRace() {
@@ -167,6 +174,13 @@ function refresh() {
   $('#streak').textContent = data.streak;
   $('#time').textContent = timeString(data.elapsed);
   $('#progress').style.width = data.correct * 100 / run.text.length + '%';
+  const pace = bestPace();
+  const pacer = $('#pacer');
+  pacer.hidden = !pace || state !== 'typing';
+  if (!pacer.hidden) {
+    pacer.style.left = Math.min(100, data.elapsed * pace / (120 * run.text.length)) + '%';
+    pacer.title = 'Personal best · ' + pace + ' WPM';
+  }
   $('#count').textContent = data.correct + ' / ' + run.text.length;
   $('#xp span').textContent = (profile.xp + (state === 'done' ? 0 : data.correct)) + ' XP';
 }
@@ -264,7 +278,8 @@ function finish(data, rival) {
     '<div class="awards">' + goldStars(result.rating) + '<b>+' + result.xp + ' XP</b>' +
     (result.personalBest ? '<b>New best!</b>' : '') + '</div>' +
     scoreGrid([[data.wpm,'WPM'],[data.accuracy+'%','Accuracy'],[data.longest,'Best streak'],[(data.elapsed/1000).toFixed(1)+'s','Time']]) +
-    other + '<div class="history-note"><b>' + q().author + ' · ' + q().year + '</b>' + aboutText() + '</div>' +
+    other + (mode === 'coop' ? '<blockquote>“' + q().text + '”</blockquote>' : '') +
+    '<div class="history-note"><b>' + q().author + ' · ' + q().year + '</b>' + aboutText() + '</div>' +
     (!result.saved ? '<p>Storage is unavailable. Progress lasts until you reload.</p>' : '') +
     controls + (match ? button('leave','Leave room','sign-out','plain') : ''));
   burst($('.stars'), 38, true);
@@ -306,6 +321,7 @@ function settings() {
   show('settings','Settings', option('sound','Sound effects','Keystrokes, streaks and finish cues') +
     option('motion','Animations','Sparks, key flashes and floating embers') +
     option('exact','Match capitals','Campaign only. Use Shift for uppercase letters.') +
+    option('pacer','Race your best','A violet flag follows your best pace on replays.') +
     '<div class="guide"><h3>How to play</h3><p>Type the passage, including punctuation. A missed key resets your streak. Type the highlighted character to keep going.</p>' +
     '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Speed is measured in five-character words per minute.</p>' +
     '<p>Press Esc to restart a solo run. Press Enter on the results screen to continue.</p></div>' +
@@ -475,7 +491,10 @@ window.addEventListener('keydown',event => {
   if (event.target.closest('button') && (event.key === ' ' || event.key === 'Enter')) return;
   if (event.key.length === 1) {
     event.preventDefault();
-    if (!event.repeat) press(event.key);
+    if (!event.repeat) {
+      if (document.activeElement !== input && !touch) focusGame();
+      press(event.key);
+    }
   } else if (event.key === 'Backspace' && event.target === input) event.preventDefault();
 });
 input.addEventListener('paste',e => e.preventDefault());
