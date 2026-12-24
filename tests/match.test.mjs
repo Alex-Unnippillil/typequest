@@ -307,3 +307,22 @@ test('a failed transport during automatic rollover closes without a phantom star
   assert.equal(starts.length,1);
   assert.deepEqual(problems,['Connection lost.']);
 });
+
+test('aggregate points are optional, bounded and shared only on completion', async t=>{
+  const {host,join}=await open(t);
+  const a=await join('Rae'), b=await join('Lou');
+  host.start();
+  await allIn([host,a,b],'playing');
+  a.update({...score(1),points:10});
+  await until(()=>host.players[1].score);
+  assert.equal(host.players[1].score.points,undefined);
+  a.update({...score(a.text.length),points:5320});
+  b.update({...score(b.text.length),points:1e18});
+  host.update(score(host.text.length));
+  await allIn([host,a,b],'done');
+  for(const client of [host,a,b]) {
+    assert.equal(client.players[1].score.points,5320);
+    assert.equal(client.players[2].score.points,undefined);
+    assert.equal(client.players[0].score.points,undefined);
+  }
+});

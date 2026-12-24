@@ -38,7 +38,11 @@ function readScore(data, limit, previous) {
       !integer(accuracy, 0, 100) || !Number.isFinite(elapsed) || elapsed < (previous?.elapsed ?? 0) ||
       elapsed > 86_400_000 || !integer(errors, 0, 1_000_000) ||
       !integer(longest, 0, correct) || !integer(streak, 0, longest)) return;
-  return { correct, wpm, accuracy, elapsed, longest, streak, errors };
+  const clean = { correct, wpm, accuracy, elapsed, longest, streak, errors };
+  // Optional on v3 peers. Only compare points at the finish, never use
+  // them for damage or to determine the winner of a typing race.
+  if (correct === limit && integer(data.points,0,limit*600+1500)) clean.points=data.points;
+  return clean;
 }
 
 export class Match {

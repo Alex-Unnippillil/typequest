@@ -4,7 +4,7 @@ import { runeXP } from './runes.js';
 const key = 'typequest-v1';
 const fresh = () => ({
   level: 0, unlocked: 0, xp: 0, plays: 0, wins: 0, team: 0,
-  best: {}, history: [], sound: true, exact: false, motion: true, pacer: true,
+  best: {}, arcade: {}, history: [], sound: true, exact: false, motion: true, pacer: true,
   autoNext: true, cutscenes: true, hero: null, particles: true,
   focus: false, contrast: false, textSize: 'normal', intensity: 'full', bestFlow: 0,
 });
@@ -45,7 +45,7 @@ export function resumeCampaign(data, total) {
   }
 }
 
-export function record(data, result, level, total, mode, won, dailyDay, earned = 0) {
+export function record(data, result, level, total, mode, won, dailyDay, earned = 0, battle = null) {
   const bonus = mode === 'daily' && Number.isInteger(dailyDay) &&
     (data.daily?.day ?? -1) < dailyDay ? 100 : 0;
   if (bonus) data.daily = {
@@ -60,8 +60,17 @@ export function record(data, result, level, total, mode, won, dailyDay, earned =
   if (won && mode === 'versus') data.wins++;
   // Co-op sections earn XP but never overwrite full-passage records.
   const previous = data.best[level];
+  const best = data.arcade[level];
+  const improved = mode !== 'coop' && !!battle && battle.total > (best?.points || 0);
+  const collected = mode !== 'coop' && !!battle?.art && !best?.art;
   const personalBest = mode !== 'coop' && !!previous && result.wpm > previous.wpm;
   if (mode !== 'coop') {
+    if (battle) {
+      data.arcade[level] = {
+        points: Math.max(battle.total, best?.points || 0),
+        art: collected || !!best?.art,
+      };
+    }
     data.best[level] = {
       stars: Math.max(rating, previous?.stars ?? 0),
       runes: Math.max(earned, previous?.runes ?? 0),
@@ -73,7 +82,7 @@ export function record(data, result, level, total, mode, won, dailyDay, earned =
     }
     if (mode === 'solo') data.level = Math.min(data.unlocked, level + 1);
   }
-  data.history = [{ wpm: result.wpm, accuracy: result.accuracy, level, mode }, ...data.history].slice(0, 20);
+  data.history = [{ wpm: result.wpm, accuracy: result.accuracy, level, mode, points: battle?.total }, ...data.history].slice(0, 20);
   const saved = saveProfile(data);
-  return { xp, bonus, rating, personalBest, saved };
+  return { xp, bonus, rating, personalBest, saved, improved, collected };
 }

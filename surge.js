@@ -13,10 +13,8 @@ const capacity = 320;
 const ember = 0, star = 1, needle = 2, shard = 3;
 const slash = 4, spiral = 5, leaf = 6, firework = 7;
 
-export function streakTier(streak) {
-  return streak >= 50 ? 5 : streak >= 35 ? 4 : streak >= 20 ? 3 :
-    streak >= 10 ? 2 : streak >= 5 ? 1 : 0;
-}
+import { streakTier } from './score.js';
+export { streakTier };
 
 export function createSurge(canvas, motion) {
   const c = canvas?.getContext('2d',{alpha:true});
