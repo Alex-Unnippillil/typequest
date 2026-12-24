@@ -46,7 +46,7 @@ function halo(color) {
 export function createBackdrop(container, motion = () => true) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:70%;pointer-events:none;mask-image:linear-gradient(#000 80%, transparent)';
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:70%;pointer-events:none;mask-image:linear-gradient(#000 91%, transparent)';
   container.append(canvas);
   const ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) {
@@ -396,8 +396,8 @@ export function createBackdrop(container, motion = () => true) {
 
   function hit({ correct, streak = 0, progress = 0, space = false }) {
     if (!running()) return;
-    const x = w * theme.x + min(.04 * w, unit * 48);
-    const y = h * min(.585, theme.y - .04);
+    const x = theme.bladeX != null ? w * theme.bladeX : w * theme.x + min(.04 * w, unit * 48);
+    const y = theme.bladeY != null ? h * min(.665, theme.bladeY) : h * min(.585, theme.y - .04);
     if (!correct) {
       if (time - blockTime > .12) burst(x, y, 1, true);
       blockTime = time;
