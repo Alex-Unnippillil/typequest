@@ -36,13 +36,35 @@ export class Run {
   }
 }
 
-// Each player gets a contiguous, readable excerpt, split near the midpoint.
+// Split on whitespace, keeping the remaining players at least one word each.
+// Boundaries are chosen against the remaining length to avoid accumulated drift.
+export function splitPassage(text, mode, index, count) {
+  if (mode !== 'coop' || count === 1) return text;
+  if (!Number.isInteger(count) || count < 1 || count > 4 ||
+      !Number.isInteger(index) || index < 0 || index >= count) {
+    throw new RangeError('Invalid seat or party size');
+  }
+  const words = text.split(' ');
+  if (words.length < count) throw new RangeError('Passage needs more words');
+  for (let seat = 0; seat < count - 1; seat++) {
+    const seats = count - seat;
+    const target = (words.join(' ').length + 1) / seats - 1;
+    const limit = words.length - (seats - 1);
+    let end = 1, length = words[0].length;
+    while (end < limit) {
+      const next = length + 1 + words[end].length;
+      if (Math.abs(next - target) > Math.abs(length - target)) break;
+      length = next;
+      end++;
+    }
+    const part = words.splice(0, end).join(' ');
+    if (index === seat) return part;
+  }
+  return words.join(' ');
+}
+
 export function passage(text, mode, host) {
-  if (mode !== 'coop') return text;
-  const middle = text.length / 2;
-  const splits = Array.from(text.matchAll(/ /g), match => match.index);
-  const split = splits.reduce((a,b) => Math.abs(b - middle) < Math.abs(a - middle) ? b : a);
-  return host ? text.slice(0, split) : text.slice(split + 1);
+  return splitPassage(text, mode, host ? 0 : 1, 2);
 }
 
 export function stars(accuracy) {

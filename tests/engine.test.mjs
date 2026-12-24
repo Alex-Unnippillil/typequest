@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Run, stars, reward, passage, timeString } from '../engine.js';
+import { Run, splitPassage, stars, reward, passage, timeString } from '../engine.js';
 import { quotes } from '../quotes.js';
 
 test('a mistake costs accuracy and the streak, but never advances or erases the quote', () => {
@@ -41,5 +41,16 @@ test('each quote has a playable keyboard mapping, reference and two complementar
     assert.equal(result.accuracy, 100);
     assert.equal(stars(result.accuracy), 3);
     assert.ok(reward(result) > q.text.length);
+  }
+});
+
+test('all lobby sizes reconstruct every quote in the original order', () => {
+  for (const {text} of quotes) {
+    for (let size = 1; size <= 4; size++) {
+      const parts = Array.from({ length: size }, (_, i) => splitPassage(text, 'coop', i, size));
+      assert.ok(parts.every(part => part && part.trim() === part));
+      assert.equal(parts.join(' '), text);
+      assert.equal(splitPassage(text, 'versus', size - 1, size), text);
+    }
   }
 });
