@@ -8,6 +8,8 @@ Use Node.js 22 or later. Run `npm test` for the typing, campaign, record, server
 
 For an optional browser check, install Playwright locally with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. With the local server running, run `node tests/interface.browser.cjs`. This checks the map, menus, health bar and reading settings in an isolated browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
 
+Run `node tests/menu-polish.browser.cjs` to interrupt menu transitions, navigate the Chronicle and swap heroes by keyboard. The test types immediately after closing menus, checks focus and streak continuity, and repeats at 320 × 568 with reduced motion.
+
 Run `node tests/clean-combat.browser.cjs` to check all five streak thresholds, partial fills, recovery after a miss, rewind, reduced motion and the saved Combat FPS preference. It also checks that old benchmark links leave the meter off.
 
 Run `node tests/backspace.browser.cjs` to exercise keyboard and mobile deletion, replay a passage without duplicating points, and check that the search field still edits normally.
@@ -28,7 +30,7 @@ Run `node tests/leaderboard.browser.cjs` with the same setup to check two indepe
 
 ## Gameplay captures
 
-Run `node tests/gallery.browser.cjs` against the local server. To replace only two shots, use `node tests/gallery.browser.cjs cleave results`. Chromium writes WebP screenshots directly to `docs/gameplay/`. The game loads none of these images during play.
+Run `node tests/gallery.browser.cjs` against the local server. Use `node tests/gallery.browser.cjs map settings` to refresh just the two menu screenshots. These capture the dialog bounds after the entrance animation. Chromium writes WebP screenshots directly to `docs/gameplay/`. The game loads none of these images during play.
 
 The script opens a clean browser context per shot, selects stages through a temporary save, types the real passage and checks HP against accepted input. It uses a 1600 × 980 viewport for desktop and a 430 × 932 portrait viewport at 2× density. It blocks sockets and never posts scores. Timing, particles and WPM vary. Review each frame before committing, especially short cut-ins and spell titles. Keep visible text intact and update the README captions if the scene changes.
 
@@ -58,13 +60,13 @@ For comparisons, repeat each run three times on the same machine with the same b
 | Code | Responsibility |
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | Layout, keyboard and touch input, menus and game state |
-| `atlas.css`, `assets/binding.svg`, `assets/northstar.svg` | Shared HUD colours, reading surface, menu styling, brass trim and compass |
+| `atlas.css`, `assets/astrolabe.svg`, `assets/orrery.svg`, `assets/meridian.svg` | Shared HUD colours, reading surface, scalable corner engraving, compass seals and menu dividers |
 | `opening.js`, `folio.js`, `assets/grimoire.webp` | The compass cover, page projection, illustrated map and hero arrival |
 | `controls.js`, `interface.css` | Reading preferences, keyboard controls, level search and Flow display |
 | `engine.js`, `profile.js`, `rhythm.js` | Typing rules, scoring, local records and cadence estimation |
 | `score.js`, `score-view.js`, `score.css` | Multipliers, per-hit awards, live feedback and score breakdown |
 | `stage-arts.js`, `stage-cast.js` | 64 optional objectives and illustrated spell seals |
-| `library-view.js`, `library-view.css`, `chronicle.js` | Story, chapter navigation, replay and discovery records |
+| `library-view.js`, `library-view.css`, `chronicle.js` | Story, chapter navigation, page transitions, replay and discovery records |
 | `armaments.js`, `illustration.js` | Weapon attachments, costume lighting, platform engraving and crests |
 | `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
 | `boss-combat.js`, `boss-effects.js` | Local Fury chains, timing, incoming attacks and parries |

@@ -18,10 +18,12 @@ const shots = [
   {name:'overdrive', hero:'arcanist', level:4, keys:42, wait:70},
   {name:'phone', hero:'ranger', level:12, keys:13, wait:540, phone:true, cutscenes:false},
   {name:'results', hero:'ranger', level:1, finish:true},
+  {name:'map',hero:'arcanist',level:2,menu:'#campaign'},
+  {name:'settings',hero:'ranger',level:1,menu:'[data-action=settings]'},
 ];
 
 async function capture(browser, shot) {
-  const {name, hero, level, keys, wait, phone, finish, cutscenes=true}=shot;
+  const {name, hero, level, keys, wait, phone, finish, menu, cutscenes=true}=shot;
   const viewport = phone ? {width:430,height:932} : {width:1600,height:980};
   const page = await browser.newPage({viewport,deviceScaleFactor:phone ? 2 : 1});
   const errors = [];
@@ -38,11 +40,16 @@ async function capture(browser, shot) {
     await page.waitForSelector('#art[data-scene=hd]');
     await page.waitForTimeout(1250);
     const text = await page.textContent('#passage');
-    await page.keyboard.type(finish ? text : text.slice(0,keys),{delay:90});
+    if (menu) {
+      await page.click(menu);
+      await page.waitForSelector('#panel[open]');
+      await page.mouse.move(0,0);
+      await page.waitForTimeout(680);
+    } else await page.keyboard.type(finish ? text : text.slice(0,keys),{delay:90});
     if (finish) {
       await page.waitForSelector('#panel.results[open]');
       await page.waitForTimeout(1450);
-    } else {
+    } else if (!menu) {
       await page.waitForTimeout(wait);
       assert.equal(await page.getAttribute('#count','aria-valuenow'),String(keys));
       assert.equal(await page.getAttribute('#boss-hp','aria-valuenow'),String(text.length-keys));
@@ -52,7 +59,8 @@ async function capture(browser, shot) {
   } else await page.waitForTimeout(1100);
   // Capture displayed pixels in WebP directly, without an image-processing dependency.
   const cdp=await page.context().newCDPSession(page);
-  const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:92});
+  const clip=menu ? {...await page.locator('#panel').boundingBox(),scale:1} : undefined;
+  const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:92,clip});
   assert.deepEqual(errors,[]);
   const file=Buffer.from(data,'base64');
   await writeFile(path.join(output,name+'.webp'),file);

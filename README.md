@@ -69,6 +69,12 @@ Select **Breakdown** on the results screen to review the rewards. Turn off **Aut
 
 ## Reading and controls
 
+| Level map | Settings |
+| --- | --- |
+| [![Level map with a mountain panorama, the Chronicle, a daily quest and the first chapter.](docs/gameplay/map.webp)](docs/gameplay/map.webp) | [![Settings with a live reading preview, motion controls and gameplay options.](docs/gameplay/settings.webp)](docs/gameplay/settings.webp) |
+
+Open **Level map → Chronicle** to browse recovered pages. Use the arrow keys to choose a volume, then **Tab** to reach its pages. You can turn pages while the previous one is still moving. During a solo run, press **Esc** to close the map or Settings and resume typing immediately.
+
 <table>
 <tr>
 <td width="32%"><img src="docs/gameplay/phone.webp" width="310" alt="Portrait layout on level 12 with a wrapped passage, rune diamonds and a clean streak of 13."></td>
