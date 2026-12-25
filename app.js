@@ -278,13 +278,15 @@ function normalHint() {
   } else if (stageArt.earned) hint(stageArt.name + ' · +500 pts','check-circle');
   else hint(stageArt.goal + ' · +500 pts','target');
 }
-function correctHint() {
+function correctHint(duel) {
   const target = run.text[run.correct];
   const label = target===' ' ? 'Space' : !match && profile.exact && /[A-Z]/.test(target) ? '⇧ '+target : target;
   $('#flow').dataset.repair = label;
   const correction = target===' ' ? 'Press Space' : 'Type ' + keyName(target) + ' to continue';
   hint(correction, 'target');
-  update($('#feedback'),correction);
+  const warning = duel?.bossSpecial ? encounters[level].style.name + '. ' :
+    duel?.missChain===2 ? 'One more miss triggers Fury. ' : '';
+  update($('#feedback'),warning+correction);
 }
 let layout;
 function drawText() {
@@ -637,7 +639,7 @@ function press(key) {
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result);
-  battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now);
+  const duel = battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now);
   scoreView.reflect(score,award,now);
   reflectFlow(beat);
   showCharge(charge,now);
@@ -646,7 +648,8 @@ function press(key) {
     if (!index) revealCaret();
     runes.clear();
     el.classList.add('wrong');
-    correctHint();
+    correctHint(duel);
+    if (duel?.bossSpecial && motion()) playSound('break');
     if (motion()) el.animate([{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], 135);
   } else {
     if (motion()) {

@@ -32,6 +32,7 @@ export function preferences(profile,icon) {
     toggle('pacer','Race your best','Follow the violet flag on replays.')+'</div></div>'+
     '<details class="guide"><summary>How to play &amp; shortcuts</summary>'+
     '<p>Type each highlighted key to remove one boss HP. If you miss, type the correct key to recover. Backspace is unnecessary. Every third of the passage breaks a ward.</p>'+
+    '<p>Your hero parries incoming attacks as you type. Three consecutive misses fill the Fury gauge and trigger a boss special. A correct key clears the charge.</p>'+
     '<p>Each clean gold word earns a rune and 5 XP. Collect all three to fire twin shots in Overdrive. In co-op, each section has one rune. Each key still deals one damage.</p>'+
     '<p>Eight evenly timed keys activate Flow at your own pace. Streak diamonds light up at 5, 10, 20, 35 and 50 keys. A steady rhythm intensifies the scenery and attacks. Your last key always triggers a finisher.</p>'+
     '<p>Each key scores 10 points. At streaks of 5, 10, 20, 35 and 50 keys the multiplier rises to 1.5×, 2×, 3×, 4× and 5×. A miss resets it to 1×. Keep everything you earned.</p>'+

@@ -36,7 +36,7 @@ function feather(f, x, y, d, side, color) {
 
 export const earlyStyles = [
   {
-    name: 'Praetorian Procession',
+    name: 'Praetorian Procession', pattern: 'March',
     lore: 'Marble pillars rise in formation beneath the imperial laurel.',
     strike(c, t, f) {
       const x = front(f);
@@ -58,7 +58,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Ten Thousand Steps',
+    name: 'Ten Thousand Steps', pattern: 'Staircase',
     lore: 'A single step unfolds a whole mountain range.',
     strike(c, t, f) {
       const x = front(f), y = -8*arch(f);
@@ -80,7 +80,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Spindle of Resolve',
+    name: 'Spindle of Resolve', pattern: 'Orbit',
     lore: 'Spun threads take root and a seed opens into a canopy.',
     strike(c, t, f) {
       const x = front(f), y = 6*arch(f)*f.side;
@@ -99,7 +99,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Breakwater Revolt',
+    name: 'Breakwater Revolt', pattern: 'Tide',
     lore: 'A harbour squall snaps each link of the chain.',
     strike(c, t, f) {
       const x = front(f), y = -5*arch(f);
@@ -119,7 +119,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Galvanic Reawakening',
+    name: 'Galvanic Reawakening', pattern: 'Lightning',
     lore: 'Twin castle spires draw lightning into a single galvanic arc.',
     strike(c, t, f) {
       const x = front(f);
@@ -141,7 +141,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Spectrum of Gravity',
+    name: 'Spectrum of Gravity', pattern: 'Gravity',
     lore: 'A prism splits starlight into seven orbits that meet again.',
     strike(c, t, f) {
       const x = front(f), y = 9*arch(f)*f.side;
@@ -163,7 +163,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Declaration in Willow',
+    name: 'Declaration in Willow', pattern: 'Cascade',
     lore: 'A quill’s stroke becomes a willow that breaks its bindings.',
     strike(c, t, f) {
       const x = front(f), y = 5*sin(f.u*4*PI);
@@ -182,7 +182,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Encirclement Gambit',
+    name: 'Encirclement Gambit', pattern: 'Feint',
     lore: 'Two silent flanks close on a false retreat.',
     strike(c, t, f) {
       const x = front(f), y = f.side*10*arch(f);
@@ -204,7 +204,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Dawn Without Fear',
+    name: 'Dawn Without Fear', pattern: 'Volley',
     lore: 'Lanterns rise as a flock of birds carries dawn across the sky.',
     strike(c, t, f) {
       const x = front(f), y = -6*arch(f);
@@ -224,7 +224,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Chimes of Reflection',
+    name: 'Chimes of Reflection', pattern: 'Echo',
     lore: 'The answers of paired bells pass through a bamboo grove.',
     strike(c, t, f) {
       const x = front(f);
@@ -243,7 +243,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Unveiling Midnight',
+    name: 'Unveiling Midnight', pattern: 'March',
     lore: 'A midnight express parts a veil along two rails of light.',
     strike(c, t, f) {
       const x = front(f);
@@ -265,7 +265,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Lotus of Concord',
+    name: 'Lotus of Concord', pattern: 'Orbit',
     lore: 'Opposing echoes resolve into the petals of one lotus.',
     strike(c, t, f) {
       const x = front(f);
@@ -286,7 +286,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Winter at Home',
+    name: 'Winter at Home', pattern: 'Gravity',
     lore: 'A winter frost opens into branching paths around a single hearth.',
     strike(c, t, f) {
       const x = front(f);
@@ -309,7 +309,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'The Living Word',
+    name: 'The Living Word', pattern: 'Pulse',
     lore: 'Water flows through rising patterns of six tactile dots.',
     strike(c, t, f) {
       const x = front(f), y = -8*abs(sin(PI*f.u*2));
@@ -330,7 +330,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Infinite Triangle',
+    name: 'Infinite Triangle', pattern: 'Staircase',
     lore: 'A bending reed traces the rows of Pascal’s triangle.',
     strike(c, t, f) {
       const x = front(f);
@@ -349,7 +349,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Spiral of Return',
+    name: 'Spiral of Return', pattern: 'Orbit',
     lore: 'Each note of the reed flute circles back to its home.',
     strike(c, t, f) {
       const x = front(f), y = 6*arch(f)*sin(15*t);
@@ -368,7 +368,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Judgment at Runnymede',
+    name: 'Judgment at Runnymede', pattern: 'Gravity',
     lore: 'A royal seal falls as the scales of the charter settle.',
     strike(c, t, f) {
       const x = front(f), y = -8*arch(f);
@@ -389,7 +389,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Sea of Tranquility',
+    name: 'Sea of Tranquility', pattern: 'Orbit',
     lore: 'A small hop grows into a lunar leap through falling meteors.',
     strike(c, t, f) {
       const u = f.u;
@@ -412,7 +412,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Mother of Exiles',
+    name: 'Mother of Exiles', pattern: 'Pulse',
     lore: 'Seven rays from the harbour beacon sweep over the tide.',
     strike(c, t, f) {
       const x = front(f), y = -5*abs(sin(3*PI*f.u));
@@ -431,7 +431,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Equal Current',
+    name: 'Equal Current', pattern: 'Tide',
     lore: 'Two millwheels turn in unison and divide the current equally.',
     strike(c, t, f) {
       const x = front(f);
@@ -451,7 +451,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Chariot of Duty',
+    name: 'Chariot of Duty', pattern: 'Volley',
     lore: 'A chariot wheel draws a bow and launches a volley of arrows.',
     strike(c, t, f) {
       const x = front(f), y = f.side*4*arch(f);
@@ -473,7 +473,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Last Prairie Sunset',
+    name: 'Last Prairie Sunset', pattern: 'Echo',
     lore: 'The setting sun sends one long thunder roll across Bear Paw.',
     strike(c, t, f) {
       const x = front(f), y = -7*arch(f);
@@ -493,7 +493,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Love and Fear',
+    name: 'Love and Fear', pattern: 'Feint',
     lore: 'A heart and a mask exchange places before revealing the prince’s choice.',
     strike(c, t, f) {
       const x = front(f), y = 6*sin(f.u*3*PI);
@@ -512,7 +512,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Inaugural Echo',
+    name: 'Inaugural Echo', pattern: 'Echo',
     lore: 'A call and its answer meet under a shower of cherry blossoms.',
     strike(c, t, f) {
       const x = front(f);
@@ -534,7 +534,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Assembly of Nations',
+    name: 'Assembly of Nations', pattern: 'Orbit',
     lore: 'A circle of delegates traces the meridians of one world.',
     strike(c, t, f) {
       const x = front(f);
@@ -556,7 +556,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Threefold Union',
+    name: 'Threefold Union', pattern: 'Waltz',
     lore: 'Three stars cut through the mist in the cadence of the Gettysburg Address.',
     strike(c, t, f) {
       const x = front(f);
@@ -575,7 +575,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'The Overflowing Cup',
+    name: 'The Overflowing Cup', pattern: 'Tide',
     lore: 'The cup fills to the brim and spills into a stained-glass rose.',
     strike(c, t, f) {
       const x = front(f);
@@ -595,7 +595,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Fan of Renewal',
+    name: 'Fan of Renewal', pattern: 'Cascade',
     lore: 'A ceremonial fan opens its gates to the rising sun.',
     strike(c, t, f) {
       const x = front(f);
@@ -612,7 +612,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'The Civic Hive',
+    name: 'The Civic Hive', pattern: 'Pulse',
     lore: 'An Athenian owl spreads its wings over a growing honeycomb.',
     strike(c, t, f) {
       const x = front(f);
@@ -632,7 +632,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Endless Forms',
+    name: 'Endless Forms', pattern: 'Cascade',
     lore: 'A shell unwinds and every branch gives rise to a new form.',
     strike(c, t, f) {
       const x = front(f);
@@ -653,7 +653,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'Fireside Frequency',
+    name: 'Fireside Frequency', pattern: 'Pulse',
     lore: 'A radio broadcast carries courage across the city rooftops.',
     strike(c, t, f) {
       const x = front(f);
@@ -673,7 +673,7 @@ export const earlyStyles = [
     }
   },
   {
-    name: 'An Eligible Match',
+    name: 'An Eligible Match', pattern: 'Waltz',
     lore: 'A letter of proposal unfolds into a dance of roses.',
     strike(c, t, f) {
       const x = front(f), y = 4*sin(PI*4*f.u);

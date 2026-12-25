@@ -1,10 +1,14 @@
 import { battleState, partyBattle } from './battle.js';
 import { magicEarly } from './magic-early.js';
 import { magicLate } from './magic-late.js';
+import { earlyStyles } from './boss-styles-early.js';
+import { lateStyles } from './boss-styles-late.js';
+import { BossCombo, furyMs, furyLimit } from './boss-combat.js';
 import { worldName } from './scenery.js';
 import { paintArena } from './arena.js';
 
-export const encounters = [...magicEarly, ...magicLate];
+const styles = [...earlyStyles, ...lateStyles];
+export const encounters = [...magicEarly, ...magicLate].map((spell,i)=>({...spell,style:styles[i]}));
 const numeral = ['I', 'II', 'III'];
 
 export function createBattleView(backdrop, motion, player) {
@@ -15,8 +19,19 @@ export function createBattleView(backdrop, motion, player) {
   const hp = get('boss-points');
   const phase = get('phase-text');
   const message = get('spell');
+  const fury = get('boss-fury');
   const arena = paintArena(get('arena'));
   let current, status, level, lastShown = -Infinity, hideLabel, flashEffect;
+
+  let combo, cooldown, furyUntil;
+
+  function gauge(value) {
+    clearTimeout(cooldown);
+    fury.setAttribute('aria-valuenow',value);
+    fury.setAttribute('aria-valuetext',value===furyLimit ? current.style.name + ' unleashed' :
+      value + ' of ' + furyLimit + ' consecutive misses');
+    if (value===furyLimit) cooldown=setTimeout(()=>gauge(0),furyMs);
+  }
 
   function announce(now, text, type, linger = 860) {
     clearTimeout(hideLabel);
@@ -62,16 +77,27 @@ export function createBattleView(backdrop, motion, player) {
     const milestone = result && next.streak > 0 && next.streak % 10 === 0;
     const final = next.defeated && !before.defeated;
     const assist = !result && more;
+    // Party updates can break a ward without a local keystroke. Keep each
+    // player's Fury and parries tied exclusively to their own input.
+    const duel = result && combo.press(miss,run.correct,next.phase,phaseUp,final);
+    if (final) gauge(0);
+    else if (duel && (miss || duel.parry)) gauge(duel.missChain);
     if (result) player.hit(miss,special || !!artName,run.end!==null,rhythm,{
-      phaseUp,space:result==='space',stageArt:!!artName,overdrive,streak:run.streak
+      ...duel,phaseUp,space:result==='space',stageArt:!!artName,overdrive,streak:run.streak
     },now);
-    backdrop.hit({now,
+    backdrop.hit({now,duel,
       correct:!miss, streak:assist ? 0 : next.streak, phase:next.phase, space:result === 'space',
       phaseUp, assist, final, special, overdrive, ignition, rhythm, stageArt:!!artName,
     });
     if (final) {
       announce(now, 'Boss defeated', 'victory',1000);
       backdrop.finish();
+    } else if (duel?.bossSpecial) {
+      furyUntil = now + furyMs;
+      announce(now, current.style.name,'ultimate',furyMs);
+    } else if (now < furyUntil) {
+      // Keep the name on screen while the ultimate crosses the arena.
+      return duel;
     } else if (miss) {
       announce(now, current.counter,'counter');
     } else if (artName) {
@@ -80,14 +106,20 @@ export function createBattleView(backdrop, motion, player) {
       announce(now, player.hero.ability,'signature',800);
     } else if (phaseUp) {
       announce(now, 'Phase ' + numeral[next.phase] + ' · ' + current.attack,'transition',1050);
+    } else if (duel?.parry) {
+      announce(now, duel.attack ? 'Parry · ' + current.counter : 'Fury cleared','parry',780);
     } else if (now - lastShown > 1080 && (before.hp === before.max || milestone || result === 'space' || assist)) {
       announce(now, assist ? 'Team strike' : current.attack,'cast');
     }
+    return duel;
   }
 
   function begin(index,run,match) {
     current = encounters[index];
     level = index;
+    combo = new BossCombo(current.style.pattern);
+    furyUntil = -Infinity;
+    gauge(0);
     status = null;
     clearTimeout(hideLabel);
     flashEffect?.cancel();
@@ -108,7 +140,11 @@ export function createBattleView(backdrop, motion, player) {
       '<p>Type each gold word cleanly to earn 5 XP. Collect every rune to fire twin shots for the rest of the passage.</p>' +
       '<p>With full particles, your ' + player.hero.spirit + ' joins you at 5 clean keys and every 20 after that. Overdrive calls it back for a stronger flight.</p>' +
       '<div><span>Stage spell</span><b>' + current.attack + '</b></div>' +
-      '<div><span>Counterspell</span><b>' + current.counter + '</b></div></div>';
+      '<div><span>Attack rhythm</span><b>' + current.style.pattern + '</b></div>' +
+      '<div><span>Counterspell</span><b>' + current.counter + '</b></div>' +
+      '<div><span>Fury special</span><b>' + current.style.name + '</b></div>' +
+      '<p>' + current.style.lore + '</p>' +
+      '<p>Three wrong keys in a row unleash Fury. Type the highlighted key to clear the charge. Keep typing accurately to parry incoming attacks.</p></div>';
   }
   return { begin, update, guide };
 }

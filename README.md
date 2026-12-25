@@ -66,9 +66,13 @@ Flow changes the visuals only. You earn the same XP and deal the same damage at 
 
 Each character you type correctly, including spaces and punctuation, removes **1 HP**. The two brass diamonds on the HP bar divide each fight into thirds. Cross a diamond to break a ring around the boss. A check mark replaces the diamond when the ring breaks. Complete the passage to break the last ward and defeat the boss. A mistake triggers the encounter’s counterspell and resets your streak. You keep all the damage you have dealt.
 
+**Boss Fury.** The first incoming attack is on the fourth correct key of a clean run. Each boss uses one of 12 attack rhythms. The Emperor marches at a steady pace, Newton’s shots accelerate and Sun Tzu’s feint doubles back before landing. As wards break, the gaps between strikes shrink. Keep typing to parry them. Each wrong key draws a counter and lights a diamond under the HP bar. A correct key clears the charge. Three wrong keys in a row unleash the boss’s special, then the next wrong key starts a new chain. You can keep typing through the animation. Fury never adds a time penalty or erases damage. In co-op the party shares boss HP and each player has a separate Fury gauge.
+
+The Vanguard braces and ripostes, the Arcanist raises a ward and reverses her staff, and the Ranger slips back for a low countershot. Select the author’s name to learn the opponent’s moves. Newton bends a spectrum through a prism, Lovelace weaves a trap with punched cards and a king protea blooms in the final battle.
+
 Correct keys send waves across the scenery. Faster typing moves them faster. Watch for rain tilting, lanterns lifting and distant flocks changing course as each wave passes. A mistake sends a pink wave back toward your hero. Recover with the right key to launch a forked mint trail.
 
-The 64 stages pair a landscape with a new illustrated island, a still boss portrait, and a pair of animated spells. Select the author's name during a solo run to see the spells and the historical source. In Newton’s hall, orbits and a prism trace the battle. On the lunar surface, a leap meets a meteor shower. Open **Level map** to preview the opponents. In **Multiplayer**, the host can pick any of the 64 passages.
+The 64 stages pair a landscape with a new illustrated island, a still boss portrait, a stage spell, a counter and a Fury special. Select the author's name during a solo run to see the spells and the historical source. In Newton’s hall, orbits and a prism trace the battle. On the lunar surface, a leap meets a meteor shower. Open **Level map** to preview the opponents. In **Multiplayer**, the host can pick any of the 64 passages.
 
 Five passages credit a text, gathering, organization or mission. Their bosses are original symbolic guardians.
 
@@ -214,6 +218,8 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 
 For an optional browser check, install Playwright locally with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. With the local server running, run `node tests/interface.browser.cjs`. This checks the map, menus, health bar and reading settings in an isolated browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
 
+Run `node tests/boss-duel.browser.cjs` to exercise all 64 encounters. It compares 128 rendered attacks and checks repeated misses, corrections, restarts, clean parries and reduced motion.
+
 Run `node tests/leaderboard.browser.cjs` with the same setup to check two independent profiles, an acknowledged write that was never stored, a reload and retry, and live rankings. The test intercepts all WebSockets in memory so no test score reaches a public board.
 
 | Code | Responsibility |
@@ -228,6 +234,8 @@ Run `node tests/leaderboard.browser.cjs` with the same setup to check two indepe
 | `library-view.js`, `library-view.css`, `chronicle.js` | Story, chapter navigation, replay and discovery records |
 | `armaments.js`, `illustration.js` | Weapon attachments, costume lighting, platform engraving and crests |
 | `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
+| `boss-combat.js`, `boss-effects.js` | Local Fury chains, timing, incoming attacks and parries |
+| `boss-styles-early.js`, `boss-styles-late.js` | Encounter-specific choreography and lore, in campaign order |
 | `arena.js`, `frames.js`, `preload.js` | Sprite and island placement, shield rings and decoded scene cache |
 | `heroes.js`, `heroes.css`, `player.js` | Selection, ability charge, battlefield placement and pose timing |
 | `poses.js`, `combat.js`, `flourish.js` | Hero drawings, foot pivots, weapon tips, interrupted attacks and follow-through |

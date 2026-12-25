@@ -40,7 +40,7 @@ function quill(f,x,y,angle,size) {
 
 export const lateStyles = [
   { // 33 · The Stone Sanctuary
-    name: 'Sanctuary of Wings',
+    name: 'Sanctuary of Wings', pattern: 'Volley',
     lore: 'The envoy’s doves carry the sanctuary stones aloft.',
     strike(c, t, f) {
       const x = f.u*100, y = -10*arch(f.u);
@@ -63,7 +63,7 @@ export const lateStyles = [
     }
   },
   { // 34 · Northern Lights over Ottawa
-    name: 'Living Constitution',
+    name: 'Living Constitution', pattern: 'Staircase',
     lore: 'The living tree sends maple roots through the ice.',
     strike(c, t, f) {
       const x = f.u*100, y = 7*arch(f.u);
@@ -84,7 +84,7 @@ export const lateStyles = [
     }
   },
   { // 35 · The Roman Library
-    name: 'Imagined Peril',
+    name: 'Imagined Peril', pattern: 'Feint',
     lore: 'One anxious glance fills the library with watchful eyes.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -104,7 +104,7 @@ export const lateStyles = [
     }
   },
   { // 36 · The White City
-    name: 'Accord Restored',
+    name: 'Accord Restored', pattern: 'Waltz',
     lore: 'Three divided banners braid into one ribbon of light.',
     strike(c, t, f) {
       const x = 100*f.u, y = f.side*6*sin(turn*f.u);
@@ -122,7 +122,7 @@ export const lateStyles = [
     }
   },
   { // 37 · The Haunted Castle
-    name: 'Midnight Soliloquy',
+    name: 'Midnight Soliloquy', pattern: 'Feint',
     lore: 'Elsinore’s ghost crowns the night as daylight fades.',
     strike(c, t, f) {
       const u = f.u, x = 100*u;
@@ -143,7 +143,7 @@ export const lateStyles = [
     }
   },
   { // 38 · The Paris Laboratory
-    name: 'Polonium Cascade',
+    name: 'Polonium Cascade', pattern: 'Cascade',
     lore: 'A single flask sets off a cascade of luminous nuclei.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -159,13 +159,19 @@ export const lateStyles = [
           const a = i+k*turn/6;
           f.line([polar(x,0,6*age,a),polar(x,0,14*age,a)],.62,f.white,1-age*.85);
         }
-        orbit(f,x,0,6*age,i+18*t,.7,f.color);
+        // Crossed electron orbits stay lit after the wave passes.
+        const orbitR=age*(7+1.5*sin(t*16+i));
+        orbit(f,x,0,orbitR,i+18*t,.52,f.accent);
+        if (f.full) {
+          f.line(points(24,u=>[x+orbitR*.46*sin(u*turn+.73),orbitR*sin(u*turn)]),.46,f.color);
+          f.star(x,0,2*age,f.white);
+        }
       }
       crest(f,100*f.u,0,6,turn*f.u);
     }
   },
   { // 39 · The Clockwork Hall
-    name: 'Jacquard Lock',
+    name: 'Jacquard Lock', pattern: 'Staircase',
     lore: 'The Analytical Engine weaves its punched cards into a trap.',
     strike(c, t, f) {
       const x = f.u*100, y = f.side*5*sin(f.u*PI*4);
@@ -188,7 +194,7 @@ export const lateStyles = [
     }
   },
   { // 40 · The Condor Pass
-    name: 'Andean Skyfall',
+    name: 'Andean Skyfall', pattern: 'Gravity',
     lore: 'A condor’s dive brings the mountain pass down behind it.',
     strike(c, t, f) {
       const x = f.u*100, y = -12*arch(f.u);
@@ -210,7 +216,7 @@ export const lateStyles = [
     }
   },
   { // 41 · The Gates of Babylon
-    name: 'Verdict in Basalt',
+    name: 'Verdict in Basalt', pattern: 'Echo',
     lore: 'The scales tip and a law carved in stone falls into place.',
     strike(c, t, f) {
       const x = f.u*100, y = -8*Math.abs(sin(3*PI*f.u));
@@ -230,7 +236,7 @@ export const lateStyles = [
     }
   },
   { // 42 · The Sphinx at Dusk
-    name: 'Hourglass of Dusk',
+    name: 'Hourglass of Dusk', pattern: 'Gravity',
     lore: 'The vizier turns the desert into a rushing hourglass.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -251,7 +257,7 @@ export const lateStyles = [
     }
   },
   { // 43 · The Lion Pillar
-    name: 'Roar of Concord',
+    name: 'Roar of Concord', pattern: 'Pulse',
     lore: 'The four lions roar together and set the wheel spinning.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -274,7 +280,7 @@ export const lateStyles = [
     }
   },
   { // 44 · The Dragon River
-    name: 'River of Reciprocity',
+    name: 'River of Reciprocity', pattern: 'Tide',
     lore: 'Two mirrored currents return every ripple in kind.',
     strike(c, t, f) {
       const x = f.u*100, y = 7*f.side*sin(turn*f.u);
@@ -295,7 +301,7 @@ export const lateStyles = [
     }
   },
   { // 45 · The Lighthouse of Alexandria
-    name: 'Triangle Inequality',
+    name: 'Triangle Inequality', pattern: 'March',
     lore: 'A compass draws two paths around the shortest side.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -317,7 +323,7 @@ export const lateStyles = [
     }
   },
   { // 46 · The Desert Observatory
-    name: 'Indelible Hours',
+    name: 'Indelible Hours', pattern: 'March',
     lore: 'The moving finger writes a line of stars that cannot be erased.',
     strike(c, t, f) {
       const x = f.u*100;
@@ -337,7 +343,7 @@ export const lateStyles = [
     }
   },
   { // 47 · The Persian Fountains
-    name: 'Garden of Tears',
+    name: 'Garden of Tears', pattern: 'Cascade',
     lore: 'A drop from one fountain awakens every rose in the garden.',
     strike(c, t, f) {
       const x = f.u*100, y = -13*sin(PI*f.u);
@@ -356,7 +362,7 @@ export const lateStyles = [
     }
   },
   { // 48 · The Cedar Grove
-    name: 'Living Arrows',
+    name: 'Living Arrows', pattern: 'Volley',
     lore: 'The cedar bends like a bow and sends its arrows onward.',
     strike(c, t, f) {
       const x = f.u*100, y = f.side*6*arch(f.u);
@@ -377,7 +383,7 @@ export const lateStyles = [
     }
   },
   { // 49 · The Wisteria Bridge
-    name: 'Moon Through Silk',
+    name: 'Moon Through Silk', pattern: 'Waltz',
     lore: 'A court fan unfolds and moonlight slips between its ribs.',
     strike(c, t, f) {
       const x = 100*f.u, y = -8*arch(f.u);
@@ -399,7 +405,7 @@ export const lateStyles = [
     }
   },
   { // 50 · The Bamboo Pavilion
-    name: 'Universe in Tea',
+    name: 'Universe in Tea', pattern: 'Orbit',
     lore: 'A curl of tea steam grows to fill the entire pavilion.',
     strike(c, t, f) {
       const x = 100*f.u, y = 5*sin(f.u*4*PI);
@@ -420,7 +426,7 @@ export const lateStyles = [
     }
   },
   { // 51 · The Temple by the Sea
-    name: 'Couplet of Tides',
+    name: 'Couplet of Tides', pattern: 'Echo',
     lore: 'Two tides answer the conch like the two lines of a couplet.',
     strike(c, t, f) {
       for (const s of sides) {
@@ -444,7 +450,7 @@ export const lateStyles = [
     }
   },
   { // 52 · Manila at Sunrise
-    name: 'Unbound Dawn',
+    name: 'Unbound Dawn', pattern: 'Lightning',
     lore: 'The first rays of sunrise split the iron bars of censorship.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -465,12 +471,17 @@ export const lateStyles = [
     }
   },
   { // 53 · The Butterfly Valley
-    name: 'Dream Within Dreams',
+    name: 'Dream Within Dreams', pattern: 'Feint',
     lore: 'A butterfly dreams a second pair of wings into existence.',
     strike(c, t, f) {
       const x = 100*f.u, y = -7*sin(turn*f.u);
-      for (const s of sides) petal(f,x,y,4+4*Math.abs(cos(19*t)),s*1.67,f.accent);
-      crest(f,x,y,3.6);
+      for (const s of sides) {
+        const span=7+4*Math.abs(cos(19*t));
+        petal(f,x,y,span,s*1.07,f.accent,.62);
+        petal(f,x,y,span*.76,s*2.42,f.color,.56);
+        f.bolt(x,y,x-13,y+s*3,-s*9,f.white,.34,.86);
+      }
+      crest(f,x,y,4.4);
     },
     special(c, t, f) {
       const x = f.u*100;
@@ -490,7 +501,7 @@ export const lateStyles = [
     }
   },
   { // 54 · The Glass Garden
-    name: 'Crescograph Surge',
+    name: 'Crescograph Surge', pattern: 'Pulse',
     lore: 'The crescograph magnifies a plant’s tiny pulse into a shockwave.',
     strike(c, t, f) {
       const x = f.u*100;
@@ -514,7 +525,7 @@ export const lateStyles = [
     }
   },
   { // 55 · The Caravan Gate
-    name: 'Solitary Caravan',
+    name: 'Solitary Caravan', pattern: 'March',
     lore: 'A single lantern traces a route through the desert gates.',
     strike(c, t, f) {
       const x = f.u*100, y = 4*sin(turn*2*f.u);
@@ -537,7 +548,7 @@ export const lateStyles = [
     }
   },
   { // 56 · The Blood Moon
-    name: 'One Heart Eclipse',
+    name: 'One Heart Eclipse', pattern: 'Pulse',
     lore: 'Many pulses fall into step beneath a single crimson moon.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -556,7 +567,7 @@ export const lateStyles = [
     }
   },
   { // 57 · The Island Citadel
-    name: 'Citadel Unchained',
+    name: 'Citadel Unchained', pattern: 'Volley',
     lore: 'The citadel gates open and every link breaks in succession.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -578,7 +589,7 @@ export const lateStyles = [
     }
   },
   { // 58 · The Violet Courtyard
-    name: 'Philosopher’s Crucible',
+    name: 'Philosopher’s Crucible', pattern: 'Cascade',
     lore: 'A simmering pot turns small observations into alchemical sparks.',
     strike(c, t, f) {
       const x = f.u*100, y = 7*arch(f.u);
@@ -601,7 +612,7 @@ export const lateStyles = [
     }
   },
   { // 59 · Under Southern Stars
-    name: 'Federation of Stars',
+    name: 'Federation of Stars', pattern: 'Orbit',
     lore: 'Six southern stars join into a single blazing constellation.',
     strike(c, t, f) {
       const x = 100*f.u, y = -11*arch(f.u);
@@ -623,7 +634,7 @@ export const lateStyles = [
     }
   },
   { // 60 · The Rainbow Fjord
-    name: 'Unbounded Camellia',
+    name: 'Unbounded Camellia', pattern: 'Waltz',
     lore: 'The petition unfurls and white camellias burst beyond their sphere.',
     strike(c, t, f) {
       const x = f.u*100;
@@ -645,7 +656,7 @@ export const lateStyles = [
     }
   },
   { // 61 · The Baobab River
-    name: 'Homeward Swell',
+    name: 'Homeward Swell', pattern: 'Tide',
     lore: 'An Atlantic swell lifts the anchor and fills the homeward sail.',
     strike(c, t, f) {
       const x = 100*f.u, y = 9*arch(f.u);
@@ -665,7 +676,7 @@ export const lateStyles = [
     }
   },
   { // 62 · The Golden Eclipse
-    name: 'Relative Lightning',
+    name: 'Relative Lightning', pattern: 'Lightning',
     lore: 'Twin lightning strikes disagree on the time aboard a moving train.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -689,7 +700,7 @@ export const lateStyles = [
     }
   },
   { // 63 · The Launch at Dawn
-    name: 'Tranquility Descent',
+    name: 'Tranquility Descent', pattern: 'Gravity',
     lore: 'A lunar orbit unwinds into a powered descent over the Sea of Tranquility.',
     strike(c, t, f) {
       const x = 100*f.u, y = -12*arch(f.u);
@@ -703,6 +714,16 @@ export const lateStyles = [
         f.line([[x+s*3,y],[x+s*8,y+7],[x+s*11,y+7]],.76,f.accent);
         f.line([[x+s*2,y+4],[x,y+8+4*sin(39*t)]],.97,f.white);
       }
+      // The terminator advances under the lander as the engine throttles down.
+      f.bolt(0,14,100,13,-16,f.color,.65,.88);
+      for (let i=0;i<7;i++) {
+        const cx=6+i*13, cy=14-cx*.32*(1-cx/100);
+        f.ring(cx,cy+3+i%2,2+i%3,f.accent,.4,.82,.36);
+      }
+      if (f.full) for (let i=0;i<10;i++) {
+        const a=(t*7+i*.1)%1;
+        f.star(x+(i%2?1:-1)*a*6,y+6+a*9,1.64*(1-a),f.white);
+      }
       f.ring(100,13,14,f.color,.74,1,.25);
       for (let i=0;i<3;i += f.full ? 1 : 2) {
         f.ring(100,9+i*2,4+12*f.hit+i,f.accent,.44,f.u,.22);
@@ -711,7 +732,7 @@ export const lateStyles = [
     }
   },
   { // 64 · The Cape of Hope
-    name: 'Protea of Unity',
+    name: 'Protea of Unity', pattern: 'Waltz',
     lore: 'Seven colors converge as a single king protea opens over the Cape.',
     strike(c, t, f) {
       const x = 100*f.u;
@@ -720,15 +741,20 @@ export const lateStyles = [
     },
     special(c, t, f) {
       const colors = ['#ff797d','#ffab6c','#ffe481','#8effae','#73e4ff','#93aaff','#e391ff'];
-      const x = 100*f.u, open = clamp((f.u-.62)/.38);
+      const x = 100*f.u, open = clamp((f.u-.3)/.7);
+      // Seven strands weave through the pass and unfurl as two whorls
+      // of pointed bracts. The inner whorl turns against the outer one.
       colors.forEach((color,i) => {
-        const arc = v => [100*v,(i-3)*4*arch(v)];
-        f.line(points(24,v => arc(v*f.u)),1.08,color);
+        const arc = v => [100*v,12*sin(1.35*turn*v+i*turn/7+t*2)*arch(v)];
+        f.line(points(36,v => arc(v*f.u)),.83,color);
         f.star(...arc(f.u),2.6,f.white,1,t*turn);
+        if (f.full) f.star(...arc(.61*f.u),1.45,f.white,.89,-t*turn);
         for (const s of sides) {
           if (!open || (!f.full && s < 0)) continue;
           const a = i*turn/7+s*.22+s*(1-open);
-          petal(f,x,0,open*(s>0?13:10)+f.hit*3,a,color,.81);
+          const r=open*(s>0?16:11)+f.hit*3;
+          petal(f,x,0,r,a,color,.81);
+          if (f.full) f.line([[x,0],polar(x,0,r*.85,a)],.29,f.white,.9);
         }
       });
       f.ring(x,0,open*9,f.white,.56);
