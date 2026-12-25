@@ -306,3 +306,56 @@ export function weaponEffects(c,hero,rig,state,contacts,now) {
   }
   c.restore();
 }
+
+// The entrance shares the leap's actual pivot. The first key interrupts
+// the gesture and its wake together, with nothing left on a timer.
+export function arrivalEffects(c,hero,rig,{arrival,body,t}) {
+  const {color,deep,id}=hero;
+  const x=body.dx, y=-.5-body.lift;
+  const land=clamp((t-.69)/.31);
+  c.save();
+  c.translate(rig.x,rig.y);
+  c.scale(rig.height,rig.height);
+  c.globalAlpha=clamp(t*7)*(1-land)*.92;
+  if (id==='vanguard') {
+    const end=PI*(1.08+arrival*.95);
+    for (let j=0;j<3;j++) {
+      const r=.47+j*.08;
+      ribbon(c,x,y,r,end-2.51,end,.072-j*.015,j===1 ? white : j===2 ? color : deep);
+      glint(c,x+r*cos(end),y+r*sin(end),.047,color);
+    }
+  } else if(id==='arcanist') {
+    for(let j=0;j<7;j++) {
+      const a=arrival*PI+j*tau/7;
+      c.save();
+      c.translate(x+.51*cos(a),y+.51*sin(a));
+      c.rotate(a+PI*.5);
+      crystal(c,.072,j%2 ? color : white);
+      c.restore();
+    }
+    ribbon(c,x,y,.5,arrival*PI-5,arrival*PI,.027,color);
+  } else {
+    for(let j=-1;j<=1;j++) {
+      const tx=x+.27+.23*arrival-.15*Math.abs(j);
+      const ty=y+j*(.31+.27*arrival);
+      streak(c,x-.85,ty+.14,tx,ty,.042,color);
+      c.save();
+      c.translate(tx,ty);
+      projectile(c,id,color,t,.048,-.116);
+      c.restore();
+    }
+  }
+  if (land>0) {
+    c.globalAlpha=1-land;
+    const r=.22+.47*Math.sqrt(land);
+    c.scale(1,.21);
+    ribbon(c,0,0,r,-PI,PI,.072,color);
+    ribbon(c,0,0,r*.86,0,tau,.042,white);
+    c.scale(1,1/.21);
+    for(let i=0;i<14;i++) {
+      const angle=i*2.4;
+      glint(c,r*cos(angle),-.41*land*(1+.4*sin(angle)),.025,i%2 ? color : white);
+    }
+  }
+  c.restore();
+}

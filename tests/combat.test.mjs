@@ -78,3 +78,23 @@ test('bolt contact carries the same elapsed time across missed frames and refres
   }
   assert.equal(contactAt(shot,9,lifetime),null);
 });
+
+test('first keystroke interrupts the arrival wake at the sampled foot position',()=>{
+  for (const {id} of heroes) {
+    const m=combatMotion();
+    m.entrance(100);
+    const entry=m.sample(id,231);
+    assert.equal(entry.pose,'leap');
+    assert.ok(entry.arrival>0 && entry.arrival<1);
+    m.hit(id,231,false,false,false,{},{});
+    const hit=m.sample(id,231);
+    assert.equal(hit.arrival,undefined);
+    assert.equal(hit.pose,'attack');
+    assert.equal(hit.body.dx,entry.body.dx);
+    assert.equal(hit.body.lift,entry.body.lift);
+    m.entrance(1000);
+    assert.equal(m.sample(id,1435).pose,'land');
+    assert.equal(m.sample(id,1550).pose,'idle');
+    assert.equal(m.sample(id,1550).arrival,undefined);
+  }
+});

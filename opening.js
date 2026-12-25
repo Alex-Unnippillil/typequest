@@ -144,6 +144,32 @@ function astrolabe(c,x,y,r,time,hero) {
   c.restore();
 }
 
+// A line drawing occupies the same pivot if a slow or interrupted
+// connection hasn't delivered the painted book yet.
+function inkBook(c,i,hero) {
+  const fold=phase(i,0,5);
+  for (const side of [-1,1]) {
+    c.save();
+    c.scale(side,1);
+    const width=97+64*fold;
+    c.beginPath();
+    c.moveTo(0,-17);
+    c.quadraticCurveTo(width*.45,-47,width,-30);
+    c.lineTo(width,-208);
+    c.quadraticCurveTo(width*.5,-225,0,-187);
+    c.closePath();
+    c.fillStyle=fold>.55 ? '#ffe9bc' : '#1c3373';
+    c.fill();c.strokeStyle=gold;c.lineWidth=6;c.stroke();
+    c.strokeStyle=fold>.55 ? '#b57a4c' : pearl;c.lineWidth=2;
+    for(let y=-152;y<-50;y+=15){
+      c.beginPath();c.moveTo(14,y);
+      c.quadraticCurveTo(width*.5,y-20,width-15,y-14);c.stroke();
+    }
+    c.restore();
+  }
+  glint(c,0,-111,49,hero.color);
+}
+
 function book(c,hero,ms,w,h,f) {
   const x=w*.5, y=h*.46;
   const r=min(w*.395,h*.325);
@@ -162,7 +188,7 @@ function book(c,hero,ms,w,h,f) {
   const left=(i%4)*384, top=[0,342,680][i>>2];
   const height=bottoms[i]+3-top;
   if (image) c.drawImage(image,left,top,384,height,left-pivots[i],-height,384,height);
-  else glint(c,0,-135,77,pearl);
+  else inkBook(c,i,hero);
   c.restore();
 
   if (f.release>0) {
@@ -307,6 +333,13 @@ export function createOpening(el,stage,full) {
   }
   function frame(now) {
     if(!active) return;
+    try { paint(now); }
+    catch(error) {
+      stop();
+      console.warn('Skipping the opening',error);
+    }
+  }
+  function paint(now) {
     const ms=max(0,now-start);
     if(ms>=openingLength || document.hidden) return stop();
     const w=el.clientWidth,h=el.clientHeight;

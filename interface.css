@@ -133,3 +133,24 @@ body.contrast {--muted:#e2e3f6;--line:#8c8daa;--wall:#050511;--gold:#ffdf77;--pa
   #quote .typed {text-decoration:underline}
   .word.rune:after {background:CanvasText}
 }
+
+/* Reserve the rhythm meter's footprint so a correction never moves the
+   passage, progress bar or rune markers. The live region reads the full hint. */
+#flow[data-repair] {visibility:hidden;position:relative}
+#flow[data-repair]:after {
+  content:attr(data-repair);position:absolute;inset:50% 0 auto;translate:0 -50%;
+  visibility:visible;display:grid;place-items:center;min-height:25px;
+  font:700 14px/1 Outfit,sans-serif;color:#fff2db;background:#491f34;
+  border:1px solid #ff9b9f;border-bottom-width:3px;border-radius:6px;
+}
+@media (prefers-reduced-motion:no-preference) {
+  body:not(.still) #flow[data-repair]:after {animation:showKey .14s ease-out}
+}
+@keyframes showKey {from {transform:scale(.86)}}
+@media (max-width:480px) {
+  #flow[data-repair]:after {font-size:13px}
+  .actions button.hint {text-wrap:balance;padding:5px 10px}
+}
+@media (forced-colors:active) {
+  #flow[data-repair]:after {border-color:ButtonText}
+}

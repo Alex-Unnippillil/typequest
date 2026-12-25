@@ -6,9 +6,15 @@
 
 Break the wards of 64 bosses by typing historical passages across eight illustrated chapters. Journey from Marcus Aurelius in Rome to Nelson Mandela at the Cape of Hope. Along the way, meet Ashoka, Murasaki Shikibu, Thiruvalluvar, Olaudah Equiano, Albert Einstein and many others. Every level includes a short historical note and a link to the source.
 
+## The Celestial Archive
+
+On your first visit, tap a portrait or press **1**, **2** or **3**. Use the arrow keys to preview each hero. For an instant start, type the first letter of the passage with a hero highlighted. In the opening battle, that's **T** for “The happiness of your life…”.
+
+The Book of Voices opens and scatters its pages. Type the first letter during the scene to land your first strike, or press **Enter**, **Space** or **Escape** to skip without starting the timer. On a phone, tap the scene to open the keyboard. Returning players land directly on their saved stage. Choose **Heroes → Replay opening** before starting a solo passage to watch again. The prologue respects reduced motion, Focus mode and cutscene preferences. Joining a party bypasses it.
+
 ## Choose a hero
 
-On your first visit, click a portrait or press **1**, **2** or **3**. The browser remembers your choice. Open **Heroes** or select the meter under your character to change heroes during solo play. This pauses your clock and keeps your passage, streak and mistakes. The new meter reflects the keys you have already typed. Choose your hero before entering a multiplayer room.
+Select the class that fits your typing style. The browser remembers your choice. Open **Heroes** or select the meter under your character to change heroes during solo play. This pauses your clock and keeps your passage, streak and mistakes. The new meter reflects the keys you have already typed. Choose your hero before entering a multiplayer room.
 
 | Key | Hero | Ability | How to charge it |
 | --- | --- | --- | --- |
@@ -47,6 +53,8 @@ Collect all three in one run to activate **Overdrive**. Activation awards **1,00
 ### Flow and streaks
 
 **Streak** counts consecutive correct keys. The five diamonds light at 5, 10, 20, 35 and 50. Each press sends sparks from the letter you typed. The Vanguard scatters embers, the Arcanist calls down stars and the Ranger sends shards along the arrow path. Word endings, ability casts and finishers get an extra burst. A miss shatters the trail and shows the key to press.
+
+After a mistake, the rhythm meter briefly shows the required key. Type it to resume, including **Space** between words. In exact mode, **⇧** marks an uppercase letter. The next prompt appears even if you have a previous score to review. Bonus popups show the total gain for that hit, including simultaneous rewards.
 
 **Flow** tracks how evenly you type. Set your own pace for eight correct keys to light the meter. Every fourth steady beat gives the weather an extra push. A big change of tempo or a long rest resets Flow while preserving your streak. A mistake resets both. Opening a solo menu pauses the clock and the rhythm tracker together. Find your best Flow in Results and Stats.
 

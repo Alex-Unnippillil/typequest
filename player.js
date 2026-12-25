@@ -4,7 +4,7 @@ import { drawArcanist } from './arcanist.js';
 import { drawRanger } from './ranger.js';
 import { combatMotion } from './combat.js';
 import { actionCostume } from './flourish.js';
-import { weaponEffects } from './techniques.js';
+import { arrivalEffects, weaponEffects } from './techniques.js';
 import { paintPose, warmPoses } from './poses.js';
 import { costumeSet } from './armaments.js';
 import { footSeal, heroCrest, panelScale } from './illustration.js';
@@ -66,6 +66,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     }
     const state = combat.sample(hero.id,now);
     c.clearRect(0,0,width,height);
+    if (state.arrival!=null && fullEffects()) arrivalEffects(c,hero,rig,state);
     if (overdrive) orbit(c,rig,hero,now,false);
     const extra = state.action && alternate?.(c,rig,state,combat,now,fullEffects());
     if (!extra && !costume?.(c,rig,state.body)) drawHero(c,hero.id,{...rig,...state});

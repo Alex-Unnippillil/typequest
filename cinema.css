@@ -21,7 +21,7 @@
 #recap:hover {background:#ffcf7212}
 #recap b {color:var(--gold);font-weight:600;display:inline-flex;align-items:center}
 #recap .stars {font-size:13px;gap:2px}
-.actions:has(#recap:not([hidden])) #hint {display:none}
+body:not(.playing) .actions:has(#recap:not([hidden])) #hint {display:none}
 body.playing .actions #recap {display:none}
 body.playing .actions #hint {display:inline-flex}
 #entrance {
@@ -41,7 +41,12 @@ body.playing .actions #hint {display:inline-flex}
   background-clip:text;color:transparent;filter:drop-shadow(0 .05em 0 #892638) drop-shadow(0 0 .09em #23152b);
 }
 #entrance i {flex:1;height:8px;transform:skewY(-4deg);background:linear-gradient(90deg,transparent,var(--shine),#fff);clip-path:polygon(0 50%,85% 8%,100% 50%,85% 92%)}
+#entrance i:first-child {background:linear-gradient(90deg,transparent,var(--tint),white)}
+#entrance i {animation:crossBlades .52s cubic-bezier(.2,.76,.35,1) both}
 #entrance i:last-child {rotate:180deg}
+@keyframes crossBlades {from {translate:-50% 0;opacity:0} 40% {translate:2% 0;opacity:1} to {translate:0 0}}
+#entrance i:last-child {animation-name:counterBlade}
+@keyframes counterBlade {from {translate:50% 0;opacity:0} 40% {translate:-2% 0;opacity:1} to {translate:0 0}}
 #entrance:after {
   content:"";position:absolute;right:-7.69%;top:70%;translate:50% -50%;width:min(23vw,calc(var(--scene)*.52));
   aspect-ratio:1;border-radius:100%;border:2px solid var(--shine);

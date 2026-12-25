@@ -34,7 +34,7 @@ export function combatMotion() {
       const body = samplePose(id,stance,clamp((t-.69)/.26),stride);
       body.dx -= .5*(1-air)**2;
       body.lift += .68*air*(1-air);
-      return {body,pose:stance,t,stride};
+      return {body,pose:stance,t,stride,arrival:air};
     }
     const body = samplePose(id,pose,t,stride,move.reverse);
     const action = !done && move.action;

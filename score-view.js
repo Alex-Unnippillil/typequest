@@ -30,7 +30,7 @@ export function createScoreView(motion) {
     plate.title=art.name+' · '+art.goal+' · +'+points.art+' pts';
     stat.title='10 per key · '+tiers.slice(1).map(([n,m])=>m+'× at '+n).join(' · ');
   }
-  function reflect(score,hit) {
+  function reflect(score,hit,now) {
     total.textContent=number(score.total);
     const next=score.multiplier+'×';
     if (rate.textContent!==next) rate.textContent=next;
@@ -53,6 +53,7 @@ export function createScoreView(motion) {
       {transform:'translateY(-3px)',opacity:1,offset:.74},
       {transform:'translateY(-8px)',opacity:0},
     ],{duration:890,easing:'ease-out'});
+    bounce.startTime=fade.startTime=now;
     fade.onfinish=event=>{if (event.target===fade) flash.hidden=true;};
   }
   return {start,reflect,reset};

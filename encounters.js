@@ -18,7 +18,7 @@ export function createBattleView(backdrop, motion, player) {
   const arena = paintArena(get('arena'));
   let current, status, level, lastShown = -Infinity, hideLabel, flashEffect;
 
-  function announce(text, type, linger = 860) {
+  function announce(now, text, type, linger = 860) {
     clearTimeout(hideLabel);
     message.textContent = text;
     message.className = type;
@@ -31,11 +31,12 @@ export function createBattleView(backdrop, motion, player) {
         { opacity:1, transform:'none', offset:.76 },
         { opacity:0, transform:'translateY(-5px)' },
       ], {duration:linger, easing:'ease-out'});
+      flashEffect.startTime=now;
       flashEffect.onfinish = event=>{
         if(event.target===flashEffect) message.hidden=true;
       };
     } else hideLabel=setTimeout(()=>{ message.hidden=true; },linger);
-    lastShown = performance.now();
+    lastShown = now;
   }
 
   function update(run, match, result, special = false, overdrive = false, rhythm, artName = '', ignition = false, now = performance.now()) {
@@ -69,18 +70,18 @@ export function createBattleView(backdrop, motion, player) {
       phaseUp, assist, final, special, overdrive, ignition, rhythm, stageArt:!!artName,
     });
     if (final) {
-      announce('Boss defeated', 'victory',1000);
+      announce(now, 'Boss defeated', 'victory',1000);
       backdrop.finish();
     } else if (miss) {
-      announce(current.counter,'counter');
+      announce(now, current.counter,'counter');
     } else if (artName) {
-      announce(artName,'signature',980);
+      announce(now, artName,'signature',980);
     } else if (special) {
-      announce(player.hero.ability,'signature',800);
+      announce(now, player.hero.ability,'signature',800);
     } else if (phaseUp) {
-      announce('Phase ' + numeral[next.phase] + ' · ' + current.attack,'transition',1050);
+      announce(now, 'Phase ' + numeral[next.phase] + ' · ' + current.attack,'transition',1050);
     } else if (now - lastShown > 1080 && (before.hp === before.max || milestone || result === 'space' || assist)) {
-      announce(assist ? 'Team strike' : current.attack,'cast');
+      announce(now, assist ? 'Team strike' : current.attack,'cast');
     }
   }
 

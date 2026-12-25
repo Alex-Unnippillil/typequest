@@ -57,7 +57,7 @@ const cinema = createInterlude($('#interlude'));
 const scenesOn = () => profile.cutscenes && motion();
 const runes = createRuneView(player,scenesOn);
 const opening = createOpening($('#prologue'), $('#landscape'), fullEffects);
-let previousRun, transition, stopRoster;
+let previousRun, transition, stopRoster, entryRevision=0;
 
 // Mobile keyboards can resize only the visual viewport. Keep Skip above
 // the keyboard and preserve focus instead of closing and reopening the IME.
@@ -75,6 +75,7 @@ if (touch) {
 overlay.addEventListener('pointerdown',e => e.preventDefault());
 
 function dismissEntrance() {
+  entryRevision++;
   opening.stop();
   $('#entrance').hidden = true;
 }
@@ -89,9 +90,12 @@ function entrance(start = performance.now()) {
   // Follow the actual CSS animation, including interruption and hidden states.
   const layers=banner.getAnimations({subtree:true});
   const animation=layers.find(a=>a.animationName==='versus');
-  for (const layer of layers) layer.currentTime=Math.max(0,now-start);
+  const revision=++entryRevision;
+  for (const layer of layers) layer.startTime=start;
   if (!animation) banner.hidden = true;
-  else animation.finished.then(()=>{banner.hidden=true},()=>{});
+  else animation.finished.then(()=>{
+    if (revision===entryRevision) banner.hidden=true;
+  },()=>{});
 }
 
 function advance(saved, fromResults = false) {
@@ -243,16 +247,32 @@ function bestPace() {
 }
 function normalHint() {
   if (state === 'done') return;
+  if (run.misses.has(run.correct)) return correctHint();
   if (run.start === null && quest?.pace) hint('Beat ' + quest.pace + ' WPM · ' + (touch ? 'Tap to start' : 'Start typing'), 'flag-banner');
   else if (run.start === null && bestPace()) hint((touch ? 'Tap to race' : 'Race') + ' your best · ' + bestPace() + ' WPM','flag-banner');
-  else if (run.start === null) hint((touch ? 'Tap to type' : 'Start typing') + ' · ' + stageArt.goal);
+  else if (run.start === null) {
+    const first = run.text.split(' ')[0];
+    const prompt = touch ? 'Tap to type' : first.length<=12 ? 'Type “'+first+'”' : 'Start typing';
+    hint(prompt + ' · ' + stageArt.goal);
+  }
   else if (match?.mine) hint('Waiting for the party', 'clock');
   else if (match && touch && document.activeElement !== input) hint('Tap to type');
   else if (match) hint(match.mode === 'coop' ? 'Section ' + (match.index + 1) + ' of ' + match.players.length : 'Race to the finish', 'flag-banner');
   else if (runes.chain?.overdrive) hint('Overdrive · Double key points', 'lightning-fill');
-  else if (!run.errors && run.streak < 10) hint('Type all 3 gold words cleanly for Overdrive','sparkle-duotone');
-  else if (run.streak >= 10) hint(stageArt.earned ? stageArt.name + ' · +500 pts' : stageArt.goal + ' · +500 pts', stageArt.earned ? 'check-circle' : 'target');
-  else hint(run.errors + (run.errors === 1 ? ' mistake' : ' mistakes'), run.errors ? 'target' : 'check-circle');
+  else if (run.streak < 5 && run.errors) hint('Build your streak again · 5 clean keys for 1.5×','fire-fill');
+  else if (run.streak < 10 && !runes.chain.next) hint('Type all 3 gold words cleanly for Overdrive','sparkle-duotone');
+  else if (stageArt.earned && runes.chain.next===runes.chain.earned) {
+    hint(runes.chain.earned + ' / ' + runes.chain.targets.length + ' gold words · Collect all for Overdrive','sparkle-duotone');
+  } else if (stageArt.earned) hint(stageArt.name + ' · +500 pts','check-circle');
+  else hint(stageArt.goal + ' · +500 pts','target');
+}
+function correctHint() {
+  const target = run.text[run.correct];
+  const label = target===' ' ? 'Space' : !match && profile.exact && /[A-Z]/.test(target) ? '⇧ '+target : target;
+  $('#flow').dataset.repair = label;
+  const correction = target===' ' ? 'Press Space' : 'Type ' + keyName(target) + ' to continue';
+  hint(correction, 'target');
+  update($('#feedback'),correction);
 }
 let layout;
 function drawText() {
@@ -388,7 +408,7 @@ function setHero(hero) {
 }
 
 let pulseCharge;
-function showCharge({count,cap,special}) {
+function showCharge({count,cap,special}, now=performance.now()) {
   update($('#charge'),count + ' / ' + cap);
   const bar = $('#power');
   bar.style.setProperty('--fill', (100*count/cap)+'%');
@@ -396,6 +416,7 @@ function showCharge({count,cap,special}) {
     pulseCharge?.cancel();
     pulseCharge = bar.animate([{filter:'brightness(1.9)',transform:'scale(1.09)'},
       {filter:'none',transform:'none'}],360);
+    pulseCharge.startTime=now;
   }
 }
 function reflectStreak(streak) {
@@ -455,6 +476,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   stageArt = new StageArt(level,run.text,section);
   scoreView.start(level,stageArt,match);
   reflectFlow();
+  delete $('#flow').dataset.repair;
   clearTimeout(readTimer);
   $('#feedback').textContent = '';
   $('#count').setAttribute('aria-valuemax',run.text.length);
@@ -588,7 +610,7 @@ function press(key) {
   const milestone = result !== 'miss' && run.streak % 10 === 0;
   const charge = chargeFor(player.hero.id,run,result);
   const beat = rhythm.hit(now,result==='miss');
-  const captured = result !== 'miss' && runes.update(run);
+  const captured = result !== 'miss' && runes.update(run,now);
   const special = charge.special || captured;
   const overdrive = runes.chain.overdrive;
   const artHit = stageArt.update(run,{result,beat:beat.beat,special,captured,overdrive});
@@ -604,31 +626,31 @@ function press(key) {
   state = 'typing';
   playSound(result);
   battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now);
-  scoreView.reflect(score,award);
+  scoreView.reflect(score,award,now);
   reflectFlow(beat);
-  showCharge(charge);
+  showCharge(charge,now);
   reflectStreak(run.streak);
   if (result === 'miss') {
     if (!index) revealCaret();
     runes.clear();
     el.classList.add('wrong');
-    const target = run.text[run.correct];
-    const correction = target === ' ' ? 'Press Space' : 'Type ' + keyName(target) + ' to continue';
-    hint(correction, 'target');
-    update($('#feedback'),correction);
+    correctHint();
     if (motion()) el.animate([{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], 135);
   } else {
     if (motion()) {
       const pulse = $('#flare');
       pulseAnimation?.cancel();
       pulseAnimation = pulse.animate([{transform:'scale(.3)',opacity:1},{transform:'scale(' + (milestone ? 4.5 : 2.2) + ')',opacity:0}],340);
+      pulseAnimation.startTime=now;
     }
-    el.className = 'letter typed' + (run.misses.has(run.correct - 1) ? ' fixed' : '');
+    const fixed = run.misses.has(index);
+    if (fixed) delete $('#flow').dataset.repair;
+    el.className = 'letter typed' + (fixed ? ' fixed' : '');
     letters[run.correct]?.classList.add('current');
     $('#count').setAttribute('aria-valuenow',run.correct);
     if (score.art && artHit) update($('#feedback'),stageArt.name+' activated. 500 bonus points.');
     else if (award?.ignition) update($('#feedback'),'Overdrive. 1,000 bonus points. Double key points.');
-    else if (run.misses.has(index) || index===0) update($('#feedback'),'');
+    else if (fixed || index===0) update($('#feedback'),'');
     if (result === 'space' || index===0) revealCaret();
     if ((special || artHit || milestone) && run.end === null) {
       if (special || artHit) playSound(player.hero.id);
@@ -1054,6 +1076,7 @@ panel.addEventListener('change', event => {
   reflectPreferences(panel,profile,prefersStill.matches);
   saveProfile(profile);
   if (pref === 'sound') playSound('key');
+  if (pref === 'exact' && run.misses.has(run.correct)) correctHint();
 });
 function keyName(key) {
   const punctuation = { '.':'period', ',':'comma', ':':'colon', ';':'semicolon', '?':'question mark',
@@ -1167,10 +1190,28 @@ window.addEventListener('keydown',event => {
 });
 input.addEventListener('paste',e => e.preventDefault());
 input.addEventListener('drop',e => e.preventDefault());
-input.addEventListener('input',e => {
-  const data = e.data ?? input.value;
+// Some keyboards send a final input after compositionend while others
+// deliver it before. Consume a commit once, ignore drafts and bulk inserts.
+let composing = false, committed = null;
+function commitLetter(data) {
   input.value = '';
-  if (e.inputType !== 'insertFromPaste' && data.length === 1) press(data.replace(/[‘’]/g,"'").replace(/[”“]/g,'"').replace(/[—–]/g,'-'));
+  if (data?.length === 1) press(data.replace(/[‘’]/g,"'").replace(/[”“]/g,'"').replace(/[—–]/g,'-'));
+}
+input.addEventListener('compositionstart',()=>{composing=true;committed=null;});
+input.addEventListener('compositionend',e=>{
+  composing=false;
+  committed=e.data;
+  commitLetter(committed);
+  setTimeout(()=>{committed=null},0);
+});
+input.addEventListener('input',e => {
+  if (composing || e.isComposing) return;
+  const data = e.data ?? input.value;
+  if (data===committed || /paste|drop|replacement|delete/i.test(e.inputType)) {
+    input.value='';
+    return;
+  }
+  commitLetter(data);
 });
 function checkInvite() {
   const params = new URLSearchParams(location.hash.slice(1));

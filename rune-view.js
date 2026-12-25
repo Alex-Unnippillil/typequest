@@ -53,7 +53,7 @@ export function createRuneView(player, scenesOn) {
     attune();
   }
 
-  function reward() {
+  function reward(now) {
     clear();
     const n = chain.earned;
     const ultimate = chain.overdrive;
@@ -68,23 +68,20 @@ export function createRuneView(player, scenesOn) {
     const take = revision;
     const layers = strip.getAnimations({subtree:true});
     if (!layers.length) return clear();
-    for (const layer of layers) {
-      layer.currentTime = 0;
-      layer.play();
-    }
+    for (const layer of layers) layer.startTime=now;
     Promise.allSettled(layers.map(layer=>layer.finished)).then(()=>{
       if (take===revision) clear();
     });
   }
 
-  function update(run) {
+  function update(run,now) {
     const captured = chain.update(run);
     if (captured===undefined) return false;
     const {slot,box} = marks[chain.next-1];
     slot.dataset.result = box.dataset.result = captured ? 'won' : 'lost';
     if (captured) {
       if (chain.overdrive) attune();
-      if (scenesOn() && run.end===null) reward();
+      if (scenesOn() && run.end===null) reward(now);
     }
     return captured;
   }
