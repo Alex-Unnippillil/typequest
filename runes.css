@@ -1,7 +1,7 @@
 /* Type as usual. The underlines and their matching progress markers do
    not change word widths or the position of the caret. */
 .word.rune {position:relative;--rune-color:var(--special)}
-.word.rune:not([data-result]) .letter:not(.typed,.current,.space) {color:var(--special)}
+.rune-key:not(.typed,.current) {color:var(--special)}
 .word.rune:after,.word.rune:before {
   content:"";position:absolute;pointer-events:none;left:var(--start);width:var(--width);height:1px;bottom:10%;
   background:linear-gradient(90deg,transparent,var(--rune-color) 13% 87%,transparent);
@@ -18,7 +18,7 @@
 #rune-track {position:absolute;inset:0;pointer-events:none}
 #rune-track i {
   position:absolute;width:11px;height:11px;top:50%;transform:translate(-50%,-50%) rotate(45deg);
-  border:1.5px solid var(--special);box-shadow:0 0 0 2px var(--panel);background:#332a22
+  border:1.5px solid var(--special);box-shadow:0 0 0 2px var(--panel);background:var(--ink)
 }
 #rune-track i[data-result=won] {background:var(--completed);border-color:#e0fff5;box-shadow:0 0 0 2px #163534,0 0 10px #6ef1ce}
 #rune-track i[data-result=lost] {background:#311c28;border-color:#fa857d}
@@ -35,8 +35,8 @@
   text-transform:uppercase;letter-spacing:.17em;font-weight:800;color:var(--special);font-size:11px;
   text-shadow:0 1px 3px #000000,0 0 8px #000000
 }
-.rune-score {margin:.5em auto .7em;text-align:center;color:var(--mint);font-size:.95em}
-.rune-best {font-size:.9em;white-space:nowrap;color:#72ebd0}
+.rune-score {margin:.5em auto .7em;text-align:center;color:var(--special);font-size:.95em}
+.rune-best {font-size:.9em;white-space:nowrap;color:var(--special)}
 #landscape:has(#cut-in:not([hidden])) #spell {visibility:hidden}
 #cut-in {
   --duration:820ms;position:absolute;left:0;top:22%;height:min(37%,15.5vw);width:71%;

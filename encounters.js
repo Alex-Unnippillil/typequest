@@ -211,7 +211,7 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
     return '<div class="duel-notes"><strong>' + current.title + '</strong> · ' + worldName(level) +
       '<p>Each correct key costs the boss 1 HP. Every third of the passage breaks a ward. A miss resets your streak. Type the highlighted key to strike again.</p>' +
       '<div><span>' + player.hero.name + '</span><b>' + player.hero.ability + '</b></div>' +
-      '<p>Type each gold word cleanly to earn 5 XP. Collect every rune to fire twin shots for the rest of the passage.</p>' +
+      '<p>Type each underlined rune word cleanly to earn 5 XP. Collect every rune to fire twin shots for the rest of the passage.</p>' +
       '<p>With full particles, your ' + player.hero.spirit + ' joins you at 5 clean keys and every 20 after that. Overdrive calls it back for a stronger flight.</p>' +
       '<div><span>Stage spell</span><b>' + current.attack + '</b></div>' +
       '<div><span>Guardian</span><b>' + current.guardian + '</b></div>' +

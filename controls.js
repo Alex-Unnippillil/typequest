@@ -31,12 +31,12 @@ export function preferences(profile,icon) {
     toggle('exact','Match capitals','Use Shift for uppercase in solo play.')+
     toggle('pacer','Race your best','Follow the violet flag on replays.')+'</div></div>'+
     '<details class="guide"><summary>How to play &amp; shortcuts</summary>'+
-    '<p>Type each highlighted key to remove one boss HP. Jade letters are complete. A dotted underline marks a corrected key. If you miss, type the correct key to recover. Backspace is unnecessary. Every third of the passage breaks a ward.</p>'+
+    '<p>Type each highlighted key to remove one boss HP. Completed letters turn ivory. A dotted underline marks a corrected key. If you miss, type the correct key to recover. Backspace is unnecessary. Every third of the passage breaks a ward.</p>'+
     '<p>Your hero parries incoming attacks as you type. Three consecutive misses fill the Fury gauge and trigger a boss special. A correct key clears the charge. With cutscenes on, type the next three passage keys cleanly before impact to reflect a challenge. Reflections are visual and do not affect scores.</p>'+
-    '<p>Each clean, gold-underlined word earns a rune and 5 XP. Collect all three to fire twin shots in Overdrive. In co-op, each section has one rune. Each key still deals one damage.</p>'+
+    '<p>Rune words have a diamond underline and match your hero’s special move color. Type one without a mistake to earn a rune and 5 XP. Collect all three to fire twin shots in Overdrive. In co-op, each section has one rune. Each key still deals one damage.</p>'+
     '<p>Eight evenly timed keys activate Flow at your own pace. Streak diamonds light up at 5, 10, 20, 35 and 50 keys. A steady rhythm intensifies the scenery and attacks. Your last key always triggers a finisher.</p>'+
     '<p>Each key scores 10 points. At streaks of 5, 10, 20, 35 and 50 keys the multiplier rises to 1.5×, 2×, 3×, 4× and 5×. A miss resets it to 1×. Keep everything you earned.</p>'+
-    '<p>Special attacks score 100 times the multiplier. A gold word and a full charge on the same key cast one special. Overdrive adds 1,000 once and doubles key points from the next letter. Each stage art adds 500 once.</p>'+
+    '<p>Special attacks score 100 times the multiplier. A rune word and a full charge on the same key cast one special. Overdrive adds 1,000 once and doubles key points from the next letter. Each stage art adds 500 once.</p>'+
     '<p>Open the book under your opponent to see the stage goal. Visit the Chronicle in Level map to reread the story and find any missing arts. WPM and accuracy still determine leaderboard results.</p>'+
     '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Every ten keys in your longest streak add 5 XP. Speed uses five-character words per minute.</p>'+
     '<p>Press F2 for Focus, Ctrl + comma for Settings and Esc to restart solo play. In the passage, Enter repeats the next word to your screen reader. Use arrow keys to browse heroes, or press 1, 2 or 3 to choose.</p>'+

@@ -227,7 +227,7 @@ nav .active:before {
 .actions .subtle:hover,.actions #recap:hover {background:var(--leather);border-color:var(--gold);color:var(--bright)}
 .actions .hint {font-size:15px;line-height:1.35;color:var(--gold);text-wrap:balance}
 .actions .hint .icon {width:20px;height:20px}
-#hint:is([data-symbol=sparkle-duotone],[data-symbol=lightning-fill],[data-symbol=target]) {color:var(--special)}
+#hint:is([data-symbol=keyboard],[data-symbol=sparkle-duotone],[data-symbol=lightning-fill],[data-symbol=target]) {color:var(--special)}
 #hint[data-symbol=check-circle] {color:var(--completed)}
 #game:has(#flow[data-repair]) + .actions #hint {color:var(--corrected)}
 #notice,#interlude button,#prologue button {

@@ -40,11 +40,11 @@ Each level has a unique challenge and a signature spell worth **500 points** onc
 
 The challenge is optional. In a split co-op passage, each player can cast the level’s spell with a streak covering 60% of their section, rounded down. Discoveries and personal bests in the Chronicle require a full passage.
 
-### Gold words and Overdrive
+### Rune words and Overdrive
 
-Completed letters turn jade. A corrected letter turns coral and keeps a dotted underline. Amber highlights special moves and rune targets. **Settings → Reading** previews the same colors at your chosen text size and contrast.
+Completed letters turn ivory. A corrected letter turns coral and keeps a dotted underline. Rune words and special moves use the equipped hero’s accent. Ranger uses green, Arcanist uses purple and Vanguard uses red. Switching heroes updates the prompts immediately and preserves your progress. **Settings → Reading** previews the same colors at your chosen text size and contrast.
 
-Each passage has three gold words, marked by diamonds on the progress bar. Type a marked word without a mistake to collect its rune, cast your hero’s special attack and earn **5 bonus XP**. The first rune triggers a short close-up above the passage. Keep typing through it. An error outside the marked word still breaks your streak but leaves the rune intact.
+Each passage has three underlined rune words, marked by diamonds on the progress bar. Type a marked word without a mistake to collect its rune, cast your hero’s special attack and earn **5 bonus XP**. The first rune triggers a short close-up above the passage. Keep typing through it. An error outside the marked word still breaks your streak but leaves the rune intact.
 
 Collect all three in one run to activate **Overdrive**. Activation awards **1,000 points**. A ring lights up at your feet and each remaining strike fires two projectiles for double key points. You still deal one damage per correct character. Neither changing heroes nor turning off cutscenes changes these rewards. A missed rune can be retried on the next run.
 
@@ -228,7 +228,7 @@ Run `npm test` for the typing, campaign, record, server and match tests. Run `np
 
 For an optional browser check, install Playwright locally with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. With the local server running, run `node tests/interface.browser.cjs`. This checks the map, menus, health bar and reading settings in an isolated browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
 
-Run `node tests/palette.browser.cjs` to check black fades on mobile and desktop, the reading preview, and typing colors through corrections, rune capture and Overdrive.
+Run `node tests/palette.browser.cjs` to check black fades on mobile and desktop, hero swaps, the reading preview, and typing colors through corrections, rune capture and Overdrive.
 
 Run `node tests/boss-duel.browser.cjs` to exercise all 64 encounters. It compares 128 rendered attacks and checks repeated misses, corrections, restarts, clean parries and reduced motion.
 

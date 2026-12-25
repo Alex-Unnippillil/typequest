@@ -81,7 +81,7 @@ body.still .wave {display:none}
 .example {height:76px;display:flex;align-items:center;justify-content:center;background:var(--ink);color:var(--untyped);border-radius:10px;font:18px/1.66 var(--mono);margin-bottom:4px}
 [data-size=large] .example {font-size:22px}
 [data-size=xl] .example {font-size:min(6.75vw,27px)}
-.example span {color:var(--completed);margin-right:1ch}
+.example span {color:var(--typed);margin-right:1ch}
 .example .rune {--start:0ch;--width:100%;margin-left:1ch;color:var(--special);font-style:normal}
 .example b {font-weight:400;color:white;background:#ffca701c;box-shadow:-2px 0 var(--gold)}
 .settings .effects-note {font-size:14px;margin:8px 0 0;color:var(--mint)}
@@ -115,7 +115,7 @@ body.still .wave {display:none}
 
 body.contrast {
   --muted:#f8f8f8;--line:#a8a8a8;--gold:#ffdf77;--paper:#fff;
-  --untyped:#fff;--completed:#96ffd4;--special:#ffda68;--corrected:#ffacbc;
+  --untyped:#fff;--typed:#fff2bc;--completed:#96ffd4;--corrected:#ffacbc;
 }
 .contrast #game,.contrast dialog,.contrast .example,.contrast header {background:#000000;border-color:#ffffff}
 .contrast #game:focus-within {outline:2px solid var(--gold);outline-offset:2px}

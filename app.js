@@ -4,7 +4,7 @@ import { loadProfile, saveProfile, record, dailyQuest, resumeCampaign } from './
 import { playSound, setSound } from './sounds.js';
 import { createBackdrop } from './backdrop.js';
 import { createScenery, worldName } from './scenery.js';
-import { createBattleView, encounters } from './encounters.js';
+import { createBattleView, encounters } from './encounters.js?v=hero-1';
 import { sprites } from './frames.js';
 import { Match } from './matches.js';
 import { warmStage } from './preload.js';
@@ -14,7 +14,7 @@ import { createInterlude } from './interlude.js';
 import { heroes, heroFor, chargeFor } from './heroes.js';
 import { createPlayer } from './player.js';
 import { warmPoses } from './poses.js';
-import { createRuneView } from './rune-view.js';
+import { createRuneView } from './rune-view.js?v=hero-1';
 import { createSurge, streakTier } from './surge.js';
 import { Rhythm, flowAt } from './rhythm.js';
 import { BattleScore } from './score.js';
@@ -22,7 +22,7 @@ import { StageArt } from './stage-arts.js';
 import { battleReport, chapterBook, createScoreView, number, stageCard } from './score-view.js';
 import { storyAt } from './chronicle.js';
 import { openChronicle, chapterNames } from './library-view.js';
-import { preferences, reflectPreferences, wireSearch } from './controls.js?v=onyx-2';
+import { preferences, reflectPreferences, wireSearch } from './controls.js?v=hero-1';
 
 const $ = selector => document.querySelector(selector);
 const profile = loadProfile();
@@ -278,9 +278,9 @@ function normalHint() {
   else if (match) hint(match.mode === 'coop' ? 'Section ' + (match.index + 1) + ' of ' + match.players.length : 'Race to the finish', 'flag-banner');
   else if (runes.chain?.overdrive) hint('Overdrive · Double key points', 'lightning-fill');
   else if (run.streak < 5 && run.errors) hint('Build your streak again · 5 clean keys for 1.5×','fire-fill');
-  else if (run.streak < 10 && !runes.chain.next) hint('Type all 3 gold words cleanly for Overdrive','sparkle-duotone');
+  else if (run.streak < 10 && !runes.chain.next) hint('Type all 3 rune words cleanly for Overdrive','sparkle-duotone');
   else if (stageArt.earned && runes.chain.next===runes.chain.earned) {
-    hint(runes.chain.earned + ' / ' + runes.chain.targets.length + ' gold words · Collect all for Overdrive','sparkle-duotone');
+    hint(runes.chain.earned + ' / ' + runes.chain.targets.length + ' rune words · Collect all for Overdrive','sparkle-duotone');
   } else if (stageArt.earned) hint(stageArt.name + ' · +500 pts','check-circle');
   else hint(stageArt.goal + ' · +500 pts','target');
 }
@@ -356,7 +356,7 @@ function reflow() {
   revealCaret();
 }
 function heroStyle(hero) {
-  return '--tint:' + hero.color + ';--fire:' + hero.deep + ';--portrait:' +
+  return '--fire:' + hero.deep + ';--portrait:' +
     (heroes.indexOf(hero)*50) + '%';
 }
 function heroMenu() {
@@ -414,7 +414,7 @@ function equip(id, instant = false) {
 }
 function setHero(hero) {
   player.equip(hero.id,!!profile.hero);
-  document.body.style.setProperty('--tint',hero.color);
+  document.body.dataset.activeHero = hero.id;
   document.body.style.setProperty('--fire',hero.deep);
   document.body.style.setProperty('--portrait',heroes.indexOf(hero)*50 + '%');
   $('#heroes').title = hero.name + ' · Change hero';
@@ -678,7 +678,7 @@ function press(key) {
     if ((special || artHit || milestone) && run.end === null) {
       if (special || artHit) playSound(player.hero.id);
       else playSound('streak');
-      if (motion()) $('#streak').animate([{transform:'scale(1.42)',color:player.hero.color},{transform:'none'}], 320);
+      if (motion()) $('#streak').animate([{transform:'scale(1.42)',color:'var(--tint)'},{transform:'none'}], 320);
     }
     normalHint();
   }

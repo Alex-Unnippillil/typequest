@@ -44,6 +44,8 @@ export function createRuneView(player, scenesOn) {
       // actual character count to underline only the target.
       const box = letters[start].parentElement;
       box.classList.add('rune');
+      // Use the scoring range so adjacent punctuation keeps its normal ink.
+      for (let i=start; i<end; i++) letters[i].classList.add('rune-key');
       box.style.setProperty('--start',(start-letters.indexOf(box.firstChild))+'ch');
       box.style.setProperty('--width',(end-start)+'ch');
       return {slot,box};
