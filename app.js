@@ -9,6 +9,7 @@ import { sprites } from './frames.js';
 import { Match } from './matches.js';
 import { warmStage } from './preload.js';
 import { warmRoute } from './journey.js';
+import { createOpening, illustrateRoster } from './opening.js';
 import { createInterlude } from './interlude.js';
 import { heroes, heroFor, chargeFor } from './heroes.js';
 import { createPlayer } from './player.js';
@@ -55,7 +56,8 @@ const q = () => quotes[level];
 const cinema = createInterlude($('#interlude'));
 const scenesOn = () => profile.cutscenes && motion();
 const runes = createRuneView(player,scenesOn);
-let previousRun, transition, enterTimer;
+const opening = createOpening($('#prologue'), $('#landscape'), fullEffects);
+let previousRun, transition, stopRoster;
 
 // Mobile keyboards can resize only the visual viewport. Keep Skip above
 // the keyboard and preserve focus instead of closing and reopening the IME.
@@ -73,15 +75,19 @@ if (touch) {
 overlay.addEventListener('pointerdown',e => e.preventDefault());
 
 function dismissEntrance() {
-  clearTimeout(enterTimer);
+  opening.stop();
   $('#entrance').hidden = true;
 }
 function entrance() {
   if (!scenesOn() || panel.open || run.correct || run.errors) return;
   backdrop.enter?.();
   player.entrance();
-  $('#entrance').hidden = false;
-  enterTimer = setTimeout(dismissEntrance, 960);
+  const banner = $('#entrance');
+  banner.hidden = false;
+  // Follow the actual CSS animation, including interruption and hidden states.
+  const animation = banner.getAnimations().find(a=>a.animationName==='versus');
+  if (!animation) banner.hidden = true;
+  else animation.finished.then(()=>{banner.hidden=true},()=>{});
 }
 
 function advance(saved, fromResults = false) {
@@ -156,6 +162,7 @@ function applySettings() {
   sound.setAttribute('aria-label', sound.title);
 }
 function focusMode() {
+  opening.stop();
   if (cinema.active || panel.open || state==='done') return;
   profile.focus = !profile.focus;
   applySettings();
@@ -173,12 +180,15 @@ function focusGame() {
   if (touch) $('#game').scrollIntoView({ block: 'center' });
 }
 function show(view, title, content, wide = false) {
+  dismissEntrance();
+  stopRoster?.();
   if (!match && run && run.start !== null && run.end === null) pauseAt ??= performance.now();
   surge.reset();
   scoreView.reset();
   runes.clear();
   modal = view;
   panel.className = view + (wide ? ' wide' : '');
+  panel.classList.toggle('launch',view==='heroes' && !profile.hero);
   panel.innerHTML = '<div class="modal-head"><h2 id="panel-title">' + title + '</h2>' +
     '<button data-action="close" class="tool" aria-label="Close">' + icon('x') + '</button></div>' + content;
   if (!panel.open) panel.showModal();
@@ -197,6 +207,8 @@ function show(view, title, content, wide = false) {
   if (view!=='settings') panel.querySelector('.primary:not(:disabled)')?.focus({ preventScroll: true });
 }
 function hide() {
+  stopRoster?.();
+  stopRoster = null;
   if (pauseAt != null) {
     const elapsed = performance.now() - pauseAt;
     if (run.start !== null) run.start += elapsed;
@@ -303,7 +315,9 @@ function heroStyle(hero) {
     (heroes.indexOf(hero)*50) + '%';
 }
 function heroMenu() {
-  dismissEntrance();
+  const launch = !profile.hero;
+  const replay = !launch && state==='idle' && scenesOn() && !match;
+  if ((launch || replay) && scenesOn() && !location.hash.includes('room=')) opening.warm();
   const cards = heroes.map((hero,i) => {
     const active = hero.id === profile.hero;
     return '<button class="hero-choice" data-action="equip" data-hero="' + hero.id +
@@ -315,16 +329,26 @@ function heroMenu() {
   }).join('');
   show('heroes','Choose your hero',
     '<div class="roster">' + cards + '</div><p class="roster-tip">' +
-    (profile.hero ? 'You keep your progress and streak when you switch.' :
-      storyAt(0)+' Recover its 64 pages, one passage at a time.') + '</p>');
+    (launch ? 'Recover 64 lost pages, one passage at a time.' :
+      'You keep your progress and streak when you switch.') + '</p>' +
+    (replay ? '<button data-action="replay" class="replay">'+icon('arrow-clockwise')+' Replay opening</button>' : ''));
+  if (launch) {
+    panel.insertAdjacentHTML('afterbegin','<canvas class="library-lights" aria-hidden="true"></canvas>' +
+      '<div class="masthead"><span>TypeQuest</span></div>');
+    panel.querySelector('.modal-head button').hidden=true;
+  }
   panel.querySelector('[data-hero="' + player.hero.id + '"]').focus({preventScroll:true});
+  stopRoster=illustrateRoster(panel,motion,fullEffects);
   for (const card of panel.querySelectorAll('.hero-choice')) {
     const warm = () => warmPoses(card.dataset.hero);
     card.addEventListener('pointerenter',warm,{once:true});
     card.addEventListener('focus',warm,{once:true});
   }
 }
-function equip(id) {
+function prologue() {
+  opening.play(player.hero,run.text.split(' ')[0],touch);
+}
+function equip(id, instant = false) {
   const hero = heroFor(id);
   const first = !profile.hero;
   profile.hero = hero.id;
@@ -336,7 +360,10 @@ function equip(id) {
   hide();
   if (first && location.hash.includes('room=')) checkInvite();
   if (!panel.open) {
-    if (state==='idle') entrance();
+    if (state==='idle' && !instant) {
+      if (first && scenesOn() && !match && !location.hash.includes('room=')) prologue();
+      else entrance();
+    }
     playSound('start');
   }
 }
@@ -462,7 +489,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   else if (!touch) window.scrollTo({ top: 0, behavior: 'instant' });
   // A skipped transition can start typing before a scroll event is delivered.
   layout = null;
-  if (!recap) entrance();
+  if (!recap && profile.hero) entrance();
   if (match?.continuous) previewNext();
 }
 function paintRace(remote = true) {
@@ -526,6 +553,10 @@ function celebrate() {
   }
 }
 function press(key) {
+  if (opening.active) {
+    opening.stop();
+    if (key===' ') return;
+  }
   if (cinema.active) {
     if (match) return;
     if (key === ' ') return skip();
@@ -897,6 +928,12 @@ async function copyLink(btn) {
   btn.innerHTML = icon('check') + 'Copied';
 }
 function act(action, el) {
+  opening.stop();
+  if (action==='begin-now') return focusGame();
+  if (action==='replay' && state==='idle' && scenesOn() && !match) {
+    hide();
+    return prologue();
+  }
   if (action === 'skip') return skip();
   if (cinema.active) {
     if (match && action !== 'lobby') return;
@@ -1033,6 +1070,13 @@ function readWord() {
 }
 $('.skip-game').addEventListener('click', event=>{event.preventDefault();focusGame();$('#game').scrollIntoView({block:'center'});});
 $('#game').addEventListener('click',focusGame);
+$('#prologue').addEventListener('pointerdown',e=>e.preventDefault());
+$('#prologue').addEventListener('click',e=>{
+  if (!e.target.closest('button')) act('begin-now');
+});
+document.addEventListener('pointerdown',e=>{
+  if (opening.active && !e.target.closest('#prologue')) opening.stop();
+},true);
 window.addEventListener('resize',reflow);
 if (touch) window.visualViewport?.addEventListener('resize',reflow);
 window.addEventListener('scroll',() => { layout = null; },{passive:true});
@@ -1046,7 +1090,22 @@ window.addEventListener('keydown',event => {
     return;
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (opening.active && ['Enter','Escape',' ','Tab'].includes(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) {
+      opening.stop();
+      focusGame();
+    }
+    return;
+  }
   if (panel.open) {
+    if (modal==='heroes' && !profile.hero && !event.repeat && !location.hash.includes('room=') &&
+        (event.key===run.text[0] || (!profile.exact && event.key.toLowerCase()===run.text[0].toLowerCase()))) {
+      event.preventDefault();
+      equip(document.activeElement.dataset.hero || heroes[0].id,true);
+      press(event.key);
+      return;
+    }
     if (modal==='heroes' && ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key)) {
       const cards = [...panel.querySelectorAll('.hero-choice')];
       const step = ['ArrowUp','ArrowLeft'].includes(event.key) ? -1 : 1;
@@ -1232,6 +1291,7 @@ if (!heroes.some(h=>h.id===profile.hero)) {
   profile.hero = null;
   heroMenu();
 } else checkInvite();
+$('#boot').remove();
 setInterval(() => {
   if (state === 'countdown' || (state === 'typing' && pauseAt == null && run.end == null)) refresh();
 },100);
