@@ -1,6 +1,6 @@
 import { lightCostume } from './illustration.js';
 import { poseImage } from './poses.js';
-import { litCels } from './armaments.js';
+import { fitCostume, litCels } from './armaments.js';
 
 // Atlas bounds, weight-bearing pivot and physical weapon contact, all in
 // source pixels. Keep a crouched body on the same scale as a standing one.
@@ -72,7 +72,7 @@ export function actionCostume(hero) {
     return lightCostume(w,h,hero.color,1,ctx=>{
       ctx.drawImage(sheet,x,y,w,h,0,0,w,h);
       return true;
-    });
+    },ctx=>fitCostume(ctx,hero,i,cels[i]));
   });
   function stamp(c,rig,state) {
     const i = state.cel;

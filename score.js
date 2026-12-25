@@ -1,3 +1,5 @@
+import { resolvePartner, teamBonus } from './team.js';
+
 // Score the hit that reached a tier at its new rate. The same thresholds
 // drive the streak diamonds, the particle pool and the points display.
 export const tiers = [
@@ -33,10 +35,13 @@ export class BattleScore {
   ignition = 0;
   twin = 0;
   art = 0;
+  links = [];
+  partner = null;
 
   apply(run,{result,special,overdrive,stageArt}) {
     if (!result) return;
     if (result==='miss') {
+      this.partner=null;
       this.multiplier = 1;
       return;
     }
@@ -59,8 +64,9 @@ export class BattleScore {
     this.specials+=cast;
     this.ignition+=ignition;
     this.art+=art;
-    const gain=key+twin+cast+ignition+art;
+    const link=resolvePartner(run,this);
+    const gain=key+twin+cast+ignition+art+(link ? teamBonus : 0);
     this.total+=gain;
-    return {gain,cast,art,ignition,promoted};
+    return {gain,cast,art,ignition,promoted,link};
   }
 }

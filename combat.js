@@ -12,6 +12,8 @@ const rest = [100];
 const impact = 100*impactAt;
 const footwork = {
   vanguard: {
+    // Brace low, lift the sword into the other hero's path and cut through.
+    link: [[0,8],[12,9,-4],[24,1,-6],[40,2,1],[50,3,7,3],[63,10,9],[74,0,7],[85,8,3],[96,11]],
     // Set the back foot, drive through the cut and skid on the landing.
     launch: [[0,0],[12,1,-5],[22,2,6],[30,3,16],[51,10,18],[71,8,7],[90,11]],
     vault: [[0,0],[13,1,-4],[22,4,-2,10],[34,5,3,16],[47,6,13,8],[57,7,18],[77,8,12],[86,9,4],[95,11]],
@@ -27,6 +29,8 @@ const footwork = {
     draw: [[0,0],[18,1,-4],[36,10,9],[54,2,13],[72,3,9],[91,11]]
   },
   arcanist: {
+    // Feed the joint spell with a levitating two-handed staff sweep.
+    link: [[0,9],[11,10,-3,3],[22,2,-4,7],[36,3,-2,11],[51,4,2,13],[65,6,5,9],[77,7,6,4],[90,9,1],[98,11]],
     // Hold the staff aloft, float through the apex and lower it slowly.
     launch: [[0,0],[11,1,-3,2],[23,2,-2,7],[38,3,3,13],[60,10,8,12],[72,9,9,8],[94,11]],
     vault: [[0,0],[9,1,-2],[19,4,0,10],[36,5,2,18],[45,6,9,17],[61,7,12,10],[75,8,8],[83,9,5,2],[94,11]],
@@ -43,6 +47,8 @@ const footwork = {
     draw: [[0,1],[17,9,-2,3],[39,3,2,10],[61,2,7,8],[80,10,4,3],[96,11]]
   },
   ranger: {
+    // Drop to one knee, aim up at the guest and kick back on release.
+    link: [[0,9],[11,8,-3],[20,0,-4],[35,1,-2],[46,2,1],[57,3,2,2],[68,10,-7],[83,9,-5],[96,11]],
     // Loose on the rise, nock in mid-air and brake in a three-point crouch.
     launch: [[0,0],[11,1,-2],[19,2,4],[27,3,6],[41,10,-4],[53,2,1],[68,9,-7],[91,11]],
     vault: [[0,0],[8,1,-2],[16,4,4,9],[27,5,5,15],[40,6,-4,12],[56,7,-12],[69,8,-10],[83,9,-4],[94,11]],
@@ -165,7 +171,7 @@ export function combatMotion() {
       duration:miss ? 210 : special ? 335 : 169+flow*24});
     // One airborne motion can release several bolts. A miss is an
     // immediate interrupt and the final keystroke always wins.
-    if (!miss && move.pose==='special' && now-move.start<move.duration*.8) {
+    if (!miss && !event?.link && move.pose==='special' && now-move.start<move.duration*.8) {
       move.final ||= final;
       return;
     }
@@ -177,6 +183,7 @@ export function combatMotion() {
     let action;
     if (event) {
       if (miss) action='guard';
+      else if (event.link && !final) action='link';
       else if (special) {
         casts++;
         action = final || event.stageArt ? 'finale' :
@@ -185,7 +192,7 @@ export function combatMotion() {
       else if (event.space || event.overdrive && event.streak%4===0) action='draw';
       else if (variant) action=variant===1 ? 'rise' : 'drive';
     }
-    const duration = action==='finale' ? 566 : action==='vault' ? 504-energy*34 :
+    const duration = action==='link' ? 780 : action==='finale' ? 566 : action==='vault' ? 504-energy*34 :
       heavy ? (event.take?.span ?? furyMs) : miss ? strikeMs : special ? 457-energy*56 :
       action==='draw' || action==='return' ? 258-energy*24 :
       142+Math.min(91,(interval-70)*.56);

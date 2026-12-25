@@ -8,6 +8,7 @@ import { spellTrails } from './spell-trails.js';
 import { splinters, wardSpan, wardWave } from './ward-light.js';
 import { summonTrack, drawSummon } from './summon.js';
 import { drawStageCast } from './stage-cast.js';
+import { assistStage } from './assist-stage.js';
 
 // Decorative layer only. Nothing here controls hit detection, score or match timing.
 const tau = 2 * Math.PI;
@@ -119,6 +120,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   let feather,pressure=0,paintedSky=-Infinity;
   // Keep the single stage art alive through high-speed Overdrive volleys,
   // which can recycle every regular projectile before the seal opens.
+  const duo = assistStage(container);
   let stageCast, signatureCount = 0;
   let w, h, unit, theme, rand, wind, offset, light, accent, counterLight, speed, strike;
   let visible = true;
@@ -504,7 +506,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (!running()) return reset();
     // Let the final cast finish under the results sheet, then leave the
     // last frame in place until the player returns to the game.
-    const idle = !stageCast && !spirits.active && !counters.active && !guardian.active && !effects.length;
+    const idle = !duo.active && !stageCast && !spirits.active && !counters.active && !guardian.active && !effects.length;
     if (idle && covered()) { last = 0; meter?.pause(); return; }
     pending = requestAnimationFrame(frame);
     // Keep idle poses at display cadence up to 120 Hz. During a volley,
@@ -555,6 +557,11 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (minor && (rich || !major)) wardWave(ctx,minor,time-(minor.start+minor.duration),w,h,wardPhase,rich);
     const lead=counters.lead;
     const onBanner=lead?.take && !lead.take.cancelled && time<lead.start+lead.duration*.48;
+    const portrait = inset && !inset.hidden;
+    if (duo.active) {
+      const strike=duo.advance(time,portrait || onBanner,cleared);
+      if (strike) guardian.hit(time,{magic:theme.magic,phase:wardPhase,hero:strike.ally,special:true,full:intricate});
+    }
     if (!onBanner && !cleared) guardian.paint(ctx,time,w,h,lead,intricate);
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
@@ -572,7 +579,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       if (age>=1) stageCast=null;
       else drawStageCast(ctx,stageCast,age,w,h);
     }
-    const spirit = spirits.advance(dt,inset && !inset.hidden,time);
+    if (duo.active) duo.paint(ctx,w,h,intricate && rich);
+    const spirit = spirits.advance(dt,portrait || duo.active,time);
     if (spirit && spirit.hero!==player?.hero) spirits.reset();
     else if (spirit) drawSummon(ctx,spirit,w,h,heroLights.get(spirit.hero.id),pressure<.68);
     guardian.particlesAt(ctx,time,w,h,intricate && pressure<.88);
@@ -597,6 +605,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     counters.reset();
     guardian.reset(theme.magic,cleared);
     spirits.reset();
+    duo.reset();
     stageCast = null;
     signatureCount = 0;
     effects.length = 0;
@@ -678,11 +687,12 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   // Every hero combines their weapon with this encounter's spell. A miss
   // sends the boss's own counterspell back to the player's guard.
-  function hit({ now = performance.now(), duel, correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false }) {
+  function hit({ now = performance.now(), duel, correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false, link }) {
     if (!running()) return;
     time = clock(now);
     const miss = !correct;
     const hero = player?.hero;
+    if (link) duo.start(link,time);
     const rig = heroPlacement(w,h,hero?.id);
     const power = final ? 3 : special || stageArt || phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
     if (fullEffects() && hero && !assist && theme.magic) {

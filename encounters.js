@@ -112,7 +112,7 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
     lastShown = now;
   }
 
-  function update(run, match, result, special = false, overdrive = false, rhythm, artName = '', ignition = false, now = performance.now()) {
+  function update(run, match, result, special = false, overdrive = false, rhythm, artName = '', ignition = false, now = performance.now(), link) {
     const next = match ? partyBattle(match, run) : battleState(run.text.length, run.correct, run.errors, run.streak);
     const before = status;
     status = next;
@@ -150,12 +150,12 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
       } else cancel();
       if (miss || duel.parry) gauge(duel.missChain,duel.take?.span);
     }
-    if (result) player.hit(miss,special || !!artName,run.end!==null,rhythm,{
-      ...duel,phaseUp,space:result==='space',stageArt:!!artName,overdrive,streak:run.streak
+    if (result) player.hit(miss,special || !!artName || !!link,run.end!==null,rhythm,{
+      ...duel,phaseUp,space:result==='space',stageArt:!!artName,overdrive,streak:run.streak,link
     },now);
     backdrop.hit({now,duel,
       correct:!miss, streak:assist ? 0 : next.streak, phase:next.phase, space:result === 'space',
-      phaseUp, assist, final, special, overdrive, ignition, rhythm, stageArt:!!artName,
+      phaseUp, assist, final, special, overdrive, ignition, rhythm, stageArt:!!artName,link,
     });
     if (final) {
       announce(now, 'Boss defeated', 'victory',1000);
@@ -173,6 +173,8 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
       return duel;
     } else if (miss) {
       announce(now, current.counter,'counter');
+    } else if (link) {
+      announce(now,link.attack.name,'signature',950);
     } else if (artName) {
       announce(now, artName,'signature',980);
     } else if (special) {

@@ -56,6 +56,35 @@ async function main() {
       return {samples,distinct:frames.size,unlit};
     });
     assert.deepEqual(report,{samples:2048,distinct:128,unlit:[]});
+    const detached=await page.evaluate(async()=>{
+      const {heroes}=await import('./heroes.js');
+      const {warmPoses,poseImage}=await import('./poses.js');
+      const {headwear,mounts,actionMounts}=await import('./armaments.js');
+      const missing=[];
+      // The socket must actually touch the underlying artwork. Allow a
+      // small antialiased tip or a one-pixel edge on the bow to count.
+      for (const {id} of heroes) for (const arts of [false,true]) {
+        const name=id+(arts ? '-arts' : '');
+        if (!await warmPoses(name)) throw Error('Missing '+name);
+        const sheet=poseImage(name);
+        const c=sheet.getContext('2d');
+        const alpha=c.getImageData(0,0,sheet.width,sheet.height).data;
+        for (const [i,points] of (arts ? actionMounts : mounts)[id].entries()) {
+          const check=(x,y)=>{
+            let solid=0;
+            for(let v=y-2;v<=y+2;v++) for(let u=x-2;u<=x+2;u++) {
+              if(alpha[(v*sheet.width+u)*4+3]>=128) solid++;
+            }
+            if (solid<4) missing.push({name,i,x,y});
+          };
+          const pin=headwear[id][i+(arts ? 12 : 0)];
+          if(pin) check(...pin);
+          for(let j=0;j<points.length;j+=2) check(points[j],points[j+1]);
+        }
+      }
+      return missing;
+    });
+    assert.deepEqual(detached,[]);
     const type=keys=>page.evaluate(keys=>{
       for(const key of keys) document.querySelector('#capture')
         .dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
@@ -92,7 +121,7 @@ async function main() {
     await page.click('#author');
     assert.equal(await page.isVisible('.duel-study button'),false);
     assert.deepEqual(errors,[]);
-    console.log('Rendered',report.samples,'cinematic frames, verified all 64 costume anchors, reflection, replay and reduced motion.');
+    console.log('Rendered',report.samples,'cinematic frames, verified all 64 costume anchors and 72 hero poses, reflection, replay and reduced motion.');
   } finally {
     await browser.close();
   }

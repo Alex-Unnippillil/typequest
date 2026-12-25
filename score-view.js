@@ -1,4 +1,5 @@
 import { points, tiers } from './score.js';
+import { teamBonus } from './team.js';
 import { storyAt } from './chronicle.js';
 import { sprites } from './frames.js';
 
@@ -39,13 +40,13 @@ export function createScoreView(motion) {
       id('art-reward').textContent=(score.art ? '✓ +' : '+')+points.art;
     }
     if (!hit || !motion()) return reset();
-    if (!hit.ignition && !hit.cast && !hit.art && !hit.promoted) return;
+    if (!hit.ignition && !hit.cast && !hit.art && !hit.promoted && !hit.link) return;
     bounce?.cancel();
     bounce=rate.animate([{transform:'scale(.85)'},{transform:'scale(1.25)',offset:.32},{transform:'none'}],
       {duration:270,easing:'ease-out'});
     fade?.cancel();
     flash.hidden=false;
-    const label=hit.ignition?'Overdrive':hit.art?'Stage art':hit.cast?'Special':'Streak';
+    const label=hit.link?'Team':hit.ignition?'Overdrive':hit.art?'Stage art':hit.cast?'Special':'Streak';
     flash.textContent=label+' +'+number(hit.gain);
     fade=flash.animate([
       {transform:'translateY(6px)',opacity:0},
@@ -67,6 +68,7 @@ export function battleReport(score,art,record,index) {
     '<span class="report-toggle">Breakdown</span></summary>'+
     '<div class="tally">'+line('Keys with streak bonus',score.typing)+line('Special attacks',score.specials)+
     line('Overdrive activation',score.ignition)+line('Twin strikes',score.twin)+line(art.name,score.art)+
+    score.links.map(link=>line(link.attack.name,teamBonus)).join('')+
     '<p>'+(score.art ? '✓ '+art.name+(record.collected?' added to the Chronicle.':' activated.') : art.goal+' for +'+points.art+' pts.')+'</p></div></details>';
 }
 

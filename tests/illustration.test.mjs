@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mounts, costumeSet, litCels } from '../armaments.js';
+import { mounts, actionMounts, headwear, fitCostume, costumeSet, litCels } from '../armaments.js';
+import { actionCels } from '../flourish.js';
 import { poses, warmPoses } from '../poses.js';
 import { heroes } from '../heroes.js';
 import { lightCostume, panelScale } from '../illustration.js';
@@ -16,6 +17,43 @@ test('all weapon attachments belong to their own cel',()=>{
         assert.ok(points[j+1]>=y && points[j+1]<y+h);
       }
     });
+  }
+});
+
+test('costume details follow all 72 poses and balance their canvas transforms',()=>{
+  let depth=0, drawn=0;
+  const gradient=()=>({addColorStop(){}});
+  const ctx=new Proxy({
+    save(){depth++;},restore(){assert.ok(--depth>=0);},
+    createLinearGradient:gradient,createRadialGradient:gradient,
+    fill(){drawn++;},
+  },{
+    get:(o,k)=>o[k]??((...args)=>{
+      for(const a of args) if(typeof a==='number') assert.ok(Number.isFinite(a));
+    })
+  });
+  for (const hero of heroes) {
+    const id=hero.id;
+    assert.equal(headwear[id].length,24);
+    assert.equal(actionMounts[id].length,12);
+    for (const arts of [false,true]) {
+      const cels=arts ? actionCels[id] : poses[id];
+      for (const [frame,cel] of cels.entries()) {
+        const [x,y,r,b]=cel;
+        const inside=(u,v)=>{
+          assert.ok(u>=x && u<(arts ? r : x+r));
+          assert.ok(v>=y && v<(arts ? b : y+b));
+        };
+        const pin=headwear[id][frame+(arts ? 12 : 0)];
+        if (pin) inside(...pin);
+        const points=(arts ? actionMounts : mounts)[id][frame];
+        for (let j=0;j<points.length;j+=2) inside(points[j],points[j+1]);
+        drawn=0;
+        fitCostume(ctx,hero,frame,arts ? cel : null);
+        assert.ok(drawn>0);
+        assert.equal(depth,0);
+      }
+    }
   }
 });
 

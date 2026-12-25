@@ -20,19 +20,23 @@
   <link rel="stylesheet" href="./opening.css?v=duels-2">
   <link rel="stylesheet" href="./atlas.css?v=orrery-1">
   <link rel="stylesheet" href="./duel.css?v=duels-2">
+  <link rel="stylesheet" href="./team.css?v=allies-1">
   <!-- Share one version of each revised module across the animation and input graphs. -->
   <script type="importmap">
     {
       "imports": {
         "./arena.js": "./arena.js?v=facets-1",
-        "./armaments.js": "./armaments.js?v=velocity-1",
-        "./backdrop.js": "./backdrop.js?v=velocity-1",
+        "./armaments.js": "./armaments.js?v=allies-1",
+        "./assist-action.js": "./assist-action.js?v=allies-1",
+        "./assist-spell.js": "./assist-spell.js?v=allies-1",
+        "./assist-stage.js": "./assist-stage.js?v=allies-1",
+        "./backdrop.js": "./backdrop.js?v=allies-1",
         "./boss-guardians.js": "./boss-guardians.js?v=velocity-1",
-        "./combat.js": "./combat.js?v=facets-1",
-        "./controls.js": "./controls.js?v=orrery-1",
-        "./encounters.js": "./encounters.js?v=velocity-1",
+        "./combat.js": "./combat.js?v=allies-1",
+        "./controls.js": "./controls.js?v=allies-1",
+        "./encounters.js": "./encounters.js?v=allies-1",
         "./engine.js": "./engine.js?v=duels-2",
-        "./flourish.js": "./flourish.js?v=velocity-1",
+        "./flourish.js": "./flourish.js?v=allies-1",
         "./frame-meter.js": "./frame-meter.js?v=velocity-1",
         "./guardian-fx.js": "./guardian-fx.js?v=facets-1",
         "./guardian-stage.js": "./guardian-stage.js?v=velocity-1",
@@ -45,25 +49,27 @@
         "./magic-late.js": "./magic-late.js?v=duels-2",
         "./matches.js": "./matches.js?v=duels-2",
         "./player.js": "./player.js?v=velocity-1",
-        "./profile.js": "./profile.js?v=velocity-1",
+        "./profile.js": "./profile.js?v=allies-1",
         "./ranger.js": "./ranger.js?v=duels-2",
         "./rune-view.js": "./rune-view.js?v=duels-2",
         "./runes.js": "./runes.js?v=duels-2",
         "./scenery.js": "./scenery.js?v=velocity-1",
-        "./score-view.js": "./score-view.js?v=duels-2",
-        "./score.js": "./score.js?v=chains-1",
+        "./score-view.js": "./score-view.js?v=allies-1",
+        "./score.js": "./score.js?v=allies-1",
         "./sounds.js": "./sounds.js?v=chains-1",
         "./spark-field.js": "./spark-field.js?v=velocity-1",
         "./stage-cast.js": "./stage-cast.js?v=duels-2",
         "./summon.js": "./summon.js?v=duels-2",
         "./surge.js": "./surge.js?v=chains-1",
+        "./team-view.js": "./team-view.js?v=allies-1",
+        "./team.js": "./team.js?v=allies-1",
         "./techniques.js": "./techniques.js?v=facets-1",
         "./ward-light.js": "./ward-light.js?v=facets-1",
         "./weather-front.js": "./weather-front.js?v=velocity-1"
       }
     }
   </script>
-  <script type="module" src="./app.js?v=orrery-1"></script>
+  <script type="module" src="./app.js?v=allies-1"></script>
 </head>
 <body>
   <div id="boot">
@@ -156,7 +162,7 @@
           <textarea id="capture" rows="1" aria-label="Type the passage" aria-describedby="passage rune-guide art-goal type-instructions" aria-keyshortcuts="Enter Backspace" spellcheck="false" autocomplete="off" autocorrect="off" autocapitalize="off" inputmode="text"></textarea>
           <span id="passage" class="sr"></span>
           <span id="rune-guide" class="sr"></span>
-          <span id="type-instructions" class="sr">Press Enter for the next word and your position. Backspace clears a mistake or undoes one typed character. F2 switches Focus mode. Escape restarts solo play.</span>
+          <span id="type-instructions" class="sr">Press Enter for the next word and your position. Backspace clears a mistake or undoes one typed character. F2 switches Focus mode. Escape restarts solo play. In solo play after five clean keys, use Left or Right arrow to call an ally, then type three clean keys.</span>
           <div id="countdown" hidden></div>
         </div>
         <div class="track">
@@ -169,7 +175,12 @@
       </section>
       <div class="actions">
         <button class="subtle" data-action="map" id="map"><i data-i="map-trifold"></i>Level map</button>
-        <button class="hint" data-action="focus" id="hint"><i data-i="keyboard"></i><span>Start typing to begin</span></button>
+        <div id="team-call" data-phase="">
+          <button class="partner" data-action="partner" data-slot="0" aria-keyshortcuts="ArrowLeft" hidden></button>
+          <button class="hint" data-action="focus" id="hint"><i data-i="keyboard"></i><span>Start typing to begin</span></button>
+          <button class="partner" data-action="partner" data-slot="1" aria-keyshortcuts="ArrowRight" hidden></button>
+          <span id="team-status" class="sr" role="status"></span>
+        </div>
         <button id="recap" data-action="recap" hidden></button>
         <button class="subtle" data-action="restart" id="restart"><i data-i="arrow-clockwise"></i>Restart <kbd>Esc</kbd></button>
       </div>

@@ -11,7 +11,7 @@ const viewports={
   hidpi:[1920,1080,2],
 };
 const {values:options}=parseArgs({options:{
-  viewport:{type:'string'}, headed:{type:'boolean'}, channel:{type:'string'},
+  viewport:{type:'string'}, headed:{type:'boolean'}, channel:{type:'string'},team:{type:'boolean'},
   'require-gpu':{type:'boolean'}, 'min-fps':{type:'string'}, 'p95-ms':{type:'string'},
 }});
 
@@ -36,7 +36,7 @@ async function measure(page) {
   await page.goto(process.env.TYPEQUEST_URL || 'http://127.0.0.1:8080/');
   await page.waitForSelector('#arena[data-ready=true]');
   await page.waitForTimeout(1500);
-  const metrics=await page.evaluate(async()=>{
+  const metrics=await page.evaluate(async(team)=>{
     const text=document.querySelector('#passage').textContent;
     const input=document.querySelector('#capture');
     const press=key=>input.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
@@ -59,7 +59,11 @@ async function measure(page) {
     const start=performance.now();
     request=requestAnimationFrame(tick);
     for(let i=0;i<3;i++) press('#');
-    const typing=setInterval(()=>press(text[keys++]),95);
+    const typing=setInterval(()=>{
+      if (team && keys===6) press('ArrowLeft');
+      if (team && keys===21) press('ArrowRight');
+      press(text[keys++]);
+    },95);
     await new Promise(resolve=>setTimeout(resolve,4400));
     clearInterval(typing);
     cancelAnimationFrame(request);
@@ -76,11 +80,13 @@ async function measure(page) {
     }
     return {
       keys, damage:text.length-Number(document.querySelector('#boss-hp').getAttribute('aria-valuenow')),
+      calls:document.querySelectorAll('.partner.used').length,
       viewport:[innerWidth,innerHeight,devicePixelRatio],
       raf:cadence(ticks), battle:cadence(paints),
     };
-  });
+  },!!options.team);
   assert.deepEqual(errors,[]);
+  if (options.team) assert.equal(metrics.calls,2,'Both allies should have fired during the benchmark');
   assert.equal(metrics.keys,metrics.damage);
   assert.ok(metrics.keys>0 && metrics.raf.frames>1);
   assert.ok(metrics.battle.frames>1,'No active battle paints. Check motion settings and #motes.');

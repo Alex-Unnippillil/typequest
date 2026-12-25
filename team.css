@@ -1,0 +1,94 @@
+/* Keep the passage and controls in place when an ally becomes available. */
+#team-call {display:contents}
+#team-call:not([data-phase=""]) {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;
+  gap:clamp(8px,1vw,18px);width:min(47vw,30em);
+}
+#team-call #hint {min-width:0}
+#team-call #hint[data-symbol=users] {color:var(--special)}
+#team-call[data-phase=cast] #hint {color:var(--gold)}
+#team-call .partner {
+  isolation:isolate;position:relative;gap:.52em;min-height:44px;min-width:44px;
+  color:var(--partner);border-radius:2em;padding:0 .18em;
+}
+#team-call .partner:last-of-type {flex-direction:row-reverse}
+.partner kbd {background:var(--well);color:var(--label);border-color:var(--bronze);font:600 1.05em/1 Outfit,sans-serif}
+.partner .portrait,.team-entry .portrait {
+  position:relative;display:block;width:2.3em;height:2.3em;border-radius:50%;
+  background-position:var(--portrait) 29%;border:1px solid var(--tint);
+  box-shadow:0 0 0 2px #080808,0 0 0 3px var(--bronze);
+}
+#team-call .partner:enabled:is(:hover,:focus-visible) kbd {color:var(--partner);border-color:currentColor}
+.partner:enabled:is(:hover,:focus-visible) .portrait,.partner.called .portrait {
+  box-shadow:0 0 0 2px #080808,0 0 0 3px var(--bright),0 0 .95em var(--partner);
+}
+#team-call .called {opacity:1}
+#team-call .partner:disabled:not(.called) .portrait {filter:grayscale(1)}
+.partner .icon {display:none}
+.partner.used .icon {
+  display:block;position:absolute;right:0;bottom:0;background:#090909;
+  color:var(--mint);border-radius:50%;width:1.15em;height:1.15em
+}
+.partner.used:last-of-type .icon {left:0;right:auto}
+#team-call .partner.used {opacity:.86}
+#team-call .partner.used kbd {visibility:hidden}
+#panel .team-book {margin-top:14px;border-block:1px solid var(--bronze);font-size:15px}
+.team-book summary {padding:12px 0;list-style:none;cursor:pointer;color:var(--gold);display:flex;align-items:center;gap:8px}
+.team-book summary b {margin-left:auto}
+.team-book summary:after {content:'›';font-size:1.35em;line-height:1}
+.team-book[open] summary:after {transform:rotate(90deg)}
+.team-book p {color:var(--label);margin:0 0 10px}
+.team-entry {display:flex;align-items:center;padding:10px 3px;gap:12px;border-top:1px solid var(--line);font-weight:600}
+.team-entry .portrait {flex:none}
+.team-entry .portrait + .portrait {margin-left:-21px}
+.team-entry b {margin-left:auto;flex:none;font-size:13px;color:var(--gold)}
+.team-entry small {display:block;font-weight:400;color:var(--muted)}
+@media(min-width:2000px) {
+  #team-call:not([data-phase=""]) {width:min(48vw,calc(var(--read,32px)*15))}
+}
+@media(max-width:840px) {
+  #team-call .partner kbd {display:none}
+  #team-call:not([data-phase=""]) {gap:5px}
+}
+@media(max-width:700px) {
+  #team-call:not([data-phase=""]) {width:100%;grid-column:1/-1;grid-row:1}
+  #team-call .partner,.actions #team-call .hint {grid-row:1;grid-column:auto}
+  #team-call .partner .portrait {width:34px;height:34px}
+  #team-call .partner {padding:0;justify-self:center}
+  .team-entry {font-size:14px}
+}
+@media(max-width:420px) {
+  #team-call:not([data-phase=""]) #hint .icon {display:none}
+}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  #team-call .portrait {transition:transform .16s ease-out,box-shadow .17s}
+  #team-call .partner:enabled:is(:hover,:focus-visible) .portrait {transform:translateY(-3px)}
+  #team-call[data-phase=ready] .partner:enabled .portrait {animation:join-party .28s var(--settle)}
+  #team-call .partner.called .portrait {animation:select-ally .22s ease-out}
+}
+@keyframes join-party {from {opacity:.3;transform:scale(.7) translateY(4px)}}
+@keyframes select-ally {40% {transform:scale(1.15)}}
+@media(forced-colors:active) {
+  #team-call .partner kbd {display:inline-block;color:ButtonText}
+  #team-call .partner .portrait {display:none}
+  #team-call .partner.called {outline:2px solid Highlight}
+}
+
+/* A narrow caption sits under the flight path. Never stack it with the
+   standard spell label, the rune close-up or the result of a duel. */
+#landscape #motes[data-team] ~ #spell:not(.victory) {visibility:hidden}
+#motes[data-team]:after {
+  content:attr(data-team);position:absolute;top:56%;left:51%;translate:-50% -25%;white-space:nowrap;
+  padding:.1em 1.6em;border-block:1px solid transparent;
+  font:italic 700 clamp(14px,min(2vw,var(--scene)*.054),54px)/1.2 var(--hero);
+  color:var(--paper);text-shadow:0 1px 4px black;
+  background:linear-gradient(90deg,transparent,#050505e6 20% 80%,transparent);
+  border-image:linear-gradient(90deg,transparent,var(--tint),var(--bright),var(--partner),transparent) 1;
+}
+@media(max-width:700px) {
+  #motes[data-team]:after {padding-inline:.85em;top:58%;font-size:clamp(12px,3.2vw,17px)}
+}
+@media(prefers-reduced-motion:no-preference) {
+  #motes[data-team]:after {animation:team-caption .19s ease-out}
+}
+@keyframes team-caption {from {opacity:0;transform:translateY(4px)}}

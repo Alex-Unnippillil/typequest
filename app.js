@@ -24,6 +24,8 @@ import { battleReport, chapterBook, createScoreView, number, stageCard } from '.
 import { storyAt } from './chronicle.js';
 import { openChronicle, chapterNames } from './library-view.js';
 import { preferences, reflectPreferences, wireSearch } from './controls.js';
+import { callPartner, chargeKeys } from './team.js';
+import { createTeamView, teamCollection } from './team-view.js';
 
 const $ = selector => document.querySelector(selector);
 const profile = loadProfile();
@@ -43,6 +45,7 @@ let rhythm, score, stageArt;
 const checkpoints = [];
 const pad = value => String(value).padStart(2, '0');
 const icon = name => '<svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#' + name + '"></use></svg>';
+const teamView = createTeamView(icon);
 const button = (action, label, symbol, style = '') =>
   '<button class="' + style + '" data-action="' + action + '">' + (symbol ? icon(symbol) : '') + label + '</button>';
 
@@ -317,9 +320,19 @@ function bestPace() {
   if (quest?.pace) return quest.pace;
   return !match && profile.pacer ? profile.best[level]?.wpm : 0;
 }
+function callAlly(slot) {
+  if (match || state!=='typing' || panel.open || cinema.active || opening.active ||
+      !callPartner(run,score,teamView.choice(slot))) return;
+  if (motion()) teamView.warm(slot);
+  playSound('start');
+  normalHint();
+  if (document.activeElement!==input) focusGame();
+}
 function normalHint() {
   if (state === 'done') return;
+  const prompt=teamView.reflect(run,score,!match);
   if (run.wrong) return correctHint();
+  if (prompt) return hint(prompt,'users');
   if (run.start === null && quest?.pace) hint('Beat ' + quest.pace + ' WPM · ' + (touch ? 'Tap to start' : 'Start typing'), 'flag-banner');
   else if (run.start === null && bestPace()) hint((touch ? 'Tap to race' : 'Race') + ' your best · ' + bestPace() + ' WPM','flag-banner');
   else if (run.start === null) {
@@ -429,7 +442,7 @@ function heroMenu() {
   show('heroes','Choose your hero',
     '<div class="roster">' + cards + '</div><p class="roster-tip">' +
     (launch ? 'Recover 64 lost pages, one passage at a time.' :
-      'You keep your progress and streak when you switch.') + '</p>' +
+      'Your streak carries over. After 5 clean keys, press ← or → to call an ally.') + '</p>' +
     (replay ? '<button data-action="replay-opening" class="replay">'+icon('arrow-clockwise')+' Replay opening</button>' : ''));
   if (launch) {
     panel.insertAdjacentHTML('afterbegin','<canvas class="library-lights" aria-hidden="true"></canvas>' +
@@ -457,6 +470,7 @@ function equip(id, instant = false) {
   setHero(hero);
   runes.attune();
   hide();
+  normalHint();
   if (first && location.hash.includes('room=')) checkInvite();
   if (!panel.open) {
     if (state==='idle' && !instant) {
@@ -467,6 +481,8 @@ function equip(id, instant = false) {
   }
 }
 function setHero(hero) {
+  if (score.partner?.lead!==hero) score.partner=null;
+  teamView.equip(hero);
   player.equip(hero.id,!!profile.hero);
   document.body.style.setProperty('--tint',hero.color);
   document.body.style.setProperty('--fire',hero.deep);
@@ -699,6 +715,8 @@ function backspace() {
   if (action==='undo') {
     const prior = checkpoints.pop();
     Object.assign(score,prior.score);
+    if (score.partner && (score.partner.lead!==player.hero || run.streak<run.correct-score.partner.start+chargeKeys))
+      score.partner=null;
     Object.assign(stageArt,prior.art);
     if (!run.streak) score.multiplier = 1;
     rhythm.reset();
@@ -780,7 +798,7 @@ function press(key) {
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result,run.streak,beat);
-  const duel = battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now);
+  const duel = battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now,award?.link);
   if (duel?.take && !duel.bossSpecial) playSound('slash');
   if (duel?.reversal) playSound('arrival');
   scoreView.reflect(score,award,now);
@@ -788,6 +806,7 @@ function press(key) {
   showCharge(charge,now);
   reflectStreak(run.streak);
   if (result === 'miss') {
+    teamView.reflect(run,score,!match);
     stopPulses();
     if (!index) revealCaret();
     runes.clear();
@@ -809,7 +828,8 @@ function press(key) {
     else if (award?.ignition) update($('#feedback'),'Overdrive. 1,000 bonus points. Double key points.');
     else if (fixed || index===0) update($('#feedback'),'');
     if (result === 'space' || index===0) revealCaret();
-    if ((special || artHit || milestone) && run.end === null) {
+    if (award?.link) playSound(award.link.ally.id);
+    else if ((special || artHit || milestone) && run.end === null) {
       if (special || artHit) playSound(player.hero.id);
       else playSound('streak');
     }
@@ -994,6 +1014,7 @@ function statistics() {
       ['chart-line-up','Longest flow',profile.bestFlow + ' keys'],['sparkle-duotone','Runes collected',totalRunes+' / '+quotes.length*3],['star','Perfect passages',best.filter(x => x.stars === 3).length],['flag-banner','Versus wins',profile.wins],
       ['users','Co-op finishes',profile.team],['keyboard','Total runs',profile.plays]].map(([i,name,v]) =>
       '<div>' + icon(i) + name + '<b>' + v + '</b></div>').join('') + '</div>' +
+    teamCollection(profile.teams,icon)+
     (recent.length ? '<h3>Recent runs</h3>' + recent.slice(0,5).map(item =>
       '<div class="recent"><span>' + quotes[item.level].author + '<small>' +
       ({solo:'Campaign',coop:'Co-op',versus:'Versus',daily:'Daily quest',challenge:'Pace race'})[item.mode] + (item.points!=null ? ' · '+number(item.points)+' pts' : '')+'</small></span><div class="meter"><div style="width:' +
@@ -1175,6 +1196,7 @@ function act(action, el) {
     case 'heroes': if (!match) heroMenu(); break;
     case 'equip': if (!match) equip(el.dataset.hero); break;
     case 'focus': focusGame(); break;
+    case 'partner': callAlly(Number(el.dataset.slot)); break;
     case 'focus-mode': focusMode(); break;
     case 'sound':
       profile.sound = !profile.sound;
@@ -1239,6 +1261,10 @@ function act(action, el) {
     case 'join': case 'rejoin': connect(el.dataset.id, undefined, el.dataset.direct === '1', el.dataset.backup); break;
   }
 }
+// Keep the touch keyboard open and the very next space in the passage.
+$('#team-call').addEventListener('pointerdown',e=>{
+  if (e.target.closest('.partner')) e.preventDefault();
+});
 document.addEventListener('click', event => {
   const el = event.target.closest('button[data-action]');
   if (el && !el.disabled) act(el.dataset.action, el);
@@ -1364,6 +1390,13 @@ window.addEventListener('keydown',event => {
   if (event.key==='Enter' && event.target===input) {
     event.preventDefault();
     if (!event.repeat) readWord();
+    return;
+  }
+  if ((event.key==='ArrowLeft' || event.key==='ArrowRight') && !event.shiftKey &&
+      !match && !cinema.active && !opening.active && state==='typing' &&
+      (event.target===input || event.target===document.body)) {
+    event.preventDefault();
+    if (!event.repeat) callAlly(Number(event.key==='ArrowRight'));
     return;
   }
   if (event.key === 'Escape') {
