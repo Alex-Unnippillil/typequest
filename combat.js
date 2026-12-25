@@ -169,7 +169,7 @@ export function combatMotion() {
       else if (event.space || event.overdrive && event.streak%4===0) action='draw';
     }
     const duration = action==='finale' ? 566 : action==='vault' ? 504-energy*34 :
-      heavy ? furyMs : miss ? strikeMs : special ? 457-energy*56 : action ? 258-energy*24 :
+      heavy ? (event.take?.span ?? furyMs) : miss ? strikeMs : special ? 457-energy*56 : action ? 258-energy*24 :
       142+Math.min(91,(interval-70)*.56);
     begin(now,miss ? 'hurt' : special ? 'special' : 'attack',
       duration,body.dx,body.lift,final);
