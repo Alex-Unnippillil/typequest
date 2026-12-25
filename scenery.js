@@ -81,7 +81,9 @@ const places = [
 export const worldName = index => places[index][0];
 
 export function createScenery(canvas, backdrop) {
-  const context = canvas.getContext('2d');
+  // Loaded paintings cover the plate edge to edge. An opaque layer lets
+  // the compositor skip blending and discard everything behind the crop.
+  const context = canvas.getContext('2d',{alpha:false,willReadFrequently:false});
   const vista = createVista(canvas);
   const bounds = canvas.parentElement;
   let current = -1, magic, artwork, legacy, drawn, activeTheme;
@@ -146,7 +148,8 @@ export function createScenery(canvas, backdrop) {
     const crop = panorama(current,source,width,height,legacy && loaded);
     const {sx,sy,sw,sh,left,top,cellWidth,cellHeight} = crop;
     if (canvas.style) Object.assign(canvas.style,{
-      width:width+'px',height:height+'px',left:-padX+'px',top:-padY+'px'
+      width:width+'px',height:height+'px',left:-padX+'px',top:-padY+'px',
+      visibility:loaded && context ? '' : 'hidden'
     });
     if (loaded && context) {
       canvas.dataset.sourceWidth = String(cellWidth);
@@ -161,7 +164,7 @@ export function createScenery(canvas, backdrop) {
       context?.clearRect(0,0,canvas.width,canvas.height);
     }
     const [,weather,color,secondary] = places[current];
-    vista?.configure(current,w,h,left,top,sw,sh,cellWidth,cellHeight,weather,padX,padY,legacy);
+    vista?.configure(current,w,h,left,top,sw,sh,cellWidth,cellHeight,weather,padX,padY,legacy,secondary);
     // Re-register landmarks after decode without cancelling in-flight casts.
     if (activeTheme === geometry) return;
     activeTheme = geometry;

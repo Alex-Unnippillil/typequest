@@ -2,6 +2,7 @@ import { quotes } from './quotes.js';
 import { Run, timeString } from './engine.js';
 import { loadProfile, saveProfile, record, dailyQuest, resumeCampaign } from './profile.js';
 import { playSound, setSound } from './sounds.js';
+import { createFrameMeter } from './frame-meter.js';
 import { createBackdrop } from './backdrop.js';
 import { createScenery, worldName } from './scenery.js';
 import { createBattleView, encounters } from './encounters.js';
@@ -53,7 +54,10 @@ let selection = 'versus', state = 'idle', modal = '';
 const fullEffects = () => profile.particles && profile.intensity!=='soft';
 const player = createPlayer($('#ground'),$('#actor'),motion,fullEffects);
 const surge = createSurge($('#surge'),() => motion() && profile.particles && !panel.open);
-const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects, () => profile.particles);
+// A benchmark link previews the meter without changing the saved profile.
+let inspectFrames = new URLSearchParams(location.search).get('fps')==='1';
+const frameMeter = createFrameMeter($('#frame-meter'));
+const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects, () => profile.particles, frameMeter);
 const scenery = createScenery($('#art'), backdrop);
 const battle = createBattleView(backdrop,motion,player,()=>profile.cutscenes,fullEffects,()=>profile.particles);
 let resultsScreen, quest, pulseAnimation;
@@ -138,6 +142,7 @@ function previewNext() {
 }
 
 prefersStill.addEventListener('change', () => {
+  frameMeter.enable((profile.frameMeter || inspectFrames) && motion());
   surge.refresh();
   scoreView.reset();
   reflectPreferences(panel,profile,prefersStill.matches);
@@ -168,6 +173,7 @@ function applySettings() {
   document.body.classList.toggle('focus-mode', profile.focus);
   document.body.classList.toggle('contrast', profile.contrast);
   document.body.dataset.size = profile.textSize;
+  frameMeter.enable((profile.frameMeter || inspectFrames) && motion());
   backdrop.refresh();
   if (profile.hero && player.hero.id===profile.hero) player.prepare();
   $('#focus-mode').setAttribute('aria-pressed',String(profile.focus));
@@ -436,7 +442,7 @@ let pulseCharge;
 function showCharge({count,cap,special}, now=performance.now()) {
   update($('#charge'),count + ' / ' + cap);
   const bar = $('#power');
-  bar.style.setProperty('--fill', (100*count/cap)+'%');
+  bar.querySelector('.power-track b').style.transform = 'scaleX('+count/cap+')';
   if (motion() && special) {
     pulseCharge?.cancel();
     pulseCharge = bar.animate([{filter:'brightness(1.9)',transform:'scale(1.09)'},
@@ -579,13 +585,13 @@ function refresh() {
   update($('#accuracy'), data.accuracy + '%');
   update($('#streak'), data.streak);
   update($('#time'), timeString(data.elapsed));
-  $('#progress').style.width = data.correct * 100 / run.text.length + '%';
+  $('#progress').parentElement.style.setProperty('--completion',data.correct/run.text.length);
   const pace = bestPace();
   const pacer = $('#pacer');
   pacer.hidden = !pace || state !== 'typing';
   if (!pacer.hidden) {
     const target = quest?.elapsed || 12000 * run.text.length / pace;
-    pacer.style.left = Math.min(100, data.elapsed * 100 / target) + '%';
+    pacer.style.transform = 'translateX(' + Math.min(100, data.elapsed * 100 / target) + '%)';
     pacer.title = (quest?.pace ? 'Target · ' : 'Personal best · ') + pace + ' WPM';
   }
   update($('#count'), data.correct + ' / ' + run.text.length);
@@ -923,7 +929,7 @@ function statistics() {
     '<p class="footnote">Saved in this browser. Co-op runs count toward XP and recent runs.</p>');
 }
 function settings() {
-  show('settings','Settings',preferences(profile,icon));
+  show('settings','Settings',preferences(inspectFrames ? {...profile,frameMeter:true} : profile,icon));
   reflectPreferences(panel,profile,prefersStill.matches);
   panel.querySelector('[name=textSize]:checked').focus({preventScroll:true});
 }
@@ -1183,6 +1189,7 @@ panel.addEventListener('change', event => {
   if (match?.host && event.target.id === 'partyLevel') return match.configure({level:Number(event.target.value)});
   const pref = event.target.dataset.setting;
   if (!pref) return;
+  if (pref==='frameMeter') inspectFrames=false;
   profile[pref] = event.target.type==='radio' ? event.target.value : event.target.checked;
   applySettings();
   reflectPreferences(panel,profile,prefersStill.matches);

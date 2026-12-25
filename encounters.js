@@ -120,7 +120,7 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
     const more = before && before.hp > next.hp;
     const miss = result === 'miss';
     if (!before || next.hp !== before.hp) {
-      bar.style.setProperty('--health', (next.hp / next.max * 100) + '%');
+      bar.style.setProperty('--health', next.hp / next.max);
       bar.setAttribute('aria-valuenow',next.hp);
       hp.textContent = next.hp + ' / ' + next.max;
     }

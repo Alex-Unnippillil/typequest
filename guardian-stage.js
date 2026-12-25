@@ -1,4 +1,4 @@
-import { drawGuardianState } from './boss-guardians.js';
+import { createGuardianAtlas, drawGuardianState } from './boss-guardians.js';
 import { guardianScores } from './guardian-motion.js';
 import { createGuardianFX, fragment } from './guardian-fx.js';
 import { challengeRegion } from './boss-cinema.js';
@@ -143,6 +143,7 @@ function aura(magic) {
 
 export function createGuardianStage(canvas,particles) {
   const timeline=new GuardianTimeline();
+  const atlas=createGuardianAtlas();
   const fx=createGuardianFX();
   let magic,light,home,previous;
   function reset(next,defeated=false) {
@@ -199,7 +200,12 @@ export function createGuardianStage(canvas,particles) {
     if (action && full && !cutin && particles()) {
       windup(c,magic,timeline.score,action,t,state==='fury');
     }
-    drawGuardianState(c,magic.index,magic,state,t,full);
+    // Choose density from the resting size so the attack's zoom doesn't
+    // rebuild the sheet. Extreme close-ups stay at native vector fidelity.
+    const unit=canvas.width/(200*w);
+    if (atlas) atlas.prepare(magic,full,home.size*unit);
+    const cached=atlas && c.globalAlpha===1 && size*unit*1.4<=atlas.scale;
+    drawGuardianState(c,magic.index,magic,state,t,full,cached ? atlas : null);
     c.restore();
   }
   function particlesAt(c,time,w,h,full) {

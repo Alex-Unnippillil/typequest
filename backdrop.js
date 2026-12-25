@@ -1,3 +1,4 @@
+import { clear, halo } from './halo.js';
 import {battleClock, contactAt} from './combat.js';
 import { bossTrack } from './boss-effects.js';
 import { createGuardianStage } from './guardian-stage.js';
@@ -13,8 +14,6 @@ const tau = 2 * Math.PI;
 const { sin, cos, min, max, abs } = Math;
 const clamp = x => max(0, min(1, x));
 const wrap = v => v - Math.floor(v);
-// Keep RGB values at the transparent stops to prevent dark fringes on bright skies.
-const clear = color => /^#[0-9a-f]{6}$/i.test(color) ? color + '00' : '#ffffff00';
 const defaults = { weather: 'fireflies', color: '#ffcc66', secondary: '#fff2c0', x: .2, y: .57 };
 
 // Travel per second in scene widths / heights. Parallax is applied separately.
@@ -36,21 +35,6 @@ const currents = {
 function sequence(seed) {
   let state = ((seed + 17) * 7919) >>> 0;
   return () => (state = (Math.imul(1664525, state) + 1013904223) >>> 0) / 4294967296;
-}
-
-// Caching radial falloff keeps both the distant haze and sparks off the blur path.
-function halo(color) {
-  const texture = document.createElement('canvas');
-  texture.width = texture.height = 96;
-  const c = texture.getContext('2d');
-  const glow = c.createRadialGradient(48, 48, 0, 48, 48, 48);
-  glow.addColorStop(0, '#fffef6');
-  glow.addColorStop(.12, color);
-  glow.addColorStop(.49, clear(color).slice(0, 7) + '59');
-  glow.addColorStop(1, clear(color));
-  c.fillStyle = glow;
-  c.fillRect(0, 0, 96, 96);
-  return texture;
 }
 
 // A wind arrow climbs over the first arrow. A falling star has a low
@@ -110,12 +94,12 @@ function echoWake(c,{hero,hand},t,d,angle) {
   c.restore();
 }
 
-export function createBackdrop(container, motion = () => true, covered = () => false, player, fullEffects = () => true, particles = () => true) {
+export function createBackdrop(container, motion = () => true, covered = () => false, player, fullEffects = () => true, particles = () => true, meter) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:70%;pointer-events:none';
   container.append(canvas);
-  const ctx = canvas.getContext('2d', { alpha: true });
+  const ctx = canvas.getContext('2d', { alpha: true, willReadFrequently:false });
   if (!ctx) {
     const noop = () => {};
     return { level: noop, hit: noop, reset: noop, finish: noop, refresh: noop, ward: noop, enter: noop };
@@ -521,10 +505,11 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     // Let the final cast finish under the results sheet, then leave the
     // last frame in place until the player returns to the game.
     const idle = !stageCast && !spirits.active && !counters.active && !guardian.active && !effects.length;
-    if (idle && covered()) { last = 0; return; }
+    if (idle && covered()) { last = 0; meter?.pause(); return; }
     pending = requestAnimationFrame(frame);
-    // Idle drift needs fewer samples. During a run use native display timing.
-    if (idle && last && now - last < 31) return;
+    // Keep idle poses at display cadence up to 120 Hz. During a volley,
+    // use every display tick, including on high-refresh monitors.
+    if (idle && last && now - last < 8) return;
     // Only the numerical weather integration needs a bounded step.
     const dt = last ? min(.07, max(0,now-last)*.001) : 0;
     // Shed only secondary ornament when several consecutive frames run long.
@@ -604,9 +589,11 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       ctx.fillRect(0,h*.637,w,h*.063+2);
       ctx.restore();
     }
+    meter?.paint(now,idle);
   }
 
   function reset() {
+    meter?.pause();
     counters.reset();
     guardian.reset(theme.magic,cleared);
     spirits.reset();
@@ -622,6 +609,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   }
 
   function refresh() {
+    meter?.pause();
     if (pending) cancelAnimationFrame(pending);
     pending = 0;
     const width = container.clientWidth;

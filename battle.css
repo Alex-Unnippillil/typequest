@@ -25,9 +25,9 @@ body:has(#race:not([hidden])) #landscape:after {
   height:10px;position:relative;margin:4px 0 0;background:var(--panel);box-shadow:0 2px 5px #000000ba,0 0 0 1px #352030;
   border:1px solid var(--gold);border-radius:2px;
 }
-#boss-hp:before,#boss-hp b {content:"";position:absolute;inset:1px auto 1px 1px;width:max(0px,calc(var(--health,100%) - 2px))}
-#boss-hp:before {background:var(--bright);transition:width .48s .11s ease-out}
-#boss-hp b {background:linear-gradient(180deg,#ff9690,var(--red) 38%,#c4274a 95%);transition:width 85ms linear}
+#boss-hp:before,#boss-hp b {content:"";position:absolute;inset:1px;transform-origin:left;transform:scaleX(var(--health,1))}
+#boss-hp:before {background:var(--bright);transition:transform .48s .11s ease-out}
+#boss-hp b {background:linear-gradient(180deg,#ff9690,var(--red) 38%,#c4274a 95%);transition:transform 85ms linear}
 #boss-hp:after {
   position:absolute;content:"";height:100%;width:100%;top:0;left:0;
   background:linear-gradient(90deg,transparent 32.85%,#392033 32.85% 33.3%,#fbda8f 33.3% 33.65%,transparent 33.65% 66.2%,#392033 66.2% 66.6%,#fbda8f 66.6% 66.95%,transparent 66.95%)

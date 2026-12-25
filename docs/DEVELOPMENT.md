@@ -18,6 +18,10 @@ Run `node tests/cinematics.browser.cjs` to sample 2,048 frames across every enco
 
 Run `node tests/guardians.browser.cjs` to check 3,520 animation samples for clipping, visibility, duplicate key poses and loop seams. It also exercises the guide and combat transitions and reports render timings for 1,920 samples at three viewport widths. The measurement includes canvas pixel readback and covers only the guardian and its effects.
 
+Run `node tests/render-pipeline.browser.cjs` in Chromium to verify native-width scenery, resizing, worker failure recovery, the combat FPS switch and the positions of the animated HP, ability, passage and pacer bars after typing, Backspace and restart.
+
+Run `node tests/guardian-atlas.browser.cjs` for image comparisons across all 64 guardians at two densities and two detail levels. It checks that the packed parts have transparent gutters and compares their silhouettes and colors against the original paths. Its isolated timings include a pixel readback.
+
 Run `node tests/leaderboard.browser.cjs` with the same setup to check two independent profiles, an acknowledged write that was never stored, a reload and retry, and live rankings. The test intercepts all WebSockets in memory so no test score reaches a public board.
 
 ## Gameplay captures
@@ -28,11 +32,24 @@ The script opens a clean browser context per shot, selects stages through a temp
 
 ## Measuring performance
 
-Run `node tests/render-budget.browser.cjs` with other browser tests stopped. For a deployed build, set `TYPEQUEST_URL` to the public game URL, including the trailing slash. This also works for the capture script. Use the same Chromium version, machine and power settings for comparisons.
+For a quick check, use [the FPS link](https://alex-unnippillil.github.io/typequest/?fps=1). The game samples completed arena draws using their animation timestamps. It updates the meter once a second, discarding partial samples on idle, resize or pause. The query switch is temporary. The checkbox in Settings writes a preference. Timing data stays in the tab.
 
-Each viewport loads level 39, waits 1.5 seconds, triggers Fury with three mistakes and requests one correct key every 95 ms for 4.4 seconds. The check rejects script errors, missing animation frames and a mismatch between accepted input and damage. Compare the frame rate with the median and 95th percentile interval between animation frames. A larger interval means a longer visible gap. Timers can run late, so compare damage to the number of keys actually dispatched.
+With `npm start` running and other tests stopped, run `node tests/render-budget.browser.cjs`. The default headless run compares 1366 × 768, 3840 × 2160 and 390 × 844 at 1× density. Select one with `--viewport=laptop`, `--viewport=4k` or `--viewport=phone`. Use `--viewport=hidpi` for 1920 × 1080 at 2× density. Both 4K tests target 3840 × 2160 device pixels, with different CSS layouts. To test a deployment, set `TYPEQUEST_URL` to its public URL including the trailing slash. The capture script accepts the same variable.
 
-This is a browser scheduling measurement. The guardian test above measures just one layer with forced pixel readback. Neither establishes frame rates on another computer or real phone. When reviewing a release, try a full passage at native resolution, turn on Soft particles, rewind across a rune, and switch between Focus and the arena. Check that the caret, trail origin and next glyph remain aligned.
+For a 60 FPS check, use a 4K monitor with hardware acceleration enabled, keep the browser in the foreground and run each command separately. Use `--channel=msedge` for installed Edge or omit the channel to use `CHROMIUM_PATH` or Playwright's Chromium.
+
+```sh
+node tests/render-budget.browser.cjs --headed --channel=chrome --viewport=4k --require-gpu --min-fps=60 --p95-ms=17
+node tests/render-budget.browser.cjs --headed --channel=chrome --viewport=hidpi --require-gpu --min-fps=60 --p95-ms=17
+```
+
+Each run loads level 39 as the Arcanist, waits 1.5 seconds after the arena is ready, triggers Fury with three mistakes and requests one correct key every 95 ms for 4.4 seconds. Timers can run late. The test checks the actual key count against boss damage and rejects script errors, missing frames or an unexpected viewport.
+
+* `raf` counts browser animation callbacks. `battle` counts distinct document timeline ticks when the foreground `#motes` canvas clears for a new frame. The probe leaves frame pacing unchanged and reads no pixels.
+* `fps` divides each count by actual elapsed seconds. `medianMs` and `p95Ms` show the median and 95th percentile gaps between successive frames. `over25ms` counts gaps longer than 25 ms. The optional limits apply to unrounded **battle** values. The commands above fail below 60 FPS or above a 17 ms p95. A strict 60 FPS average leaves little margin for timing variation on a 60 Hz display.
+* Chromium reports the renderer, compositing, Canvas 2D and rasterization status through the DevTools Protocol. `--require-gpu` rejects unknown or recognized software renderers and requires enabled GPU compositing and accelerated Canvas 2D. These are browser capabilities. They cannot confirm hardware use for every draw or how many frames reached the display.
+
+For comparisons, repeat each run three times on the same machine with the same browser version, refresh rate and power settings. Record the renderer alongside the results. Check a full passage at native resolution, turn on Soft particles, rewind across a rune and switch between Focus and the arena. Verify that the caret, trail origin and next glyph remain aligned.
 
 ## Code map
 
@@ -68,7 +85,8 @@ This is a browser scheduling measurement. The guardian test above measures just 
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
 | `server.mjs` | Static server and four-seat LAN relay |
 | `scenery.js`, `panorama.js`, `detail-worker.js`, `assets/scenes/` | 64 original panoramas, device-scale framing and off-thread sharpening |
-| `living-world.js`, `weather-front.js`, `backdrop.js` | Animated landmarks, ambient creatures, weather and spells |
+| `living-world.js`, `vista-worker.js`, `weather-front.js`, `halo.js` | Animated landmarks, pressure waves and cached lights |
+| `backdrop.js`, `frame-meter.js` | Combat clock, weather, spells and optional display timing |
 | `leaderboard.js`, `score-relays.js` | Opt-in signed scores, saved retries, readback confirmation and live rankings |
 | `delivery.js` | Per-seat delivery windows, progress coalescing and ordered replay |
 | `routes.js` | Direct connection setup, encrypted fallback and shared seat admission |
@@ -78,10 +96,16 @@ This is a browser scheduling measurement. The guardian test above measures just 
 
 The opening two scenes each use a 2,172 × 724 WebP. From level 3 onward, each 1,774 × 887 file contains two full-width scenes. The renderer crops inside the shared seam, follows device pixel density up to a six-megapixel plate and moves the camera in whole display pixels. On larger displays the game enlarges these sources. When enlargement exceeds 12%, compatible browsers restore edge contrast once per crop in a worker. Weather and spells render on separate surfaces. The cache keeps the current and neighboring landscape sheets, and travel reuses the destination image. Older `assets/world-*.webp` sheets load only if the corresponding HD image fails.
 
+The base painting is opaque. A separate transparent canvas draws moving landmarks and weather. On sufficiently large displays the browser transfers this canvas to a module worker. Combat and camera motion stay on the main clock. At most one frame is in flight. If the renderer is busy, its next job uses the newest state, including up to eight weather crests. No full frames pass through JavaScript. A worker error replaces only this canvas and continues on the main thread. Desktop worker surfaces use up to 4.2 MP to avoid resampling at UHD. The compact and fallback paths retain the 0.85 MP cap. Check the `data-renderer` attribute on `#vista` to identify the active path.
+
+Each guardian reuses one sheet of rigid costume details up to 1024 × 768 pixels. Joints, attacks and reactions still follow the battle clock. Large close-ups and fading poses use the original paths. The three heroes use the same on-demand lighting cache as before. Browsers with idle callbacks can prepare one unlit frame per idle period for the equipped hero. Switching heroes cancels pending preparation.
+
+The particle layer groups additive sparks by ink, caches both edges from a single gradient strip and skips glints whose tails are fully offscreen. Health, charge, progress and pacer animations use transforms. The moving tip and its pulse have their own transform so they keep their shape.
+
 The moving hero canvas has a 1.45 MP budget. The large-screen layout keeps it at native density on a 3840 × 2160 viewport at 1×. The static ward and platform details are drawn on resize, hero changes and phase transitions. The shared impact clock drives the arc and shards. Adaptive effects can drop secondary detail and move keystroke trails onto a smaller surface around the text. The bounds of the passage are measured in viewport coordinates and translated once into that local surface. For especially wide lines a 1024 × 424 tile moves in steps with the caret. Surviving sparks retain their screen positions when the tile moves.
 
 ## Release
 
-Version changed stylesheets and modules in `index.html` so returning players receive matching files. Check `git diff --check`, run the unit and browser suites, inspect the screenshots and verify a fresh and returning profile.
+Version changed stylesheets and modules in `index.html` so returning players receive matching files. Module workers have their own import graph. Also version the worker URL in `living-world.js` and its changed imports in `vista-worker.js`. Check `git diff --check`, run the unit and browser suites, inspect the screenshots and verify a fresh and returning profile.
 
 GitHub Pages publishes the root of `gh-pages`. After testing a release on `main`, fast-forward the publishing branch to the same revision with `git push origin main:gh-pages`. Confirm the Pages deployment succeeded and play a round at the public URL.

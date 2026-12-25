@@ -86,6 +86,10 @@ Select **Breakdown** on the results screen to review the rewards. Turn off **Aut
 </tr>
 </table>
 
+## Check combat performance
+
+[Play with the FPS meter](https://alex-unnippillil.github.io/typequest/?fps=1) or turn on **Settings → Effects → Combat FPS**. Type continuously for a second to see the readout. On desktop, it shows the viewport in device pixels, the rate of combat frames and the 95th percentile frame interval. At 60 FPS, each frame gets about 16.7 ms. [Run the repeatable 4K benchmark](docs/DEVELOPMENT.md#measuring-performance).
+
 ## Host a party
 
 1. Open [TypeQuest](https://alex-unnippillil.github.io/typequest/) and select **Multiplayer**.

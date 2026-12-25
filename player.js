@@ -207,20 +207,42 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     paint(performance.now());
   }
 
+  // A new cel needs a lit surface, a temporary mask and several passes.
+  // Prepare at most one in each available idle period. Never force work
+  // onto a busy frame or retain an unequipped hero through a callback.
+  let pending=null;
+  function warmCostumes(retries=8) {
+    if (pending!==null || !window.requestIdleCallback || !motion()) return;
+    pending=window.requestIdleCallback(deadline=>{
+      pending=null;
+      if (document.hidden || !motion()) return;
+      if (deadline.timeRemaining()<4) {
+        // Persistently busy browsers can keep drawing on demand.
+        if (retries) warmCostumes(retries-1);
+        return;
+      }
+      if (costume?.warm() || alternate?.warm()) warmCostumes();
+    });
+  }
+
   function prepare() {
     if (!motion()) return;
     const id = hero.id;
     if (fullEffects()) warmPoses(hero.id+'-spirit');
+    if (costume || alternate) warmCostumes();
     if (!alternate) warmPoses(hero.id+'-arts').then(ok=>{
       if(ok && hero.id===id) {
         alternate ??= actionCostume(hero);
         actor.dataset.arts='ready';
+        warmCostumes();
       }
     });
   }
 
   function equip(id, chosen = true) {
     if (hero.id!==id) {
+      if (pending!==null) window.cancelIdleCallback(pending);
+      pending=null;
       costume = alternate = null;
       delete actor.dataset.arts;
     }
@@ -234,6 +256,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
       if (ok && hero.id===id) {
         costume ??= costumeSet(hero);
         actor.dataset.art = 'sprite';
+        if (chosen) warmCostumes();
         paint(performance.now());
       }
     });

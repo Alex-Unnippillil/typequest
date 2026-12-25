@@ -85,21 +85,42 @@ function fittings(c,hero,frame) {
   gem(c,u,v,8,'#fff8d5');
 }
 
+// Idle preparation and immediate draws share the same storage. A key
+// arriving before warmup finishes can use any frame without waiting.
+export function litCels(cels,light) {
+  const frames=[];
+  let next=0;
+  function get(frame) {
+    if (frames[frame]===undefined) frames[frame]=light(frame);
+    return frames[frame];
+  }
+  function warm() {
+    while (next<cels.length && frames[next]!==undefined) next++;
+    if (next===cels.length) return false;
+    get(next++);
+    return true;
+  }
+  return {get,warm};
+}
+
 // One equipped set, at most twelve cels. Store the actor about its foot
 // pivot so stepping, jumping and airborne interrupts retain subpixel motion.
 export function costumeSet(hero) {
-  const frames=[];
-  return (c,rig,body)=>{
+  const cels=poses[hero.id];
+  const lit=litCels(cels,frame=>{
+    const [,,w,h,pivot,ref]=cels[frame];
+    const draw=ctx=>paintPose(ctx,hero.id,{x:pivot,y:h,height:ref,body:{frame,dx:0,lift:0}});
+    return lightCostume(w,h,hero.color,1,draw,ctx=>fittings(ctx,hero,frame));
+  });
+  function paint(c,rig,body) {
     const {frame,dx,lift}=body;
-    const [,,w,h,pivot,ref]=poses[hero.id][frame];
-    if (frames[frame]===undefined) {
-      const draw=ctx=>paintPose(ctx,hero.id,{x:pivot,y:h,height:ref,body:{frame,dx:0,lift:0}});
-      frames[frame]=lightCostume(w,h,hero.color,1,draw,ctx=>fittings(ctx,hero,frame));
-    }
-    const render=frames[frame];
+    const [,,,h,pivot,ref]=cels[frame];
+    const render=lit.get(frame);
     if (!render) return false;
     const s=rig.height/ref;
     render(c,rig.x+rig.height*dx-pivot*s,rig.y-rig.height*lift-h*s,s);
     return true;
-  };
+  }
+  paint.warm=lit.warm;
+  return paint;
 }

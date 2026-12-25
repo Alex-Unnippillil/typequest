@@ -79,7 +79,31 @@ export function createFront() {
     for (const wave of waves) if (wave.active) stratus(s,wave,wave.level*gain);
     c.restore();
   }
-  return {hit,advance,draw,sample,reset,get count(){return count;}};
+  // Only the small, already integrated pressure field and visible crests
+  // cross threads. Textures stay resident in the renderer that uses them.
+  function snapshot() {
+    if (!count) return null;
+    const crests=[];
+    for (const wave of waves) if (wave.active) {
+      const {x,age,offset,direction,fork,color,level}=wave;
+      crests.push({x,age,offset,direction,fork,color,level});
+    }
+    return {field,crests};
+  }
+  function restore(frame, light) {
+    if (!frame && !count) return;
+    count=frame?.crests.length ?? 0;
+    if (count) field.set(frame.field);
+    for (let i=0;i<slots;i++) {
+      const wave=waves[i];
+      wave.active=i<count;
+      if (wave.active) {
+        Object.assign(wave,frame.crests[i]);
+        wave.light=wave.color && light(wave.color);
+      }
+    }
+  }
+  return {hit,advance,draw,sample,reset,snapshot,restore,get count(){return count;}};
 }
 
 // Each family of weather draws a different wake at the crest of the field.

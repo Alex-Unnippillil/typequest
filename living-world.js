@@ -427,78 +427,31 @@ function planets(s,x,y) {
   c.restore();
 }
 
-// Backdrop owns both the animation clock and the gust velocity. The moving
-// layer sits behind both actors and their platforms, never over the passage.
-export function createVista(plate) {
-  const layer = plate.ownerDocument?.createElement('canvas');
-  const c = layer?.getContext('2d');
-  if (!c) return;
-  layer.id = 'vista';
-  layer.setAttribute('aria-hidden','true');
-  layer.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
-  plate.after(layer);
-  const front = createFront();
-  const s = { c, front };
-  let last, focus, feature;
-  let px, py, fx, fy, d, drop;
-  function configure(index,w,h,left,top,sw,sh,cellW,cellH,weather,padX=0,padY=0,legacy=false) {
-    const [move,x,y,ink,spot,a,b,span,rise] = scenes[index];
-    const scale = min(1.75, window.devicePixelRatio || 1, Math.sqrt(850000/(w*h)));
-    const width = Math.round(w*scale), height = Math.round(h*scale);
-    if(layer.width!==width) layer.width = width;
-    if(layer.height!==height) layer.height = height;
-    c.setTransform(width/w,0,0,height/h,0,0);
-    const dx = (w+2*padX)/sw, dy = (h+2*padY)/sh;
-    const toX = x => (x*cellW/450-left)*dx-padX;
-    const toY = y => (y*cellH/150-top)*dy-padY;
-    px = toX(x);
-    py = toY(y);
-    if (spot) {
-      fx = toX(a);
-      fy = toY(b);
-      d = span*cellW/450*dx;
-      drop = rise*cellH/150*dy;
+// Identical draw path for the transferred surface and the local fallback.
+// No readbacks: a browser with accelerated Canvas2D can keep this texture
+// in GPU memory across paints, including while the main thread accepts keys.
+export function worldPainter(layer) {
+  const c = layer.getContext('2d',{willReadFrequently:false});
+  if (!c) throw new Error('No landscape drawing context');
+  let scaleX,scaleY,paintedW,paintedH;
+  function draw(frame,front,glow,warning) {
+    const {width,height,w,h,index,px,py,fx,fy,d,drop,tx,ty,legacy} = frame;
+    if (layer.width!==width || layer.height!==height || scaleX!==width/w || scaleY!==height/h) {
+      if (layer.width!==width) layer.width=width;
+      if (layer.height!==height) layer.height=height;
+      paintedW=w;
+      paintedH=h;
+      scaleX=width/w;
+      scaleY=height/h;
+      c.setTransform(scaleX,0,0,scaleY,0,0);
     }
-    Object.assign(s,{ index, ink, weather, w,h, u:max(.53,min(1.7,w/1080,h/380)) });
-    focus = move;
-    feature = legacy ? null : spot;
-  }
-  function reset() {
-    last = null;
-    front.reset();
-    s.wind = s.sway = s.charge = s.bright = s.counter = 0;
-    c.clearRect(0,0,s.w,s.h);
-    plate.style.transform = '';
-  }
-  function paint(t,gust,phase,glow,warning) {
-    if (last!==null && t-last<.015) return;
-    const dt = last===null ? 0 : min(.1,t-last);
-    last = s.t = t;
-    s.glow = glow;
-    s.warning = warning;
-    const {w,h,index} = s;
-    front.advance(t);
-    s.source=front.sample(px/w);
-    s.landmark=feature ? front.sample(fx/w) : 0;
-    // Ease the camera separately from foreground flight. It follows sustained
-    // typing with a gentle push, returning smoothly when the player rests.
-    s.charge += (min(1,abs(gust)*.85)-s.charge)*(1-exp(-dt*5));
-    s.sway += (.013*gust-s.sway)*(1-exp(-dt*7));
-    s.bright = min(1,s.charge+.12*phase);
-    s.counter += (Number(gust<-.05)-s.counter)*(1-exp(-dt*9));
-    s.wind += dt*(1+.78*s.charge+.09*phase);
-    // The plate has a painted safety margin. Move it by whole device
-    // pixels so fine outlines never swim under a fractional zoom.
-    const ratio = window.devicePixelRatio || 1;
-    const snap = n => Math.round(n*ratio)/ratio;
-    const tx = snap(w*max(-.02,min(.02,.009*sin(t*.37+index)+.22*s.sway)));
-    const ty = snap((.006*cos(t*.46+index)-.004*s.charge)*h);
-    plate.style.transform = 'translate('+tx+'px,'+ty+'px)';
+    const s={...frame,c,front,glow,warning};
+    const [focus,,,,spot]=scenes[index];
     c.clearRect(0,0,w,h);
     c.save();
     c.translate(tx,ty);
     sunlight(s,px,py,s.ink);
-    feature?.(s,fx,fy,d,drop);
+    if (!legacy) spot?.(s,fx,fy,d,drop);
     if (focus===planets) focus(s,px,py);
     c.restore();
     front.draw(s);
@@ -508,5 +461,140 @@ export function createVista(plate) {
       c.restore();
     }
   }
-  return { configure, paint, reset, front };
+  return {draw,clear:()=>{ if (paintedW) c.clearRect(0,0,paintedW,paintedH); }};
+}
+
+// Backdrop owns the only clock. Keep the camera and weather simulation
+// synchronous with combat. Only independent scenery drawing goes off-thread.
+export function createVista(plate) {
+  let layer=plate.ownerDocument?.createElement('canvas');
+  if (!layer) return;
+  layer.id='vista';
+  layer.setAttribute('aria-hidden','true');
+  layer.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none';
+  plate.after(layer);
+  const front=createFront();
+  const s={};
+  let last, painter, worker, busy=false, queued=false, glow, warning;
+  let blocked=false, needsSurface=false;
+  function replaceLayer() {
+    const fresh=layer.cloneNode(false);
+    layer.replaceWith(fresh);
+    layer=fresh;
+    painter=null;
+  }
+  function sizeSurface() {
+    const {w,h}=s, ratio=window.devicePixelRatio || 1;
+    // Matching desktop device pixels avoids filtering three million
+    // translucent pixels every frame. The fallback stays compact.
+    const native=worker && w>=1200 && w*ratio>=2000;
+    const scale=min(native ? 2 : 1.75,ratio,Math.sqrt((native ? 4200000 : 850000)/(w*h)));
+    s.width=Math.round(w*scale);
+    s.height=Math.round(h*scale);
+  }
+  function local() {
+    if (!painter) {
+      try { painter=worldPainter(layer); }
+      catch { return; }
+    }
+    if (layer.dataset) layer.dataset.renderer='local';
+  }
+  function fallback() {
+    if (blocked) return;
+    blocked=true;
+    worker?.terminate();
+    worker=null;
+    busy=queued=false;
+    // A transferred canvas cannot be reclaimed after a worker error.
+    replaceLayer();
+    local();
+    sizeSurface();
+    if (last!=null) painter?.draw(s,front,glow,warning);
+  }
+  function initialize() {
+    needsSurface=false;
+    const area=s.w*s.h*min(1.75,window.devicePixelRatio || 1)**2;
+    if (!worker && !blocked && area>=500000 && layer.transferControlToOffscreen &&
+        typeof Worker!=='undefined' && typeof OffscreenCanvas!=='undefined') {
+      try {
+        worker=new Worker(new URL('./vista-worker.js?v=velocity-1',import.meta.url),{type:'module'});
+        worker.onmessage=({data})=>{
+          if (data==='lost') return fallback();
+          busy=false;
+          if (queued) submit();
+        };
+        worker.onmessageerror=fallback;
+        worker.onerror=event=>{ event.preventDefault(); fallback(); };
+        // Resizing from a phone layout can promote the existing local layer.
+        if (painter) replaceLayer();
+        const surface=layer.transferControlToOffscreen();
+        worker.postMessage({surface},[surface]);
+        layer.dataset.renderer='worker';
+      } catch { fallback(); }
+    }
+    if (!worker) local();
+    sizeSurface();
+  }
+  // A slow renderer gets the newest state as soon as it is ready. No
+  // unbounded queue of stale camera positions or image transfers.
+  function submit() {
+    if (busy) { queued=true; return; }
+    busy=true;
+    queued=false;
+    worker.postMessage({frame:s,weather:front.snapshot()});
+  }
+  function configure(index,w,h,left,top,sw,sh,cellW,cellH,weather,padX=0,padY=0,legacy=false,secondary) {
+    needsSurface=true;
+    const [,x,y,ink,spot,a,b,span,rise]=scenes[index];
+    const dx=(w+2*padX)/sw, dy=(h+2*padY)/sh;
+    const toX=x=>(x*cellW/450-left)*dx-padX;
+    const toY=y=>(y*cellH/150-top)*dy-padY;
+    Object.assign(s,{index,ink,weather,w,h,legacy,secondary,
+      px:toX(x),py:toY(y),u:max(.53,min(1.7,w/1080,h/380))});
+    if (spot) {
+      s.fx=toX(a);
+      s.fy=toY(b);
+      s.d=span*cellW/450*dx;
+      s.drop=rise*cellH/150*dy;
+    }
+  }
+  function reset() {
+    last=null;
+    queued=false;
+    front.reset();
+    s.wind=s.sway=s.charge=s.bright=s.counter=0;
+    if (worker) worker.postMessage({clear:true});
+    else painter?.clear();
+    plate.style.transform='';
+  }
+  function paint(t,gust,phase,light,danger) {
+    if (last!==null && t-last<.004) return;
+    if (needsSurface) initialize();
+    const dt=last===null ? 0 : min(.1,t-last);
+    last=s.t=t;
+    glow=light;
+    warning=danger;
+    const {w,h,index}=s;
+    front.advance(t);
+    s.source=front.sample(s.px/w);
+    s.landmark=!s.legacy && scenes[index][4] ? front.sample(s.fx/w) : 0;
+    s.charge+=(min(1,abs(gust)*.85)-s.charge)*(1-exp(-dt*5));
+    s.sway+=(.013*gust-s.sway)*(1-exp(-dt*7));
+    s.bright=min(1,s.charge+.12*phase);
+    s.counter+=(Number(gust<-.05)-s.counter)*(1-exp(-dt*9));
+    s.wind+=dt*(1+.78*s.charge+.09*phase);
+    // Whole device pixels keep outlines stable. Only touch the composited
+    // plate when at least one component actually moved.
+    const ratio=window.devicePixelRatio || 1;
+    const tx=Math.round(w*max(-.02,min(.02,.009*sin(t*.37+index)+.22*s.sway))*ratio)/ratio;
+    const ty=Math.round((.006*cos(t*.46+index)-.004*s.charge)*h*ratio)/ratio;
+    if (tx!==s.tx || ty!==s.ty || !plate.style.transform) {
+      s.tx=tx;
+      s.ty=ty;
+      plate.style.transform='translate('+tx+'px,'+ty+'px)';
+    }
+    if (worker) submit();
+    else painter?.draw(s,front,glow,warning);
+  }
+  return {configure,paint,reset,front};
 }

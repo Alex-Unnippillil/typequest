@@ -94,7 +94,7 @@ body.contrast,.contrast .hero-choice {--special:color-mix(in srgb,var(--tint) 76
 #charge {font:12px/1 var(--mono)}
 .power-track {grid-column:1/-1;height:4px;background:#525252a6;border-radius:8px}
 .power-track b {
-  width:var(--fill);display:block;height:100%;border-radius:inherit;transition:width 78ms ease-out;
+  transform:scaleX(0);transform-origin:left;display:block;height:100%;border-radius:inherit;transition:transform 78ms ease-out;
   background:linear-gradient(90deg,var(--fire),var(--tint));box-shadow:0 0 8px var(--fire)
 }
 #spell.signature {--glow:var(--fire);color:var(--special);font-style:italic;font-size:clamp(22px,2.65vw,42px)}

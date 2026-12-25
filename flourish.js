@@ -1,5 +1,6 @@
 import { lightCostume } from './illustration.js';
 import { poseImage } from './poses.js';
+import { litCels } from './armaments.js';
 
 // Atlas bounds, weight-bearing pivot and physical weapon contact, all in
 // source pixels. Keep a crouched body on the same scale as a standing one.
@@ -62,20 +63,25 @@ const ref = {vanguard:316,arcanist:319,ranger:316};
 export function actionCostume(hero) {
   const sheet = poseImage(hero.id+'-arts');
   if (!sheet) return;
-  const cels = actionCels[hero.id], lit = [];
+  const cels = actionCels[hero.id];
   // As with the base costume, each drawn silhouette gets its own rim
   // light. The following frames reuse that composite, including echoes.
+  const lit=litCels(cels,i=>{
+    const [x,y,r,b]=cels[i];
+    const w=r-x,h=b-y;
+    return lightCostume(w,h,hero.color,1,ctx=>{
+      ctx.drawImage(sheet,x,y,w,h,0,0,w,h);
+      return true;
+    });
+  });
   function stamp(c,rig,state) {
     const i = state.cel;
     const [x,y,r,b,pivot] = cels[i];
     const w=r-x, h=b-y, scale=rig.height/ref[hero.id];
     const left=rig.x+state.body.dx*rig.height-(pivot-x)*scale;
     const top=rig.y-state.body.lift*rig.height-h*scale;
-    if(lit[i]===undefined) lit[i]=lightCostume(w,h,hero.color,1,ctx=>{
-      ctx.drawImage(sheet,x,y,w,h,0,0,w,h);
-      return true;
-    });
-    if(lit[i]) lit[i](c,left,top,scale);
+    const render=lit.get(i);
+    if (render) render(c,left,top,scale);
     else c.drawImage(sheet,x,y,w,h,left,top,w*scale,h*scale);
   }
   function socket(rig,state) {
@@ -83,7 +89,7 @@ export function actionCostume(hero) {
     return [rig.x+rig.height*(state.body.dx+(tipX-pivot)/ref[hero.id]),
       rig.y+rig.height*((tipY-b)/ref[hero.id]-state.body.lift)];
   }
-  return (c,rig,state,combat,now,full)=>{
+  function paint(c,rig,state,combat,now,full) {
     if(state.cel===undefined) return false;
     const [x,y]=socket(rig,state), size=rig.height;
     const guard = state.action==='guard';
@@ -127,5 +133,7 @@ export function actionCostume(hero) {
     }
     c.restore();
     return true;
-  };
+  }
+  paint.warm=lit.warm;
+  return paint;
 }

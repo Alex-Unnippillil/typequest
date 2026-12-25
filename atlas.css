@@ -100,10 +100,11 @@ nav .active:before {
 }
 #boss-hp:before {background:var(--bright)}
 #boss-hp b {
+  --stripe:calc(1px / max(.01,var(--health,1)));
   background:linear-gradient(#ffd1ad70,transparent 35%,#5c0b2970 97%),
-    repeating-linear-gradient(115deg,#fff1cf12 0 1px,transparent 1px 6px),
+    repeating-linear-gradient(115deg,#fff1cf12 0 var(--stripe),transparent var(--stripe) calc(6 * var(--stripe))),
     linear-gradient(90deg,#a5253d,var(--red));
-  box-shadow:inset 0 1px 0 #ffdfa387,inset -2px 0 0 #ffe0aa;
+  box-shadow:inset 0 1px 0 #ffdfa387,inset calc(-2 * var(--stripe)) 0 0 #ffe0aa;
 }
 #boss-hp:after {display:none}
 .ward-mark {
@@ -217,12 +218,12 @@ nav .active:before {
   height:7px;border-radius:2px;background:var(--ink);box-shadow:0 0 0 1px var(--line),inset 0 2px 3px #000000;
 }
 .meter>div {border-radius:1px;background:linear-gradient(90deg,#b58445,#f3d399);box-shadow:inset 0 1px 0 #fff7cc55}
-.track #progress:after {width:9px;height:9px;top:-2px;border-radius:1px;background:var(--bright);border:1px solid var(--brass)}
+.track #progress-tip:after {width:9px;height:9px;top:-2px;border-radius:1px;background:var(--bright);border:1px solid var(--brass)}
 /* Overdrive stays readable on a lost streak, without changing the passage. */
 #game[data-overdrive] #progress {
   background:linear-gradient(90deg,var(--fire),var(--tint));box-shadow:0 0 12px var(--fire)
 }
-#game[data-overdrive] #progress:after {
+#game[data-overdrive] #progress-tip:after {
   background:var(--paper);border-color:var(--tint);box-shadow:0 0 9px var(--tint)
 }
 #game[data-overdrive] #rune-track i[data-result=won] {
@@ -726,7 +727,7 @@ body.focus-mode {background:var(--wall)}
   #quote .current:before {width:.085em;left:-.085em}
   .track {gap:var(--unit)}
   .track .meter {height:calc(var(--label-size)*.42)}
-  .track #progress:after {width:calc(var(--label-size)*.52);height:calc(var(--label-size)*.52)}
+  .track #progress-tip:after {width:calc(var(--label-size)*.52);height:calc(var(--label-size)*.52)}
   #rune-track i {width:calc(var(--label-size)*.75);height:calc(var(--label-size)*.75)}
   .actions {margin-top:var(--unit)}
   .actions .subtle,.actions #recap {padding:.56em 1.1em}
@@ -769,4 +770,22 @@ body.focus-mode {background:var(--wall)}
 @media (min-width:3000px) and (min-height:1800px) {
   #game:before {will-change:transform}
   #type-area,#quote {contain:content}
+}
+
+/* Optional combat frame readout, outside the passage and ward. */
+#frame-meter {
+  position:absolute;z-index:2;left:1%;top:3%;pointer-events:none;
+  padding:.42em .7em;contain:content;color:var(--paper);
+  font:clamp(12px,.65vw,22px)/1.5 var(--mono);
+  border:1px solid var(--brass);background:#000d;border-radius:3px
+}
+#frame-meter b {color:var(--gold)}
+#frame-meter span {margin-left:1em}
+#frame-meter small {display:block;color:var(--muted);font-size:.9em}
+@media(max-width:1000px) {
+  #frame-meter span,#frame-meter small {display:none}
+  #frame-meter {padding:.1em .4em;font-size:11px}
+}
+@media(max-width:700px) {
+  #frame-meter {top:auto;bottom:3%;font-size:10px}
 }

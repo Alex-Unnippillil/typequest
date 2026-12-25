@@ -61,7 +61,7 @@ body.playing .actions #hint {display:inline-flex}
   100% {opacity:0;transform:scale(1.24)}
 }
 @keyframes wardArrive {0% {transform:scale(.1)} 22% {opacity:1} 100% {opacity:0;transform:scale(1.64)}}
-@keyframes fillWard {from {transform-origin:left;transform:scaleX(0)} to {transform-origin:left;transform:scaleX(1)}}
+@keyframes fillWard {from {transform-origin:left;transform:scaleX(0)} to {transform-origin:left;transform:scaleX(var(--health,1))}}
 @media (max-width:700px) {
   #recap {grid-column:1/-1;grid-row:1;gap:7px;padding:0;min-height:46px}
   #recap .stars {font-size:11px}

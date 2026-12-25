@@ -9,15 +9,19 @@ const capacity = 240;
 
 export function sparkField() {
   const waves = Array.from({length:6},()=>({time:-Infinity}));
+  const active = new Array(waves.length);
+  let activeCount=0, sampledAt;
   const seeds = Array.from({length:capacity},(_,i)=>({
     x:frac(.124+i*.61803399), y:frac(.417+i*.381966*i+.147*i),
     spin:tau*frac(.41*i+.1037*i*i), speed:.58+frac(i*.3149)*.82,
     edge:i%5<2, right:(i%5===1), band:i%3,
   }));
+  for(const seed of seeds) seed.pace=1.06+seed.speed*.08;
   let width,height,high,low,side,unit,limit=0,end=0,next=0;
   let ink,miss,hero,charged,power=0;
   function reset(){
     limit=end=next=power=0;
+    sampledAt=undefined;
     for(const wave of waves) wave.time=-Infinity;
   }
   function fit(w,h,top,bottom,lane,scale){
@@ -38,28 +42,41 @@ export function sparkField() {
     wave.gain=(burst ? 1 : .59)+energy*.32;
     wave.accent=burst && !broken;
     wave.length=broken ? .55 : .78-energy*.24;
-    wave.centre=broken ? .79 : .21;
     wave.spin=beat%2 ? 1 : -1;
+    sampledAt=undefined;
     end=time+(broken ? .53 : burst ? 1.21 : .86);
     power=broken ? .45 : min(1,.25+tier*.102+energy*.16+(burst ? .24 : 0)+(overdrive ? .22 : 0));
     limit=min(capacity,Math.floor((45+power*195)*density));
   }
 
-  // The wavefront lights the particles in sequence. A mistake sends
-  // the wake back from the ward, shattering the upward currents.
-  function sample(i,time,out) {
-    const seed=seeds[i];
-    const drift=time*seed.speed;
-    const dir=miss ? -1 : 1;
-    let u=seed.edge ? (seed.right ? .92 : .08) :
-      frac(seed.x+time*.073*seed.speed+.011*cos(seed.spin+time*1.7));
-    let kick=0,twist=0,focus=0;
-    for(const wave of waves){
+  // Time and duration are shared by every mote. Normalise only the active
+  // waves once per frame, including hits that arrive on the same timestamp.
+  function prepare(time) {
+    sampledAt=time;
+    activeCount=0;
+    for(const wave of waves) {
       if(wave.time===-Infinity) continue;
       const age=(time-wave.time)/wave.length;
       if(age<0 || age>1) continue;
-      const distance=abs(u-wave.centre);
-      const delta=(age*(1.06+seed.speed*.08)-distance)*5.6;
+      wave.age=age;
+      active[activeCount++]=wave;
+    }
+  }
+
+  // The wavefront lights the particles in sequence. A mistake sends
+  // the wake back from the ward, shattering the upward currents.
+  function sample(i,time,out) {
+    if(sampledAt!==time) prepare(time);
+    const seed=seeds[i];
+    const drift=time*seed.speed;
+    const dir=miss ? -1 : 1;
+    const u=seed.edge ? (seed.right ? .92 : .08) :
+      frac(seed.x+time*.073*seed.speed+.011*cos(seed.spin+time*1.7));
+    const distance=abs(u-(miss ? .79 : .21));
+    let kick=0,twist=0,focus=0;
+    for(let j=0;j<activeCount;j++){
+      const wave=active[j];
+      const delta=(wave.age*seed.pace-distance)*5.6;
       if(delta<=-1 || delta>=1) continue;
       const amount=wave.gain*(1-delta*delta);
       kick+=amount;
@@ -80,7 +97,8 @@ export function sparkField() {
     } else {
       // Orbit two counter-rotating streams around the route of the bolt.
       const spiral=a+u*7+seed.band*2.1+twist*.68;
-      const centre=.52-.09*sin(PI*u);
+      const bend=sin(PI*u);
+      const centre=.52-.09*bend;
       let v=centre+(.21+.09*power)*sin(spiral)+(seed.y-.5)*.19;
       dy=.56*cos(spiral);
       // A space, fourth beat or ability pulls the cloud into a moving
@@ -95,11 +113,11 @@ export function sparkField() {
           slope=.49*cos(turn);
         } else if (hero==='ranger') {
           // Three lines of wind converge as they reach the ward.
-          arc=strand*(.29-.31*u)-.09*sin(u*PI);
+          arc=strand*(.29-.31*u)-.09*bend;
           slope=-.12*strand-.11*cos(u*PI);
         } else {
           const tilt=seed.band===0 ? -1 : 1;
-          arc=(.52*u-.26)*tilt-.11*sin(PI*u)+strand*.065;
+          arc=(.52*u-.26)*tilt-.11*bend+strand*.065;
           slope=.26*tilt-.12*cos(u*PI);
         }
         v+=(centre+arc-v)*mix;

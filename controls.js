@@ -24,6 +24,7 @@ export function preferences(profile,icon) {
     choice('intensity','Particle intensity',[['soft','Soft'],['full','Full']])+
     toggle('cutscenes','Cutscenes','Hero close-ups, travel and entrances.')+
     toggle('sound','Sound effects')+
+    toggle('frameMeter','Combat FPS','Show the frame rate while typing.')+
     '<p class="effects-note" role="status"></p>'+
     '</div></div>'+
     '<div class="game-options">'+title('Gameplay','game-controller')+

@@ -7,6 +7,7 @@ export { streakTier };
 
 const { min, max, sin, cos, PI, random } = Math;
 const tau = 2 * PI;
+const maxPixelRatio = 1.75;
 const clamp = n => max(0,min(1,n));
 // Keep the launch, the air and the two side lanes in the hero's spectrum.
 // The boss supplies the stage effects, never the ink on a correct key.
@@ -30,13 +31,20 @@ export function createSurge(canvas, motion) {
   }
   const field = sparkField();
   const pool = Array.from({length:capacity}, () => ({}));
+  const heads = new Array(4);
   const viewport = window.visualViewport;
   const bloom = document.createElement('canvas');
   bloom.width = bloom.height = 40;
   const glow = bloom.getContext('2d');
+  // The additive edge fade is constant down its whole height. Keep its
+  // horizontal ramp at full resolution and reuse it on both sides.
+  const edge = document.createElement('canvas');
+  const ramp = edge.getContext('2d');
+  const bolts = new Float64Array(15);
+  const taper = Float64Array.from(bolts,(_,n)=>sin(PI*n/15));
   let width=0, height=0, left=0, top=0, unit, margin, lane;
   let pending=0, last=0, count=0, overwrite=0, slow=0;
-  let tier=0, hero='', colors, light, edge;
+  let tier=0, hero='', colors, light, edgeInk;
   let strike=0, wave=0, power=0, dirty=false;
   let charged=false, chargeStart=0;
   let soft=false, energy=0, flow=0;
@@ -67,7 +75,7 @@ export function createSurge(canvas, motion) {
   function fit() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const ratio = min(window.devicePixelRatio || 1,1.75,Math.sqrt(2_000_000/(w*h)));
+    const ratio = min(window.devicePixelRatio || 1,maxPixelRatio,Math.sqrt(2_000_000/(w*h)));
     canvas.width = Math.round(ratio*w);
     canvas.height = Math.round(ratio*h);
     left = viewport?.offsetLeft || 0;
@@ -170,17 +178,25 @@ export function createSurge(canvas, motion) {
       glow.fillStyle = radial;
       glow.fillRect(0,0,40,40);
     }
-    edge = c.createLinearGradient(0,0,margin,0);
-    edge.addColorStop(0,colors[3]+'c0');
-    edge.addColorStop(.18,ink+'7b');
-    edge.addColorStop(1,ink+'00');
+    const pixels = Math.ceil(margin*maxPixelRatio);
+    if (ramp && !miss && !compact && (edgeInk!==ink || edge.width!==pixels)) {
+      edgeInk = ink;
+      edge.width = pixels;
+      edge.height = 1;
+      const gradient = ramp.createLinearGradient(0,0,edge.width,0);
+      gradient.addColorStop(0,colors[3]+'c0');
+      gradient.addColorStop(.18,ink+'7b');
+      gradient.addColorStop(1,ink+'00');
+      ramp.fillStyle = gradient;
+      ramp.fillRect(0,0,edge.width,1);
+    }
   }
 
   // Typed letters, side jets and shattering fragments share this hard cap.
   // Recycle slots in place, prioritizing new feedback under rapid input.
-  function emit(x,y,vx,vy,size,life,color,shape,gravity,side,spin=random()*tau) {
+  function emit(x,y,vx,vy,size,life,ink,shape,gravity,side,spin=random()*tau) {
     const p = count < capacity ? pool[count++] : pool[(overwrite++)%capacity];
-    p.x=x; p.y=y; p.vx=vx; p.vy=vy; p.size=size; p.life=life; p.color=color;
+    p.x=x; p.y=y; p.vx=vx; p.vy=vy; p.size=size; p.life=life; p.ink=ink;
     p.shape=shape; p.gravity=gravity; p.side=side; p.start=strike;
     p.spin = spin;
   }
@@ -241,22 +257,37 @@ export function createSurge(canvas, motion) {
     c.drawImage(bloom,x-glow,y-glow,glow*2,glow*2);
   }
 
+  // Additive blending is order-independent. Link live slots by ink while
+  // retiring expired ones. This preserves each particle's exact alpha with
+  // at most four fill-style changes, even on a 320-spark ignition.
   function sparks(now) {
+    heads.fill(null);
     for (let i=count-1;i>=0;i--) {
       const p = pool[i];
-      const age = max(0,now-p.start);
-      const t = age/p.life;
-      if (t>=1) {
+      if (now-p.start>=p.life) {
         pool[i] = pool[--count];
         pool[count] = p;
         continue;
       }
+      p.next=heads[p.ink];
+      heads[p.ink]=p;
+    }
+    for (let ink=0;ink<heads.length;ink++) {
+      if (!heads[ink]) continue;
+      c.fillStyle=colors[ink];
+      drawSparks(heads[ink],now);
+    }
+  }
+
+  function drawSparks(head,now) {
+    for(let p=head;p;p=p.next) {
+      const age = max(0,now-p.start);
+      const t = age/p.life;
       const size = p.size*(1-t*t);
       // Dim the previous ejection as soon as a new key takes the lead.
       // The transition is timed, so a rapid burst still reads as one stream.
       const foreground = p.side || p.start===strike ? 1 : 1-clamp(age*3.8)*flow*.61;
       const opacity = (1-t)*(soft ? .52 : .93)*foreground;
-      c.fillStyle = p.color;
       if (p.shape>=slash && p.shape<=leaf) {
         wake(p,t,size,opacity);
         continue;
@@ -265,6 +296,13 @@ export function createSurge(canvas, motion) {
       const flight = p.shape===firework ? 1-(1-t)**3 : age;
       const x = p.x + flight*p.vx;
       const y = p.y + flight*p.vy + age*age*p.gravity;
+      // Cull only when both the glint and its longest possible tail are
+      // outside the view. Retain the slot in case a moving caret tile returns.
+      if (x<0 || x>width || y<0 || y>height) {
+        const speed=max(Math.abs(p.vx),Math.abs(p.vy));
+        const radius=max(3.6*size,speed*(p.shape===firework ? .09/p.life : .03)+age*.06*p.gravity)+2;
+        if (x<-radius || x>width+radius || y<-radius || y>height+radius) continue;
+      }
       const k = p.side ? clamp(1.35 - min(x,width-x)/margin) : 1;
       if (k<=0) continue;
       c.globalAlpha = k*opacity;
@@ -310,11 +348,19 @@ export function createSurge(canvas, motion) {
     c.save();
     if (side) { c.translate(width,0); c.scale(-1,1); }
     c.globalAlpha = strength*(.21+tier*.095);
-    c.fillStyle = edge;
-    c.fillRect(0,0,margin,height);
+    if (ramp) {
+      // At least one source sample per output column. Avoid filtering
+      // thousands of identical rows, then restore smooth bloom sampling.
+      c.imageSmoothingEnabled=false;
+      c.drawImage(edge,0,0,margin,height);
+      c.imageSmoothingEnabled=true;
+    }
     // In Overdrive replace up to three of the background trails on each
     // edge with weapon silhouettes, keeping the peak draw budget unchanged.
     const layers = charged ? 1+Math.floor(tier/2) : 1+tier;
+    if (!side && hero==='arcanist') {
+      for (let n=1;n<=14;n++) bolts[n]=(n%2 ? .15 : -.15)+.17*sin(n*3.5+now*14);
+    }
     for (let j=0;j<layers;j++) {
       const f = now*(.58+j*.082)+j*1.381+side*.26;
       const tip = height*(1.22-1.73*(f%1));
@@ -326,8 +372,7 @@ export function createSurge(canvas, motion) {
       c.moveTo(0,tip+reach);
       if (hero==='arcanist') {
         for (let n=1;n<=14;n++) {
-          const offset = (n%2 ? .15 : -.15) + .17*sin(n*3.5+now*14);
-          c.lineTo((center+offset*span)*sin(PI*n/15),tip+reach*(1-n/15));
+          c.lineTo((center+bolts[n]*span)*taper[n],tip+reach*(1-n/15));
         }
         c.lineTo(0,tip);
       } else {
@@ -562,15 +607,14 @@ export function createSurge(canvas, motion) {
       const sweep = kind===slash ? 38 : kind===spiral ? 9 : 17;
       emit(px,py,-reach*(.1+1.04*depth),-reach*(1.22-depth*.54),
         gain*(kind===slash ? 4 : 5.2),life*(1+.14*i),
-        i===0 ? light : i%2 ? colors[1] : colors[3],kind,turn*sweep*gain,false,kind===spiral ? PI*.5 : turn*PI*.5);
+        i===0 ? 2 : i%2 ? 1 : 3,kind,turn*sweep*gain,false,kind===spiral ? PI*.5 : turn*PI*.5);
     }
     const amount = (7+tier*1.4+(boost ? 6 : 0)+energy*3)*density;
     for (let i=0;i<amount;i++) {
       const angle = random()*1.58-.18;
       const v = gain*(78+random()*(132+tier*15));
-      const color = colors[i%4];
       emit(px,py,-v*sin(angle),-v*cos(angle),gain*(1.7+random()*2.3),
-        .21+random()*.21,color,i%4===0 ? star : i%3 ? ember : needle,gain*71,false);
+        .21+random()*.21,i%4,i%4===0 ? star : i%3 ? ember : needle,gain*71,false);
     }
   }
 
@@ -582,7 +626,7 @@ export function createSurge(canvas, motion) {
       const a = i*tau/n+beat*.53;
       const reach = min(margin*.47,unit*64)*(i%2 ? 1 : .61);
       emit(side ? width-center : center,y,cos(a)*reach,sin(a)*reach*.94,
-        unit*(i%2 ? 3.3 : 2.7),.5+random()*.27,colors[i%4],
+        unit*(i%2 ? 3.3 : 2.7),.5+random()*.27,i%4,
         firework,unit*93,true);
     }
   }
@@ -634,7 +678,7 @@ export function createSurge(canvas, motion) {
         const a=(random()-.5)*2.85;
         const v=unit*(72+random()*114);
         emit(px,py-unit*6,v*sin(a),-v*cos(a),unit*(2.6+random()*2.9),
-          .22+random()*.19,shattered[i%3],shard,unit*148,false);
+          .22+random()*.19,i%3,shard,unit*148,false);
       }
     } else {
       launch(px,py-unit*6,beat,interval,boost,density);
@@ -655,7 +699,7 @@ export function createSurge(canvas, motion) {
         const signature = hero==='arcanist' ? star : hero==='ranger' ? shard : ember;
         const shape = miss ? shard : i%5===0 ? star : i%3 ? needle : signature;
         emit(side ? width-offset : offset,y0,vx,vy,unit*(3.1+random()*4.9),
-          .29+random()*.42,colors[i%4],
+          .29+random()*.42,i%4,
           shape,miss ? unit*117 : unit*55,true);
       }
     }

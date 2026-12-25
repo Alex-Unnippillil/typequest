@@ -107,6 +107,10 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 
 Open **Settings** for a live text preview, three passage sizes, high contrast and separate controls for animations, particles and cutscenes. **Full** adds streak summons, layered weapon trails, flying sparks across the sky and milestone bursts at the edges. The sky particles leave the passage clear. **Soft** keeps smaller sparks around the typed letter. Switch off **Key particles** to keep only the arena effects. The device’s reduced motion preference takes priority.
 
+**Combat FPS** displays the rate of arena draws while you type. The meter appears after a second of sustained action and hides at rest. On wider screens, **P95** gives the time within which 95% of consecutive draws occurred over the sample. A high P95 can reveal stutters even when the average looks good. The dimensions are the browser viewport in device pixels. Use full screen to check a 4K display. The browser and display can drop a frame after the game draws it.
+
+[Open the game with the meter enabled](https://alex-unnippillil.github.io/typequest/?fps=1) for a temporary check. This link leaves your saved preference alone. Focus mode and reduced motion pause the meter with the arena.
+
 | Control | Action |
 | --- | --- |
 | **Backspace** | Clear the current mistake or undo one typed character. HP, progress, points, runes and Overdrive follow the remaining text. Undoing a character breaks Flow. Misses still count and the clock keeps running. A finished passage is locked. |

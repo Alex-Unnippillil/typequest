@@ -42,7 +42,7 @@ function setup(t, trace) {
   });
   const canvas = {clientWidth:3840,clientHeight:2160,getContext:()=>context};
   t.mock.method(performance,'now',()=>now);
-  globalThis.document = {createElement:()=>canvas,getElementById:()=>null,addEventListener(){}};
+  globalThis.document = {createElement:()=>({getContext:()=>context}),getElementById:()=>null,addEventListener(){}};
   globalThis.window = {devicePixelRatio:2,addEventListener(){}};
   globalThis.requestAnimationFrame = fn => {
     assert.equal(next,null,'at most one pending paint');
@@ -166,6 +166,26 @@ test('burst input coalesces, stays bounded at 4K and lets the final frame sleep'
   assert.equal(active(),true);
   fx.reset();
   assert.equal(active(),false);
+});
+
+test('full bursts reuse the edge ramp and submit the particle pool in four ink runs', t=>{
+  const trace=[];
+  const {fx,frame}=setup(t,trace);
+  // With the mage there are no filled blades or feathers in the side lanes.
+  // The air field and the pool each use four inks, even when the pool wraps.
+  for (let i=0;i<10;i++) fx.hit({hero:'arcanist',streak:50+i,special:true});
+  let ramp;
+  for(let i=0;i<3;i++) {
+    trace.length=0;
+    frame();
+    assert.equal(trace.filter(([op])=>op==='fillStyle').length,8);
+    assert.ok(trace.filter(([op])=>op==='fill'||op==='fillRect').length>250);
+    const fades=trace.filter(([op,img])=>op==='drawImage' && img.height===1);
+    assert.equal(fades.length,2);
+    ramp??=fades[0][1];
+    assert.ok(fades.every(([,img])=>img===ramp));
+    assert.ok(!trace.some(([op])=>op==='stop'));
+  }
 });
 
 test('motion, pause and visibility changes always release the frame loop', t => {

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mounts, costumeSet } from '../armaments.js';
+import { mounts, costumeSet, litCels } from '../armaments.js';
 import { poses, warmPoses } from '../poses.js';
 import { heroes } from '../heroes.js';
 import { lightCostume, panelScale } from '../illustration.js';
@@ -69,4 +69,23 @@ test('costume caches reuse a single lit cel through motion and preserve the foot
       calls.length=0;
     }
   }
+});
+
+test('idle lighting prepares one missing cel, shares key-triggered work and respects fallback',()=>{
+  const baked=[];
+  const lit=litCels(poses.ranger,i=>{
+    baked.push(i);
+    return i===1 ? null : {frame:i};
+  });
+  const pose=lit.get(6);
+  assert.equal(lit.warm(),true);
+  assert.deepEqual(baked,[6,0]);
+  assert.equal(lit.get(1),null);
+  assert.equal(lit.warm(),true);
+  assert.deepEqual(baked,[6,0,1,2]);
+  for(let i=4;i<poses.ranger.length;i++) assert.equal(lit.warm(),true);
+  assert.equal(lit.warm(),false);
+  assert.equal(lit.get(6),pose);
+  assert.equal(lit.get(1),null);
+  assert.deepEqual(baked.sort((a,b)=>a-b),Object.keys(poses.ranger).map(Number));
 });

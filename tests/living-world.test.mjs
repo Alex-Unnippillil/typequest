@@ -130,3 +130,37 @@ test('each weather family bends the local environment without changing camera dr
     assert.ok(paint(.36).length>still.length);
   }
 });
+
+test('worker snapshots reproduce all eight crests and exclude local canvas textures',t=>{
+  const {vista,paint}=scene(t);
+  const remote=scene(t).vista.front;
+  vista.configure(3,3840,790,280,0,500,200,768,256,'rain');
+  vista.reset();
+  const main=vista.front;
+  const color='#fc4646';
+  const localLight={uncloneable(){}};
+  const workerLight={};
+  for(let i=0;i<14;i++) main.hit(i*.012,!!(i%3),{interval:80},true,{color},localLight);
+  paint(.32,1);
+  const snapshot=structuredClone(main.snapshot());
+  assert.equal(snapshot.crests.length,8);
+  remote.restore(snapshot,ink=>{
+    assert.equal(ink,color);
+    return workerLight;
+  });
+  for(let i=0;i<=200;i++) assert.equal(remote.sample(i/200),main.sample(i/200));
+  assert.deepEqual(remote.snapshot(),snapshot);
+  const draw=front=>{
+    const calls=[];
+    const c=new Proxy({},{get:(_,key)=>(...args)=>calls.push([key,...args])});
+    front.draw({c,w:3840,h:790,ink:color,index:3,u:1,weather:'rain'});
+    return calls;
+  };
+  const reference=draw(main);
+  const output=draw(remote);
+  assert.ok(output.some(row=>row[1]===workerLight));
+  assert.deepEqual(output,reference.map(row=>row.map(x=>x===localLight ? workerLight : x)));
+  remote.restore(null);
+  assert.equal(remote.sample(.5),0);
+  assert.deepEqual(draw(remote),[]);
+});

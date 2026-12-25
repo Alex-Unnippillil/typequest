@@ -80,3 +80,20 @@ test('hero formations follow an accent wave and release the same particles after
   assert.equal(new Set(shapes(1.26)).size,3);
   assert.equal(new Set(shapes(1.61)).size,1);
 });
+
+test('two hits in the same frame both reach the wavefront and reset drops the cached waves',()=>{
+  const field=sparkField();
+  field.fit(1440,900,145,362,234,1);
+  function hit() {
+    field.hit(0,'ranger',palette,1,2,.2,false,false,1,false);
+    return Array.from({length:field.count},(_,i)=>{
+      const p={};
+      field.sample(i,0,p);
+      return p.length;
+    });
+  }
+  const single=hit(),double=hit();
+  assert.ok(double.some((length,i)=>length>single[i]));
+  field.reset();
+  assert.deepEqual(hit(),single);
+});
