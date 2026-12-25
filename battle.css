@@ -3,12 +3,12 @@
 #landscape { isolation:isolate }
 #arena { position:absolute;top:0;right:0;width:40%;height:100%;pointer-events:none }
 #landscape:after {
-  background:linear-gradient(to bottom,#00000055,transparent 25%,transparent 49%,#0505052b 66%,#050505c2 85%,var(--wall) 99.5%),
-    radial-gradient(ellipse 39% 37% at 50% 84%,#050505f7 32%,#050505b3 62%,transparent);
+  background:linear-gradient(to bottom,#00000055,transparent 25%,transparent 49%,#0000002b 66%,#000000c2 85%,var(--wall) 99.5%),
+    radial-gradient(ellipse 39% 37% at 50% 84%,#000000f7 32%,#000000b3 62%,transparent);
 }
 body:has(#race:not([hidden])) #landscape:after {
-  background:linear-gradient(to bottom,#00000055,transparent 29%,transparent 40%,#0505055c 65%,var(--wall) 91%),
-    radial-gradient(ellipse 36% 38% at 50% 72%,#050505f7 33%,#05050599 67%,transparent);
+  background:linear-gradient(to bottom,#00000055,transparent 29%,transparent 40%,#0000005c 65%,var(--wall) 91%),
+    radial-gradient(ellipse 36% 38% at 50% 72%,#000000f7 33%,#00000099 67%,transparent);
 }
 #boss-hud {
   position:absolute;z-index:2;top:clamp(12px,4%,32px);left:50%;transform:translateX(-50%);
@@ -53,11 +53,11 @@ body:has(#race:not([hidden])) #landscape:after {
 #spell.victory {font-size:clamp(20px,2.3vw,38px);color:#ffe285;top:35%}
 #spell.transition {color:#fff1c0}
 #landscape .victory:before,#landscape .victory:after {content:"✦";font-size:.55em;vertical-align:middle;margin-inline:10px}
-.duel-notes {margin:14px auto;background:#05050561;padding:16px;border-radius:14px;color:var(--label);font-size:15px}
+.duel-notes {margin:14px auto;background:#00000061;padding:16px;border-radius:14px;color:var(--label);font-size:15px}
 .duel-notes strong {color:var(--gold)}
 .duel-notes>div {display:flex;justify-content:space-between;gap:12px;align-items:baseline}
-.duel-notes>div b {font-weight:500;text-align:right;color:var(--mint)}
-.duel-notes>div+div b {color:#ffac94}
+.duel-notes>div b {font-weight:500;text-align:right;color:var(--special)}
+.duel-notes>div+div b {color:var(--coral)}
 .duel-notes p {margin:6px 0 12px}
 #boss-win {font-size:14px;color:#ffe094;text-align:center;letter-spacing:.3px}
 #boss-win svg {margin-right:8px}
@@ -84,7 +84,7 @@ body:has(#race:not([hidden])) #landscape:after {
   #spell {top:40%;padding:4px 9px;font-size:14px;background:radial-gradient(ellipse,#000000df 20%,transparent 80%)}
   #spell.victory {font-size:16px}
   #landscape .victory:before,#landscape .victory:after {display:none}
-  #landscape:after {background:linear-gradient(180deg,#05050577,transparent 30%,transparent 47%,#050505ad 77%,var(--wall) 100%),radial-gradient(ellipse 32% 26% at 50% 74%,#050505ce,transparent)}
+  #landscape:after {background:linear-gradient(180deg,#00000077,transparent 30%,transparent 47%,#000000ad 77%,var(--wall) 100%),radial-gradient(ellipse 32% 26% at 50% 74%,#000000ce,transparent)}
   body:has(#race:not([hidden])) main {padding-top:calc(var(--scene)*.63)}
   .duel-notes {font-size:14px}
 }
@@ -133,7 +133,7 @@ body:has(#race:not([hidden])) #landscape:after {
 #boss-fury {
   position:absolute;top:calc(100% - 3px);left:50%;translate:-50% 0;
   display:flex;align-items:center;justify-content:center;gap:7px;
-  padding:3px 17px 5px;background:linear-gradient(var(--ink),var(--panel));
+  padding:3px 17px 5px;background:linear-gradient(var(--surface),var(--wall));
   border:1px solid var(--brass);border-radius:0 0 16px 16px;
   color:var(--paper);font-size:11px;
   font-weight:700;line-height:1.15;letter-spacing:.13em;text-transform:uppercase;
@@ -149,13 +149,13 @@ body:has(#race:not([hidden])) #landscape:after {
   background:#ff605a;border-color:#ffe3ac;box-shadow:0 0 7px #ef3746,inset 0 0 0 1px #d3283e;
 }
 #boss-fury[aria-valuenow="2"],#boss-fury[aria-valuenow="3"] {
-  color:#ffdbbe;border-color:#fa8676;background:linear-gradient(#401424,#5c142b);
+  color:var(--coral);border-color:#fa8676;
 }
 #landscape[data-phase="clear"] #boss-fury {visibility:hidden}
-#spell.parry {color:#c8fff2;--glow:#48bdac}
+#spell.parry {color:var(--completed);--glow:#48bdac}
 #spell.ultimate {
-  color:#fff1cc;--glow:#ed315d;
-  background:linear-gradient(90deg,transparent,#421126ed 18% 82%,transparent);
+  color:var(--coral);--glow:#ed315d;
+  background:linear-gradient(90deg,transparent,#000000ed 18% 82%,transparent);
   border-image:linear-gradient(90deg,transparent,#ff8d74 28%,#fff4cb,#ff8d74 72%,transparent) 1;
 }
 #spell:is(.counter,.ultimate,.parry) {top:auto;bottom:39%;padding-inline:1.2em}

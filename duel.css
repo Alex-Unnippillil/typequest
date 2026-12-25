@@ -8,23 +8,22 @@
 #reply {
   display:flex;align-items:center;position:relative;overflow:hidden;
   font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
-  padding:2px 14px 4px;color:#fff2ce;border:1px solid var(--brass);border-left:0;
-  background:linear-gradient(var(--surface),var(--ink));border-radius:0 0 12px;
+  padding:2px 14px 4px;color:var(--special);border:1px solid var(--brass);border-left:0;
+  background:linear-gradient(var(--surface),var(--wall));border-radius:0 0 12px;
 }
 #reply b {
   position:absolute;bottom:0;left:0;width:100%;height:3px;
   background:linear-gradient(90deg,#ff9162,#ffd473);transform-origin:left center;
 }
-#reply.ready {color:#b2ffe4;background:#0f3d39}
-#reply.ready b {background:var(--mint)}
+#reply.ready {color:var(--completed);border-color:var(--completed)}
+#reply.ready b {background:var(--completed)}
 #landscape[data-duel="draw"] #spell,#landscape[data-duel] #cut-in {visibility:hidden}
 #landscape[data-duel="release"] #spell {visibility:visible}
 #spell.parry,#spell.counter,#spell.ultimate {
-  background:linear-gradient(101deg,transparent 3%,#090909f7 10%,#202020f7 77%,#0a0a0aef 90%,transparent 98%);
+  background:linear-gradient(101deg,transparent 3%,#000000f7 10%,#111111f7 77%,#000000ef 90%,transparent 98%);
   border-image:linear-gradient(90deg,transparent,var(--gold) 25%,#fff6cb,var(--gold) 75%,transparent) 1;
 }
 #spell.ultimate,#spell.counter {
-  background:linear-gradient(98deg,transparent,#30132ae8 11%,#59172eef 74%,#2a1227e8 89%,transparent);
   border-image:linear-gradient(90deg,transparent,#f47c70 23%,#ffefcb,#f47c70 78%,transparent) 1;
 }
 #spell:is(.parry,.counter,.ultimate):before,#spell:is(.parry,.counter,.ultimate):after {

@@ -22,7 +22,7 @@ import { StageArt } from './stage-arts.js';
 import { battleReport, chapterBook, createScoreView, number, stageCard } from './score-view.js';
 import { storyAt } from './chronicle.js';
 import { openChronicle, chapterNames } from './library-view.js';
-import { preferences, reflectPreferences, wireSearch } from './controls.js';
+import { preferences, reflectPreferences, wireSearch } from './controls.js?v=onyx-2';
 
 const $ = selector => document.querySelector(selector);
 const profile = loadProfile();

@@ -2,7 +2,7 @@
    black matte while keeping the gilt edges of the covers. */
 #panel.chronicle {
   width:min(816px,95vw);padding:clamp(15px,2.4vw,28px);
-  background:linear-gradient(155deg,var(--raised),var(--panel) 53%,var(--ink));
+  background:var(--black-fade);
   border-color:var(--bronze);scroll-padding:14px
 }
 .chronicle .modal-head {justify-content:start;gap:14px;margin-bottom:17px}
@@ -15,7 +15,7 @@
 }
 .volumes button {
   display:grid;place-items:center;grid-template-columns:100%;padding:5px 5px 1px;isolation:isolate;gap:3px;
-  background:radial-gradient(at 50% 105%,color-mix(in srgb,var(--glow) 17%,var(--ink)),var(--panel))
+  background:radial-gradient(at 50% 105%,var(--surface),var(--wall))
 }
 .chronicle .binding {
   display:block;aspect-ratio:1;width:100%;mix-blend-mode:screen;
@@ -43,7 +43,7 @@
 .chronicle .folio {
   position:relative;isolation:isolate;overflow:hidden;margin-top:16px;
   border:1px solid var(--bronze);border-radius:15px;min-height:164px;display:flex;align-items:center;
-  background:radial-gradient(ellipse at 90% 77%,color-mix(in srgb,var(--glow) 27%,var(--ink)),transparent 65%),var(--ink)
+  background:var(--black-fade)
 }
 .chronicle .folio:before {
   content:"";position:absolute;inset:5px;border:1px solid #edc57a3a;
@@ -65,9 +65,9 @@
   flex:none;display:grid;place-items:center;width:42px;height:42px;background:var(--ink);
   border:1px solid var(--line);border-radius:50%;color:var(--label)
 }
-.discovery.found i {border-color:var(--brass);background:#392634}
-.discovery.found b {color:var(--gold)}
-.discovery b {font-weight:600}
+.discovery.found i {border-color:var(--brass);background:var(--ink)}
+.discovery.found b {color:var(--completed)}
+.discovery b {font-weight:600;color:var(--special)}
 .discovery small {font-size:15px;margin:0}
 .book-actions {display:flex;justify-content:space-between;gap:10px;margin-top:20px}
 .book-actions .primary {min-width:172px}

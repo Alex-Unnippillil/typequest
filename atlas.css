@@ -2,14 +2,14 @@
    The two rails, minute diamond and star come from the library's compass.
    Keep the 40-unit corners intact when the content or viewport grows. */
 :root {
-  --cloth:url(assets/weave.svg);
-  --leather:var(--cloth),linear-gradient(145deg,var(--surface),var(--panel) 58%,#0f0f0f);
-  --inlay:var(--cloth),linear-gradient(var(--raised),var(--surface));
-  --well:linear-gradient(160deg,#060606,var(--panel));
+  --cloth:url(assets/weave.svg?v=onyx-2);
+  --leather:var(--cloth),var(--black-fade);
+  --inlay:var(--cloth),linear-gradient(var(--raised),var(--panel) 68%,var(--ink));
+  --well:linear-gradient(160deg,var(--panel),var(--wall) 83%);
   --rim:inset 0 0 0 2px var(--ink),inset 0 0 0 3px #e6bb692b;
   --foil:linear-gradient(var(--bright),var(--gold) 54%,#c5995a);
   --rule:linear-gradient(90deg,transparent,#ba985ecc,transparent);
-  --frame:url(assets/binding.svg) 40;
+  --frame:url(assets/binding.svg?v=onyx-2) 40;
 }
 html {background-color:var(--wall)}
 body {background:var(--wall)}
@@ -23,14 +23,14 @@ kbd,#panel .hero-choice kbd {
 }
 
 /* Header and primary navigation */
-#boot {background:radial-gradient(ellipse at 50% 35%,#252422,var(--wall) 66%)}
+#boot {background:radial-gradient(ellipse at 50% 35%,var(--surface),var(--wall) 66%)}
 #boot:before {
   content:"";width:clamp(56px,8vw,104px);aspect-ratio:1;
   background:url(assets/northstar.svg) center/contain no-repeat;
 }
 #boot span {color:var(--muted)}
 header {
-  background:var(--cloth),linear-gradient(#101010,var(--wall));
+  background:var(--cloth),linear-gradient(var(--surface),var(--ink) 58%,var(--wall));
   box-shadow:0 1px 0 var(--bronze),0 4px 16px #0000008a;
 }
 header:after {
@@ -81,12 +81,12 @@ nav .active:before {
 
 /* Combat readouts. These layers leave actor and projectile coordinates alone. */
 #landscape:after {
-  background:linear-gradient(#00000066,transparent 26% 47%,#05050528 60%,#050505c2 85%,var(--wall) 100%),
-    radial-gradient(ellipse 40% 38% at 50% 85%,#050505f7 32%,#050505c2 63%,transparent);
+  background:linear-gradient(#00000066,transparent 26% 47%,#00000028 60%,#000000c2 85%,var(--wall) 100%),
+    radial-gradient(ellipse 40% 38% at 50% 85%,#000000f7 32%,#000000c2 63%,transparent);
 }
 #boss-hud {
   top:clamp(7px,2.7%,24px);padding:7px 34px 16px;--red:#e34549;
-  width:min(490px,49vw);background:linear-gradient(90deg,#080808db,#0d0d0df7 25% 75%,#080808db);
+  width:min(490px,49vw);background:linear-gradient(90deg,#000000e6,#0c0c0cf7 25% 75%,#000000e6);
   border:1px solid var(--brass);border-image:var(--frame) / 24px;
   filter:drop-shadow(0 2px 5px #00000091);
 }
@@ -126,16 +126,16 @@ nav .active:before {
 #power {border-color:color-mix(in srgb,var(--tint) 60%,var(--bronze))}
 #power .power-track {height:5px;background:var(--ink);border-radius:1px;box-shadow:0 0 0 1px var(--faint)}
 #power .power-track b {box-shadow:inset 0 1px 0 #ffffff77}
-#stage-art b {color:var(--paper)}
-#stage-art.claimed b {color:var(--mint)}
+#stage-art b {color:var(--special)}
+#stage-art.claimed b {color:var(--completed)}
 #stage-art:not(:disabled):hover,#power:not(:disabled):hover {background:var(--inlay);border-color:var(--bright)}
 #spell,.quick-shot .rune-reward {
-  background:linear-gradient(90deg,transparent,#080808d9 18% 82%,transparent);
+  background:linear-gradient(90deg,transparent,#000000e6 18% 82%,transparent);
   border-block:1px solid transparent;border-image:var(--rule) 1;
 }
 #cut-in .inset {background:linear-gradient(100deg,var(--tint),#ffefca 32%,var(--gold) 78%,var(--tint))}
-#cut-in .inset:before {background:linear-gradient(90deg,transparent 26%,#0000004d 43%,#070707e0 61% 82%,transparent)}
-.rune-reward small {color:var(--bright);font-weight:600}
+#cut-in .inset:before {background:linear-gradient(90deg,transparent 26%,#0000004d 43%,#000000e0 61% 82%,transparent)}
+.rune-reward small {color:var(--completed);font-weight:600}
 #level .icon,#level {color:var(--bright)}
 #byline {color:var(--label)}
 @media(min-width:701px) {
@@ -174,9 +174,7 @@ nav .active:before {
 /* Typing desk. The writing surface stays unpatterned behind the words. */
 #game {
   --frame-size:32px;
-  border-radius:7px;border:1px solid var(--bronze);background:
-    radial-gradient(ellipse at 50% 0%,#38342b44,transparent 68%),
-    linear-gradient(120deg,#171717,var(--panel) 50%,#101010);
+  border-radius:7px;border:1px solid var(--bronze);background:var(--black-fade);
   box-shadow:inset 0 0 28px #00000069,0 10px 32px #00000075;
 }
 #game:before {
@@ -201,10 +199,7 @@ nav .active:before {
 #game[data-tier="0"] #rate {background:var(--ink);box-shadow:inset 0 0 0 1px var(--bronze)}
 #combo i {width:5px;height:5px;background:var(--faint)}
 #game #combo .lit {background:var(--tint)}
-#score-flash {border-radius:4px;background:var(--panel);color:var(--bright);border-color:var(--brass)}
-#quote {color:#c8c7c2}
-#quote .typed {color:#ffeab8}
-#quote .fixed {color:#ffa597}
+#score-flash {border-radius:4px;background:var(--ink);color:var(--special);border-color:var(--brass)}
 #quote .word:has(.current) {color:var(--paper);background:linear-gradient(transparent 12%,#fff5de08 12% 88%,transparent 88%)}
 #quote .current {color:#fffefb;background:#f0c37424}
 #quote .current.wrong {color:#ffafad;background:#762335a6}
@@ -218,7 +213,7 @@ nav .active:before {
 #count,#flow {color:var(--muted)}
 #flow.steady {color:var(--mint)}
 #flow[data-repair]:after {background:#522333;border:1px solid #ff968d;border-bottom-width:3px;color:#fff4df;border-radius:4px}
-#countdown {background:#090909e6;color:var(--bright);text-shadow:0 4px 0 var(--bronze)}
+#countdown {background:#000000e6;color:var(--bright);text-shadow:0 4px 0 var(--bronze)}
 #race {gap:15px}
 #race small {color:var(--gold)}
 #race>div:nth-child(3) .meter>div {background:var(--mint)}
@@ -232,6 +227,9 @@ nav .active:before {
 .actions .subtle:hover,.actions #recap:hover {background:var(--leather);border-color:var(--gold);color:var(--bright)}
 .actions .hint {font-size:15px;line-height:1.35;color:var(--gold);text-wrap:balance}
 .actions .hint .icon {width:20px;height:20px}
+#hint:is([data-symbol=sparkle-duotone],[data-symbol=lightning-fill],[data-symbol=target]) {color:var(--special)}
+#hint[data-symbol=check-circle] {color:var(--completed)}
+#game:has(#flow[data-repair]) + .actions #hint {color:var(--corrected)}
 #notice,#interlude button,#prologue button {
   background:var(--leather);border-radius:5px;border:1px solid var(--brass);box-shadow:var(--rim);color:var(--paper);
 }
@@ -288,7 +286,7 @@ nav .active:before {
 }
 #panel:not(.launch) .modal-head:after {
   content:"";position:absolute;left:0;right:0;height:12px;bottom:-3px;
-  background:url(assets/meridian.svg) center / min(62%,240px) 12px no-repeat,
+  background:url(assets/meridian.svg?v=onyx-2) center / min(62%,240px) 12px no-repeat,
     linear-gradient(90deg,#af945980,transparent 44% 56%,#af945980) center / 100% 1px no-repeat;
 }
 #panel:not(.launch) #panel-title {
@@ -371,9 +369,8 @@ nav .active:before {
 #panel.settings h3 .icon {width:20px;height:20px}
 #panel.settings .game-options>div {gap:18px}
 #panel .game-options .setting {align-items:center}
-#panel .example {background:linear-gradient(115deg,var(--ink),#101010 64%,var(--surface));border-color:var(--bronze)}
-#panel .example span {color:var(--bright)}
-#panel .pref-footer {background:linear-gradient(transparent,var(--panel) 21%);padding-inline:2px}
+#panel .example {background:var(--black-fade);border-color:var(--bronze)}
+#panel .pref-footer {background:linear-gradient(transparent,var(--ink) 21%,var(--wall));padding-inline:2px}
 #panel .effects-note {color:var(--mint)}
 #panel .guide[open] {border-block:1px solid var(--line);padding-block:6px}
 #panel .guide summary {color:var(--gold)}
@@ -493,7 +490,7 @@ nav .active:before {
 #panel .level-row .map-best small {font-size:12px}
 #panel .level-row .map-pts {color:var(--mint)}
 #panel.chronicle .volumes button,#panel.chronicle .leaves button {background-color:var(--ink)}
-#panel.chronicle .folio {border-radius:6px;background:linear-gradient(120deg,var(--surface),var(--panel));border-color:var(--brass)}
+#panel.chronicle .folio {border-radius:6px;background:var(--black-fade);border-color:var(--brass)}
 #panel.chronicle .folio-body p {color:var(--paper)}
 @media(min-width:701px) {
   #panel.levels {width:min(665px,94vw)}
@@ -586,10 +583,10 @@ nav .active:before {
 #panel.heroes .hero-choice kbd {top:20px;left:20px}
 #panel.heroes .hero-card-body>span {color:var(--label)}
 #panel.heroes .hero-card-body strong {letter-spacing:-.025em;color:var(--paper)}
-#panel.heroes .hero-card-body b {font-weight:500}
+#panel.heroes .hero-card-body b {font-weight:500;color:var(--special)}
 #panel.heroes:not(.launch) .modal-head .tool {top:0}
 #panel.heroes:not(.launch) .modal-head {padding-bottom:14px}
-#panel.heroes:not(.launch) .modal-head:after {background:url(assets/meridian.svg) center/240px 12px no-repeat}
+#panel.heroes:not(.launch) .modal-head:after {background:url(assets/meridian.svg?v=onyx-2) center/240px 12px no-repeat}
 #panel.heroes:not(.launch) h2:before,#panel.heroes:not(.launch) h2:after {margin:0}
 #panel.heroes:not(.launch) .roster-tip {margin-top:14px;color:var(--muted)}
 #panel.launch .roster-tip {color:var(--paper);font-size:clamp(14px,1.2vw,18px)}
@@ -599,7 +596,7 @@ nav .active:before {
 #panel.launch .modal-head:after {background:linear-gradient(90deg,transparent,var(--gold))}
 @media(min-width:701px) {
   #panel.heroes .hero-choice:before {
-    background:linear-gradient(180deg,transparent 32%,#00000024 46%,#000000e8 68%,var(--ink) 83%,var(--surface));
+    background:linear-gradient(180deg,transparent 32%,#00000024 46%,#000000e8 68%,var(--ink) 83%,var(--wall));
   }
   #panel.heroes .hero-card-body {padding:0 clamp(18px,2vw,30px) 27px;gap:8px}
   #panel.heroes .hero-card-body strong {font-size:clamp(27px,2.5vw,41px)}
@@ -616,7 +613,7 @@ nav .active:before {
 }
 @media(max-width:700px) {
   #panel.heroes .hero-choice:after {border-image-width:17px}
-  #panel.heroes .hero-choice:before {background:linear-gradient(90deg,transparent 17%,#00000034 25%,var(--panel) 43%,var(--surface))}
+  #panel.heroes .hero-choice:before {background:linear-gradient(90deg,transparent 17%,#00000034 25%,var(--panel) 43%,var(--wall))}
   #panel.heroes .hero-card-body {padding-right:14px}
   #panel.heroes .hero-choice .equipped {inset:auto auto 10px 10px}
   #panel.heroes:not(.launch) .modal-head {padding-inline:0;justify-content:space-between}
@@ -626,7 +623,7 @@ nav .active:before {
   #panel.heroes:not(.launch) .hero-choice .companion {display:none}
 }
 @media(max-height:570px) and (orientation:landscape) {
-  #panel.heroes.launch .hero-choice:before {background:linear-gradient(transparent 38%,#000000e8 78%,var(--surface))}
+  #panel.heroes.launch .hero-choice:before {background:linear-gradient(transparent 38%,#000000e8 78%,var(--wall))}
   #panel.launch .hero-card-body {padding:10px}
   #panel.launch .companion {left:auto;right:7%;bottom:30%;width:32%}
   #panel.launch .hero-choice kbd {top:12px;left:12px}
@@ -634,7 +631,7 @@ nav .active:before {
 
 /* Reading accessibility takes precedence over the decorative materials. */
 body.focus-mode {background:var(--wall)}
-.focus-mode #game {background:var(--panel);box-shadow:none}
+.focus-mode #game {box-shadow:none}
 .focus-mode #game:before,.focus-mode .metrics:after {display:none}
 .contrast #panel[open]:not(.launch),.contrast #game,.contrast header,.contrast #panel .example {
   background:#000000;border:1px solid #ffffff;

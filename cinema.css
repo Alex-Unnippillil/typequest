@@ -12,7 +12,7 @@
 #interlude button .icon {width:1.1em;height:1.1em}
 #interlude .waiting {
   display:flex;align-items:center;justify-content:center;gap:9px;flex-direction:column;
-  height:100%;background:linear-gradient(#090909a6,#0a0a0af2 50%,#000000e0);text-align:center
+  height:100%;background:linear-gradient(#000000a6,#0a0a0af2 50%,#000000f2);text-align:center
 }
 .waiting strong {font:italic 900 clamp(40px,7vw,106px)/1 Outfit,sans-serif;color:var(--gold)}
 .waiting>span {font-weight:600;font-size:clamp(16px,2vw,26px)}
@@ -32,7 +32,7 @@ body.playing .actions #hint {display:inline-flex}
 }
 #entrance:before {
   content:"";position:absolute;inset:0;z-index:-1;rotate:-5deg;
-  background:linear-gradient(90deg,transparent,#131313ba 34%,#0c0c0ce0 50%,#090909ae 66%,transparent);
+  background:linear-gradient(90deg,transparent,#000000ba 34%,#090909e0 50%,#000000ae 66%,transparent);
   clip-path:polygon(0 26%,100% 0,86% 27%,100% 74%,0 100%,15% 80%)
 }
 #entrance b {

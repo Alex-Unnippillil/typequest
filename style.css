@@ -5,11 +5,12 @@
 /* Interface palette. The arena and class colours stay independent. */
 :root {
   color-scheme:dark;
-  --wall:#050505;
-  --ink:#090909;
-  --panel:#121212;
-  --surface:#1e1e1e;
-  --raised:#2a2a2a;
+  --wall:#000000;
+  --ink:#050505;
+  --panel:#0c0c0c;
+  --surface:#161616;
+  --raised:#242424;
+  --black-fade:linear-gradient(145deg,var(--surface),var(--panel) 47%,var(--wall));
   --line:#424240;
   --faint:#72716d;
   --muted:#bcbab5;
@@ -20,6 +21,11 @@
   --brass:#ae8d57;
   --bronze:#756141;
   --mint:#76e1c7;
+  /* Shared by the passage, ability prompts and reading preview. */
+  --untyped:#c5c3bf;
+  --completed:#69e5b5;
+  --special:#ffc154;
+  --corrected:#ffa597;
   --coral:#ff9986;
   --violet:#c6adfc;
   --header:74px;
@@ -59,7 +65,7 @@ nav .active:after{content:"";position:absolute;bottom:0;width:100%;height:3px;ba
 main{position:relative;isolation:isolate;padding:calc(var(--scene)*.635) 0 46px}
 #landscape{position:absolute;z-index:-1;inset:0 0 auto;overflow:hidden;height:var(--scene);pointer-events:none}
 #art{position:absolute;width:100%;height:100%;display:block;will-change:transform}
-#landscape:after{content:"";position:absolute;inset:-1px;background:linear-gradient(180deg,#05050500 36%,#05050512 46%,#0505059c 67%,#050505ea 86%,var(--wall) 99%),radial-gradient(ellipse 35% 36% at 50% 82%,#050505c9,transparent)}
+#landscape:after{content:"";position:absolute;inset:-1px;background:linear-gradient(180deg,#00000000 36%,#00000012 46%,#0000009c 67%,#000000ea 86%,var(--wall) 99%),radial-gradient(ellipse 35% 36% at 50% 82%,#000000c9,transparent)}
 #motes{position:absolute;inset:0;z-index:1}
 #stage{width:min(960px,90%);margin:auto}
 .level-title{text-align:center;margin-bottom:var(--unit);text-shadow:0 2px 8px #000000d6}
@@ -72,7 +78,7 @@ h1{font-size:clamp(38px,3.6vw,60px);margin:7px auto 3px}
 h1 button{line-height:1.08;letter-spacing:-.025em;max-width:100%;text-wrap:balance}
 #byline{color:var(--muted);font-size:16px;letter-spacing:.3px;display:flex;align-items:center;justify-content:center;gap:12px}
 #byline i{height:4px;width:4px;border-radius:50%;background:var(--muted)}
-#game{position:relative;border-radius:18px;border:1px solid var(--line);background:linear-gradient(120deg,var(--surface),var(--panel) 72%);box-shadow:inset 0 1px 0 #ffffff05,0 12px 42px #00000033;--inset:clamp(26px,3.2vw,54px)}
+#game{position:relative;border-radius:18px;border:1px solid var(--line);background:var(--black-fade);box-shadow:inset 0 1px 0 #ffffff05,0 12px 42px #00000033;--inset:clamp(26px,3.2vw,54px)}
 .metrics{display:grid;grid-template-columns:repeat(4,1fr);margin:0 var(--inset);padding:var(--unit) 0;border-bottom:1px solid var(--line)}
 .metrics>span{display:flex;gap:9px;align-items:center;justify-content:center;position:relative;line-height:1.2}
 .metrics>span+span:before{content:"";height:23px;width:1px;background:var(--line);position:absolute;left:0}
@@ -83,12 +89,12 @@ h1 button{line-height:1.08;letter-spacing:-.025em;max-width:100%;text-wrap:balan
 .metrics>span:nth-child(3) .icon{color:var(--coral)}
 .metrics>span:nth-child(4) .icon{color:var(--violet)}
 #type-area{position:relative;cursor:text;padding:calc(var(--unit)*1.32) var(--inset) calc(var(--unit)*1.38);display:flex;align-items:center}
-#quote{font:400 clamp(24px,2.24vw,32px)/1.66 var(--mono);font-variant-ligatures:none;color:var(--muted);width:100%;user-select:none;max-height:5em;overflow:hidden;overflow-wrap:anywhere}
+#quote{font:400 clamp(24px,2.24vw,32px)/1.66 var(--mono);font-variant-ligatures:none;color:var(--untyped);width:100%;user-select:none;max-height:5em;overflow:hidden;overflow-wrap:anywhere}
 #quote.long{font-size:clamp(22px,2vw,28px)}
 .word{display:inline-block;white-space:pre;max-width:100%}
 .letter{position:relative;display:inline-block;white-space:pre}
-.typed{color:var(--bright);animation:hit .23s ease-out}
-.fixed{color:#ffab96}
+.typed{color:var(--completed);animation:hit .23s ease-out}
+.fixed{color:var(--corrected)}
 .current{color:white}
 .current:before{content:"";position:absolute;left:-.055em;top:12%;width:3px;height:76%;border-radius:4px;background:var(--gold);box-shadow:0 0 10px #ffc45870;animation:blink 1.1s ease-in-out infinite}
 .current.space:after{content:"";position:absolute;left:18%;bottom:24%;width:70%;height:3px;border-radius:2px;background:var(--gold)}
@@ -97,7 +103,6 @@ h1 button{line-height:1.08;letter-spacing:-.025em;max-width:100%;text-wrap:balan
 .current.wrong:before{background:#ff6477;box-shadow:0 0 10px #ff647770}
 #capture{position:absolute;bottom:20%;left:10%;height:1px;width:1px;resize:none;opacity:0;pointer-events:none;outline:none;padding:0;border:none;font-size:16px}
 @keyframes blink{50%{opacity:.4}}
-@keyframes hit{0%{color:#ffdc87;text-shadow:0 0 12px #ffbf4b;transform:translateY(-2px) scale(1.07)}100%{transform:none}}
 .track{margin:0 var(--inset) var(--unit);display:flex;align-items:center;gap:20px}
 .meter{background:var(--line);height:6px;border-radius:20px;flex:1}
 .meter>div{position:relative;border-radius:20px;background:linear-gradient(90deg,#f99e52,var(--gold));height:100%;width:0;transition:width .1s ease-out}
@@ -117,7 +122,7 @@ kbd{font:12px var(--mono);padding:3px 6px;border-radius:5px;color:var(--muted);b
 @keyframes enter{from{opacity:0;translate:0 6px}}
 
 /* Score sheets, campaign and room controls */
-dialog{width:min(506px,94vw);margin:auto;border:1px solid var(--line);background:linear-gradient(145deg,var(--surface),var(--panel));padding:30px;color:var(--paper);border-radius:22px;box-shadow:0 32px 120px #000000aa;max-height:90svh;overscroll-behavior:contain;scrollbar-color:var(--faint) transparent;scrollbar-width:thin}
+dialog{width:min(506px,94vw);margin:auto;border:1px solid var(--line);background:var(--black-fade);padding:30px;color:var(--paper);border-radius:22px;box-shadow:0 32px 120px #000000aa;max-height:90svh;overscroll-behavior:contain;scrollbar-color:var(--faint) transparent;scrollbar-width:thin}
 dialog[open]{animation:enter .2s ease}
 dialog::backdrop{background:#000000b8;backdrop-filter:blur(6px)}
 body:has(dialog[open]){overflow:hidden}
@@ -195,7 +200,7 @@ select,.invite input{display:block;background:var(--ink);border:1px solid var(--
 #quote .letter{vertical-align:top}
 #game:has(#race:not([hidden]))+.actions .hint{grid-column:2}
 body:has(#race:not([hidden])) main{padding-top:calc(var(--scene)*.49)}
-body:has(#race:not([hidden])) #landscape:after{background:linear-gradient(transparent 28%,#050505c4 54%,var(--wall) 89%)}
+body:has(#race:not([hidden])) #landscape:after{background:linear-gradient(transparent 28%,#000000c4 54%,var(--wall) 89%)}
 @media (min-width:1000px){
   :root{--scene:clamp(320px,min(34vw,calc(80svh - 270px)),790px);--unit:clamp(16px,2.5vh,34px)}
   #stage{width:clamp(960px,66vw,1180px)}
@@ -294,7 +299,7 @@ body:has(#race:not([hidden])) #landscape:after{background:linear-gradient(transp
 @media(max-height:570px) and (orientation:landscape){
   :root{--header:48px;--unit:10px;--scene:140px}
   main,body:has(#race:not([hidden])) main{padding-top:28px}
-  #landscape:after{background:linear-gradient(#05050588,var(--wall))}
+  #landscape:after{background:linear-gradient(#00000088,var(--wall))}
   #stage{width:95%}
   .level-title{margin-bottom:12px}
   h1{font-size:30px}
@@ -317,11 +322,14 @@ body:has(#race:not([hidden])) #landscape:after{background:linear-gradient(transp
 .results blockquote{font:17px/1.5 var(--mono);color:var(--paper)}
 
 /* Chapter map and key feedback */
-#landscape{background:linear-gradient(var(--surface),var(--raised),var(--wall))}
+#landscape{background:var(--black-fade)}
 #game{transition:box-shadow .28s,border-color .28s}
 #flare{opacity:0;position:absolute;width:14px;height:14px;right:-7px;top:-4px;border:1px solid #ffe892;border-radius:50%;box-shadow:0 0 7px #ffc04d}
 .spark:nth-child(3n){width:7px;height:7px;clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%)}
-@keyframes hit{0%{color:white;text-shadow:0 0 8px #ffcd63,0 0 16px #ffb133;transform:translateY(-2px) scale(1.1)}40%{color:#ffd574}100%{transform:none}}
+@keyframes hit{
+  from{text-shadow:0 0 8px currentColor,0 0 16px currentColor;transform:translateY(-2px) scale(1.1)}
+  to{text-shadow:0 0 0 transparent;transform:none}
+}
 @keyframes sparkle{0%{opacity:0;transform:scale(.4) rotate(-24deg)}65%{transform:scale(1.16)}100%{transform:none;opacity:1}}
 .awards .stars .icon{animation:sparkle .34s .08s both}
 .awards .stars .icon:nth-child(2){animation-delay:.18s}

@@ -5,7 +5,6 @@ import { worldName } from './scenery.js';
 
 export const chapterNames = ['First light','The open road','Voices of freedom','Beyond the horizon',
   'The turning tide','Ancient echoes','Across the seas','A new dawn'];
-const tints = ['#ff7961','#53e5cb','#6cafff','#6fe186','#ce86ff','#ffa04c','#48dcff','#ffaccf'];
 const icon = name => '<svg aria-hidden="true" class="icon"><use href="./assets/icons.svg#'+name+'"></use></svg>';
 const pad = n => String(n).padStart(2,'0');
 
@@ -21,7 +20,7 @@ export function openChronicle(show,panel,profile,level) {
   });
   const shelf = books.map(({title,read},b)=>
     '<button role="tab" id="volume-'+b+'" aria-controls="chapter-view" title="'+title+
-    '" aria-label="Chapter '+(b+1)+', '+title+', '+read+' of 8 pages" style="--cover:'+b%4*100/3+'% '+Math.floor(b/4)*100+'%;--glow:'+tints[b]+'">'+
+    '" aria-label="Chapter '+(b+1)+', '+title+', '+read+' of 8 pages" style="--cover:'+b%4*100/3+'% '+Math.floor(b/4)*100+'%">'+
     '<span class="binding"></span><span class="numeral">'+['I','II','III','IV','V','VI','VII','VIII'][b]+'</span>'+
     (read===8 ? icon('check-circle-fill') : '')+'</button>').join('');
   const leaves = books[0].pages.map(n=>
@@ -92,7 +91,6 @@ export function openChronicle(show,panel,profile,level) {
     const view=find('#chapter-view');
     view.setAttribute('aria-labelledby',volumes[b].id);
     view.style.setProperty('--cover',volumes[b].style.getPropertyValue('--cover'));
-    view.style.setProperty('--glow',tints[b]);
     select(volumes,b);
     find('.volume-title h3').textContent=(b+1)+' · '+title;
     find('.volume-title span').textContent=(read===8 ? 'Complete' : read+'/8 pages')+' · '+arts+'/8 Stage Arts';
