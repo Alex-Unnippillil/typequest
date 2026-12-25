@@ -4,7 +4,7 @@ import { loadProfile, saveProfile, record, dailyQuest, resumeCampaign } from './
 import { playSound, setSound } from './sounds.js';
 import { createBackdrop } from './backdrop.js';
 import { createScenery, worldName } from './scenery.js';
-import { createBattleView, encounters } from './encounters.js?v=hero-1';
+import { createBattleView, encounters } from './encounters.js';
 import { sprites } from './frames.js';
 import { Match } from './matches.js';
 import { warmStage } from './preload.js';
@@ -14,7 +14,7 @@ import { createInterlude } from './interlude.js';
 import { heroes, heroFor, chargeFor } from './heroes.js';
 import { createPlayer } from './player.js';
 import { warmPoses } from './poses.js';
-import { createRuneView } from './rune-view.js?v=hero-1';
+import { createRuneView } from './rune-view.js';
 import { createSurge, streakTier } from './surge.js';
 import { Rhythm, flowAt } from './rhythm.js';
 import { BattleScore } from './score.js';
@@ -22,7 +22,7 @@ import { StageArt } from './stage-arts.js';
 import { battleReport, chapterBook, createScoreView, number, stageCard } from './score-view.js';
 import { storyAt } from './chronicle.js';
 import { openChronicle, chapterNames } from './library-view.js';
-import { preferences, reflectPreferences, wireSearch } from './controls.js?v=hero-1';
+import { preferences, reflectPreferences, wireSearch } from './controls.js';
 
 const $ = selector => document.querySelector(selector);
 const profile = loadProfile();
@@ -31,10 +31,15 @@ const panel = $('#panel');
 const input = $('#capture');
 const quote = $('#quote');
 const touch = matchMedia('(pointer:coarse)').matches;
+// Some phone keyboards emit no deletion event for an empty textarea.
+// Leave one invisible, disposable character behind the native caret.
+const inputAnchor = touch ? '\u200b' : '';
 const prefersStill = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = () => profile.motion && !prefersStill.matches && !profile.focus;
 const scoreView = createScoreView(motion);
 let rhythm, score, stageArt;
+// One small snapshot per accepted position. No raw input is retained.
+const checkpoints = [];
 const pad = value => String(value).padStart(2, '0');
 const icon = name => '<svg class="icon" aria-hidden="true"><use href="./assets/icons.svg#' + name + '"></use></svg>';
 const button = (action, label, symbol, style = '') =>
@@ -265,7 +270,7 @@ function bestPace() {
 }
 function normalHint() {
   if (state === 'done') return;
-  if (run.misses.has(run.correct)) return correctHint();
+  if (run.wrong) return correctHint();
   if (run.start === null && quest?.pace) hint('Beat ' + quest.pace + ' WPM · ' + (touch ? 'Tap to start' : 'Start typing'), 'flag-banner');
   else if (run.start === null && bestPace()) hint((touch ? 'Tap to race' : 'Race') + ' your best · ' + bestPace() + ' WPM','flag-banner');
   else if (run.start === null) {
@@ -356,7 +361,7 @@ function reflow() {
   revealCaret();
 }
 function heroStyle(hero) {
-  return '--fire:' + hero.deep + ';--portrait:' +
+  return '--tint:' + hero.color + ';--fire:' + hero.deep + ';--portrait:' +
     (heroes.indexOf(hero)*50) + '%';
 }
 function heroMenu() {
@@ -414,7 +419,7 @@ function equip(id, instant = false) {
 }
 function setHero(hero) {
   player.equip(hero.id,!!profile.hero);
-  document.body.dataset.activeHero = hero.id;
+  document.body.style.setProperty('--tint',hero.color);
   document.body.style.setProperty('--fire',hero.deep);
   document.body.style.setProperty('--portrait',heroes.indexOf(hero)*50 + '%');
   $('#heroes').title = hero.name + ' · Change hero';
@@ -490,6 +495,7 @@ function begin(i, start = null, challenge = null, recap = null) {
     saveProfile(profile);
   }
   run = new Run(match ? match.text : q().text, start);
+  checkpoints.length = 0;
   rhythm = new Rhythm();
   score = new BattleScore();
   const section = match?.mode==='coop' && match.players.length>1;
@@ -521,7 +527,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   $('#restart').hidden = !!match && !match.host;
   $('#restart').innerHTML = match ? icon('users') + 'Lobby' : icon('arrow-clockwise') + 'Restart <kbd>Esc</kbd>';
   $('#hint').disabled = false;
-  input.value = '';
+  input.value = inputAnchor;
   drawText();
   runes.begin(level,run,section,letters);
   if (match) {
@@ -588,7 +594,7 @@ function refresh() {
 function celebrate() {
   if (!motion()) return;
   const {deep,color} = player.hero;
-  const palette = [deep,color,'#fff7df','#ffc458'];
+  const palette = [deep,color,'#fff7df',color];
   for (let i=0;i<38;i++) {
     const star = document.createElement('i');
     star.className = 'spark';
@@ -599,6 +605,49 @@ function celebrate() {
       {duration:900,easing:'ease-out'}).onfinish = () => star.remove();
   }
 }
+function backspace() {
+  if (state!=='typing' || panel.open || cinema.active || opening.active || match?.mine) return;
+  const action = run.backspace();
+  if (!action) return;
+  clearTimeout(readTimer);
+  delete $('#flow').dataset.repair;
+  const el = letters[run.correct];
+  el.classList.remove('wrong');
+  if (action==='undo') {
+    const prior = checkpoints.pop();
+    Object.assign(score,prior.score);
+    Object.assign(stageArt,prior.art);
+    if (!run.streak) score.multiplier = 1;
+    rhythm.reset();
+    rhythm.best = prior.best;
+    reflectFlow();
+    letters[run.correct+1].classList.remove('current');
+    el.classList.remove('typed','fixed');
+    el.classList.add('current');
+    $('#count').setAttribute('aria-valuenow',run.correct);
+    pulseAnimation?.cancel();
+    pulseCharge?.cancel();
+    surge.reset();
+    runes.rewind(run.correct);
+    battle.rewind(run,match);
+    scoreView.reflect(score,null);
+    // Restore the meter value at a charge boundary without casting again.
+    const lastKey = run.streak && (run.text[run.correct-1]===' ' ? 'space' : 'key');
+    const charge = chargeFor(player.hero.id,run,lastKey);
+    showCharge({...charge,special:false});
+    reflectStreak(run.streak);
+    refresh();
+    if (match) {
+      paintRace(false);
+      match.update(run.metrics(performance.now()));
+    }
+  }
+  normalHint();
+  revealCaret();
+  update($('#feedback'),(action==='clear' ? 'Mistake cleared. ' : 'Deleted. ')+
+    'Next, '+keyName(run.text[run.correct])+'. '+run.correct+' of '+run.text.length+'.');
+}
+
 function press(key) {
   if (opening.active) {
     opening.stop();
@@ -627,6 +676,9 @@ function press(key) {
   clearTimeout(readTimer);
   // Read the old position before any class or text changes. Scroll only
   // when a new word can be on a different line.
+  if (result !== 'miss') {
+    checkpoints.push({score:{...score},art:{...stageArt},best:rhythm.best});
+  }
   const milestone = result !== 'miss' && run.streak % 10 === 0;
   const charge = chargeFor(player.hero.id,run,result);
   const beat = rhythm.hit(now,result==='miss');
@@ -638,7 +690,7 @@ function press(key) {
   if (motion() && profile.particles) {
     const page = measure();
     const box = page.boxes[index];
-    surge.hit({now, hero:player.hero.id, streak:run.streak, magic:encounters[level],
+    surge.hit({now, hero:player.hero.id, streak:run.streak, ignition:!!award?.ignition,
       x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
       final:run.end!==null, special:special || artHit, overdrive, rhythm:beat, space:result==='space', intensity:profile.intensity});
   }
@@ -668,7 +720,9 @@ function press(key) {
     }
     const fixed = run.misses.has(index);
     if (fixed) delete $('#flow').dataset.repair;
-    el.className = 'letter typed' + (fixed ? ' fixed' : '');
+    el.classList.remove('current','wrong');
+    el.classList.add('typed');
+    if (fixed) el.classList.add('fixed');
     letters[run.correct]?.classList.add('current');
     $('#count').setAttribute('aria-valuenow',run.correct);
     if (score.art && artHit) update($('#feedback'),stageArt.name+' activated. 500 bonus points.');
@@ -1134,7 +1188,7 @@ panel.addEventListener('change', event => {
   reflectPreferences(panel,profile,prefersStill.matches);
   saveProfile(profile);
   if (pref === 'sound') playSound('key');
-  if (pref === 'exact' && run.misses.has(run.correct)) correctHint();
+  if (pref === 'exact' && run.wrong) correctHint();
 });
 function keyName(key) {
   const punctuation = { '.':'period', ',':'comma', ':':'colon', ';':'semicolon', '?':'question mark',
@@ -1244,7 +1298,17 @@ window.addEventListener('keydown',event => {
       if (document.activeElement !== input && !touch) focusGame();
       press(event.key);
     }
-  } else if (event.key === 'Backspace' && event.target === input) event.preventDefault();
+  } else if (event.key === 'Backspace') {
+    event.preventDefault();
+    backspace();
+  }
+});
+// Touch keyboards can send a delete without keydown. Cancel the native
+// edit when possible, otherwise let the input event handle it once.
+input.addEventListener('beforeinput',e=>{
+  if (e.inputType!=='deleteContentBackward' || composing || e.isComposing || !e.cancelable) return;
+  e.preventDefault();
+  backspace();
 });
 input.addEventListener('paste',e => e.preventDefault());
 input.addEventListener('drop',e => e.preventDefault());
@@ -1252,7 +1316,7 @@ input.addEventListener('drop',e => e.preventDefault());
 // deliver it before. Consume a commit once, ignore drafts and bulk inserts.
 let composing = false, committed = null;
 function commitLetter(data) {
-  input.value = '';
+  input.value = inputAnchor;
   if (data?.length === 1) press(data.replace(/[‘’]/g,"'").replace(/[”“]/g,'"').replace(/[—–]/g,'-'));
 }
 input.addEventListener('compositionstart',()=>{composing=true;committed=null;});
@@ -1264,9 +1328,14 @@ input.addEventListener('compositionend',e=>{
 });
 input.addEventListener('input',e => {
   if (composing || e.isComposing) return;
-  const data = e.data ?? input.value;
+  if (e.inputType==='deleteContentBackward') {
+    input.value=inputAnchor;
+    backspace();
+    return;
+  }
+  const data = e.data ?? input.value.replace(inputAnchor,'');
   if (data===committed || /paste|drop|replacement|delete/i.test(e.inputType)) {
-    input.value='';
+    input.value=inputAnchor;
     return;
   }
   commitLetter(data);

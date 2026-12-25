@@ -124,7 +124,7 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
       bar.setAttribute('aria-valuenow',next.hp);
       hp.textContent = next.hp + ' / ' + next.max;
     }
-    if (!before || phaseUp || next.defeated !== before.defeated) {
+    if (!before || next.phase !== before.phase || next.defeated !== before.defeated) {
       phase.textContent = next.defeated ? '✓' : numeral[next.phase];
       stage.dataset.phase = next.defeated ? 'clear' : next.phase;
       bar.setAttribute('aria-label', current.title + ' · ' + (next.defeated ? 'Boss defeated' : 'Phase ' + (next.phase+1)));
@@ -187,6 +187,17 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
     return duel;
   }
 
+  function rewind(run,match) {
+    // Retract an unfinished exchange without accepting a phantom attack.
+    cancel();
+    clearTimeout(hideLabel);
+    flashEffect?.cancel();
+    message.hidden = true;
+    furyUntil = -Infinity;
+    backdrop.reset();
+    update(run,match);
+  }
+
   function begin(index,run,match) {
     cancel();
     current = encounters[index];
@@ -227,5 +238,5 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
     stopStudy=showStudy(panel,current,player.hero,motion,fullEffects,particles);
   }
   document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopExchange(); });
-  return { begin, update, guide, cancel, preview };
+  return { begin, update, rewind, guide, cancel, preview };
 }

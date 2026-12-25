@@ -73,11 +73,7 @@
   #panel .roster-tip {font-size:13px;margin:16px 0 0}
 }
 
-/* Cards preview their own accent. The equipped hero sets the same
-   accent on the whole interface, independently of the arena lighting. */
-body[data-active-hero=ranger],.hero-choice[data-hero=ranger] {--tint:#62ec8a}
-body[data-active-hero=arcanist],.hero-choice[data-hero=arcanist] {--tint:#d2a2ff}
-body[data-active-hero=vanguard],.hero-choice[data-hero=vanguard] {--tint:#ff6464}
+/* Hero cards and the equipped hero share the combat palette from heroes.js. */
 body,.hero-choice {--special:var(--tint,var(--gold))}
 body.contrast,.contrast .hero-choice {--special:color-mix(in srgb,var(--tint) 76%,white)}
 

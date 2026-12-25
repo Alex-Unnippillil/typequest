@@ -34,9 +34,9 @@ export function createScoreView(motion) {
     total.textContent=number(score.total);
     const next=score.multiplier+'×';
     if (rate.textContent!==next) rate.textContent=next;
-    if (hit?.art) {
-      plate.classList.add('claimed');
-      id('art-reward').textContent='✓ +'+points.art;
+    if (hit?.art || !hit) {
+      plate.classList.toggle('claimed',!!score.art);
+      id('art-reward').textContent=(score.art ? '✓ +' : '+')+points.art;
     }
     if (!hit || !motion()) return reset();
     if (!hit.ignition && !hit.cast && !hit.art && !hit.promoted) return;

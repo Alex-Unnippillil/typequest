@@ -9,27 +9,51 @@ export class Run {
     this.streak = 0;
     this.longest = 0;
     this.misses = new Set();
+    this.wrong = false;
+    this.erased = 0;
+    this.peaks = [];
   }
   press(key, now, exact = false) {
     if (this.end !== null || key.length !== 1 || (this.start !== null && now < this.start)) return;
     this.start ??= now;
     const target = this.text[this.correct];
     if (key !== target && (exact || key.toLowerCase() !== target.toLowerCase())) {
+      this.wrong = true;
       this.misses.add(this.correct);
       this.errors++;
       this.streak = 0;
       return 'miss';
     }
+    this.wrong = false;
+    this.peaks.push(this.longest);
+    // Replaying past a recorded mistake cannot turn it into a clean streak.
+    if (this.misses.has(this.correct)) this.streak = 0;
     this.correct++;
     this.longest = Math.max(this.longest, ++this.streak);
     if (this.correct === this.text.length) this.end = now;
     return key === ' ' ? 'space' : 'key';
+  }
+  // Mistakes block the caret. Dismiss that feedback first, without
+  // forgiving the accuracy penalty or moving over an accepted character.
+  backspace() {
+    if (this.end !== null) return;
+    if (this.wrong) {
+      this.wrong = false;
+      return 'clear';
+    }
+    if (!this.correct) return;
+    this.correct--;
+    this.erased++;
+    this.longest = this.peaks.pop();
+    this.streak = Math.max(0,this.streak-1);
+    return 'undo';
   }
   metrics(now) {
     const {correct, errors, streak, longest} = this;
     const elapsed = this.start === null ? 0 : Math.max(0, (this.end ?? now) - this.start);
     return {
       correct, errors, streak, longest, elapsed,
+      ...(this.erased ? { erased:this.erased } : {}),
       wpm: elapsed >= 500 ? Math.round(correct * 12000 / elapsed) : 0,
       accuracy: errors ? Math.floor(100 * correct / (correct + errors)) : 100,
     };

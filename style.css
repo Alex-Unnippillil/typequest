@@ -325,10 +325,10 @@ body:has(#race:not([hidden])) #landscape:after{background:linear-gradient(transp
 /* Chapter map and key feedback */
 #landscape{background:var(--black-fade)}
 #game{transition:box-shadow .28s,border-color .28s}
-#flare{opacity:0;position:absolute;width:14px;height:14px;right:-7px;top:-4px;border:1px solid #ffe892;border-radius:50%;box-shadow:0 0 7px #ffc04d}
+#flare{opacity:0;position:absolute;width:14px;height:14px;right:-7px;top:-4px;border:1px solid var(--tint);border-radius:50%;box-shadow:0 0 7px var(--fire)}
 .spark:nth-child(3n){width:7px;height:7px;clip-path:polygon(50% 0,62% 36%,100% 50%,62% 64%,50% 100%,38% 64%,0 50%,38% 36%)}
 @keyframes hit{
-  from{text-shadow:0 0 8px currentColor,0 0 16px currentColor;transform:translateY(-2px) scale(1.1)}
+  from{text-shadow:0 0 8px currentColor,0 0 16px var(--tint);transform:translateY(-2px) scale(1.1)}
   to{text-shadow:0 0 0 transparent;transform:none}
 }
 @keyframes sparkle{0%{opacity:0;transform:scale(.4) rotate(-24deg)}65%{transform:scale(1.16)}100%{transform:none;opacity:1}}

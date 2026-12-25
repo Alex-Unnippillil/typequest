@@ -99,19 +99,31 @@ export class RuneChain {
     this.targets = runeTargets(index,text,section);
     this.earned = 0;
     this.next = 0;
+    this.results = [];
   }
 
   // The run owns mistakes, even when the player switches heroes or
-  // repairs a word. Resolve only the first pass over a target's last key.
+  // repairs a word. Only the last key of a target can change its result.
   update(run) {
     const target = this.targets[this.next];
     if (!target || run.correct !== target.end) return;
     this.next++;
     for (let i=target.start; i<target.end; i++) {
-      if (run.misses.has(i)) return false;
+      if (run.misses.has(i)) {
+        this.results.push(false);
+        return false;
+      }
     }
+    this.results.push(true);
     this.earned++;
     return true;
+  }
+
+  rewind(correct) {
+    while (this.next && this.targets[this.next-1].end > correct) {
+      this.next--;
+      if (this.results.pop()) this.earned--;
+    }
   }
 
   get overdrive() { return this.earned > 0 && this.earned === this.targets.length; }

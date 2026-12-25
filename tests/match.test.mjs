@@ -326,3 +326,31 @@ test('aggregate points are optional, bounded and shared only on completion', asy
     assert.equal(client.players[0].score.points,undefined);
   }
 });
+
+for (const mode of ['coop','versus']) {
+  test(mode+' relays deletions, rejects stale updates and locks completed seats',async t=>{
+    const {host,join}=await open(t,{mode});
+    const a=await join('Kai'), b=await join('Cam');
+    await until(()=>b.players.length===3);
+    host.start();
+    const party=[host,a,b];
+    await allIn(party,'playing');
+    a.update(score(5,1200));
+    await until(()=>party.every(m=>m.players[1].score?.correct===5));
+    a.update({...score(3,1350),erased:2});
+    await until(()=>party.every(m=>m.players[1].score?.correct===3));
+    // No deletion count, an old count or an impossible jump cannot roll
+    // progress backwards, even with a newer clock.
+    for (const extra of [{},{erased:1},{erased:3},{erased:-1}]) {
+      host.score(a.players[1].id,{...score(1,1400),...extra});
+      assert.equal(host.players[1].score.correct,3);
+    }
+    a.update({...score(a.text.length),erased:2});
+    await until(()=>party.every(m=>m.players[1].score?.correct===a.text.length));
+    host.score(a.players[1].id,{...score(a.text.length-1,7000),erased:3});
+    assert.equal(host.players[1].score.correct,a.text.length);
+    host.update(score(host.text.length));
+    b.update(score(b.text.length));
+    await allIn(party,'done');
+  });
+}

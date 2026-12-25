@@ -50,7 +50,7 @@ async function check(browser, width, height) {
   await page.keyboard.type(text.slice(0,3));
   const ivory = 'rgb(255, 234, 184)', won = 'rgb(105, 229, 181)';
   const accents = {arcanist:'rgb(210, 162, 255)', ranger:'rgb(98, 236, 138)', vanguard:'rgb(255, 100, 100)'};
-  const target = '#quote .rune-key:not(.current)';
+  const target = '#quote .rune-key:not(.typed,.current)';
   const equip = async hero=>{
     await open('#heroes');
     for(const [id,accent] of Object.entries(accents)) {

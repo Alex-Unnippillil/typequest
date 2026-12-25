@@ -54,3 +54,34 @@ test('all lobby sizes reconstruct every quote in the original order', () => {
     }
   }
 });
+
+test('Backspace clears a blocked key first, retains accuracy costs, and never unlocks a finish',()=>{
+  const run = new Run('A b.');
+  assert.equal(run.backspace(),undefined);
+  assert.equal(run.start,null);
+  run.press('A',250);
+  run.press('x',300);
+  assert.equal(run.backspace(),'clear');
+  assert.equal(run.wrong,false);
+  assert.equal(run.correct,1);
+  assert.equal(run.streak,0);
+  assert.equal(run.backspace(),'undo');
+  assert.equal(run.correct,0);
+  assert.equal(run.longest,0);
+  assert.equal(run.backspace(),undefined);
+  for(const [i,key] of [...run.text].entries()) run.press(key,400+i*100);
+  assert.equal(run.backspace(),undefined);
+  assert.deepEqual(run.metrics(1000),{
+    correct:4,errors:1,streak:3,longest:3,erased:1,elapsed:450,wpm:0,accuracy:80,
+  });
+  assert.deepEqual([...run.misses],[1]);
+});
+
+test('multiple deletions restore the earlier longest streak and keep the running clock',()=>{
+  const run = new Run('abcdefghij');
+  for(const [i,key] of [...'abc#defgh'].entries()) run.press(key,i*100);
+  assert.equal(run.longest,5);
+  for(let i=0;i<3;i++) assert.equal(run.backspace(),'undo');
+  assert.deepEqual(run.metrics(1200),{correct:5,errors:1,streak:2,longest:3,erased:3,
+    elapsed:1200,wpm:50,accuracy:83});
+});

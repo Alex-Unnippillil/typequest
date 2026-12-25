@@ -70,3 +70,36 @@ test('bonus XP banks only on completion, best rune count survives replay and co-
   assert.equal(p.best[1],undefined);
   assert.equal(p.xp,3*base+30);
 });
+
+test('undoing the activation key disarms Overdrive and correctly re-awards each rune once',()=>{
+  for(const [index,{text}] of quotes.entries()) {
+    const run=new Run(text);
+    const chain=new RuneChain(index,text);
+    for(const {end} of chain.targets) {
+      while (run.correct<end) {
+        run.press(text[run.correct],run.correct);
+        chain.update(run);
+      }
+      const bonus=chain.bonus;
+      run.backspace();
+      chain.rewind(run.correct);
+      assert.equal(chain.bonus,bonus-5);
+      assert.equal(chain.overdrive,false);
+      run.press(text[run.correct],end);
+      assert.equal(chain.update(run),true);
+      assert.equal(chain.bonus,bonus);
+    }
+    assert.equal(chain.overdrive,true);
+    run.backspace();
+    chain.rewind(run.correct);
+    run.press('#',text.length);
+    run.backspace();
+    run.press(text[run.correct],text.length+1);
+    assert.equal(chain.update(run),false);
+    assert.equal(chain.overdrive,false);
+    assert.equal(chain.bonus,10);
+    chain.rewind(0);
+    assert.equal(chain.bonus,0);
+    assert.equal(chain.next,0);
+  }
+});

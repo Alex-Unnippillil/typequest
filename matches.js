@@ -34,11 +34,18 @@ function readRoster(data, self, limit) {
 function readScore(data, limit, previous) {
   if (!data || previous?.correct === limit) return;
   const { correct, wpm, accuracy, elapsed, longest = 0, streak = 0, errors = 0 } = data;
-  if (!integer(correct, previous?.correct ?? 0, limit) || !integer(wpm, 0, 10000) ||
+  // Only an increased deletion count can move a live seat backwards.
+  // The counter is cumulative since intermediate updates can be coalesced.
+  const erased = data.erased ?? 0;
+  const prior = previous?.erased ?? 0;
+  if (!integer(erased,prior,1_000_000)) return;
+  const floor = Math.max(0,(previous?.correct ?? 0) - (erased-prior));
+  if (!integer(correct, floor, limit) || !integer(wpm, 0, 10000) ||
       !integer(accuracy, 0, 100) || !Number.isFinite(elapsed) || elapsed < (previous?.elapsed ?? 0) ||
       elapsed > 86_400_000 || !integer(errors, 0, 1_000_000) ||
       !integer(longest, 0, correct) || !integer(streak, 0, longest)) return;
   const clean = { correct, wpm, accuracy, elapsed, longest, streak, errors };
+  if (erased) clean.erased = erased;
   // Optional on v3 peers. Only compare points at the finish, never use
   // them for damage or to determine the winner of a typing race.
   if (correct === limit && integer(data.points,0,limit*600+1500)) clean.points=data.points;

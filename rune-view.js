@@ -27,6 +27,7 @@ export function createRuneView(player, scenesOn) {
 
   function attune() {
     power.classList.toggle('charged',chain.overdrive);
+    get('game').toggleAttribute('data-overdrive',chain.overdrive);
     player.charge(chain.overdrive);
   }
 
@@ -88,5 +89,16 @@ export function createRuneView(player, scenesOn) {
     return captured;
   }
 
-  return {begin,clear,prepare,attune,update,get chain(){return chain;}};
+  function rewind(correct) {
+    clear();
+    const before = chain.next;
+    chain.rewind(correct);
+    for (let i=chain.next; i<before; i++) {
+      delete marks[i].slot.dataset.result;
+      delete marks[i].box.dataset.result;
+    }
+    attune();
+  }
+
+  return {begin,clear,prepare,attune,update,rewind,get chain(){return chain;}};
 }

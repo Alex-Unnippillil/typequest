@@ -46,7 +46,7 @@ Completed letters turn ivory. A corrected letter turns coral and keeps a dotted 
 
 Each passage has three underlined rune words, marked by diamonds on the progress bar. Type a marked word without a mistake to collect its rune, cast your hero’s special attack and earn **5 bonus XP**. The first rune triggers a short close-up above the passage. Keep typing through it. An error outside the marked word still breaks your streak but leaves the rune intact.
 
-Collect all three in one run to activate **Overdrive**. Activation awards **1,000 points**. A ring lights up at your feet and each remaining strike fires two projectiles for double key points. You still deal one damage per correct character. Neither changing heroes nor turning off cutscenes changes these rewards. A missed rune can be retried on the next run.
+Collect all three in one run to activate **Overdrive**. Activation awards **1,000 points**. A ring lights up at your feet and each remaining strike fires two projectiles for double key points. Ranger sends up green arrows, Arcanist spins purple stars and Vanguard summons red swords. Each hero’s attacks, keystroke particles and Overdrive share that palette. You still deal one damage per correct character. Neither changing heroes nor turning off cutscenes changes these rewards. A missed rune can be retried on the next run.
 
 **Level map** shows your best rune count from a single run on each passage. **Stats** adds those bests toward a collection of 192 runes. In a split co-op passage each seat has one personal rune, worth 5 XP and a local Overdrive. Co-op preserves your full-passage records.
 
@@ -78,9 +78,11 @@ When **Reflect** appears, type the next three passage keys correctly before the 
 
 Select the author’s name to see the fighting style. Choose **Fury**, **Idle**, **Attack**, **Damage** or **Defeat** to preview that animation without recording a mistake. With reduced motion, each choice shows a still pose. Press **Enter** or **Escape** to skip the victory shot after the last key.
 
+Regular attacks rotate through three motions per hero. Watch for Vanguard’s rising cut and diving thrust, Arcanist’s lifted stars and spiraling meteors, and Ranger’s backstep and split shot. Each hero also has three special attack paths.
+
 The Vanguard braces and ripostes, the Arcanist raises a ward and reverses her staff, and the Ranger slips back for a low countershot. Select the author’s name to learn the opponent’s moves. Newton bends a spectrum through a prism, Lovelace weaves a trap with punched cards and a king protea blooms in the final battle.
 
-Correct keys send waves across the scenery. Faster typing moves them faster. Watch for rain tilting, lanterns lifting and distant flocks changing course as each wave passes. A mistake sends a pink wave back toward your hero. Recover with the right key to launch a forked mint trail.
+Correct keys send waves across the scenery. Faster typing moves them faster. Watch for rain tilting, lanterns lifting and distant flocks changing course as each wave passes. A mistake sends a pink wave back toward your hero. Recover with the right key to launch a forked trail in your hero’s color.
 
 The 64 stages pair a landscape with a new illustrated island, a still boss portrait, a stage spell, a counter and a Fury special. Select the author's name during a solo run to see the spells and the historical source. In Newton’s hall, orbits and a prism trace the battle. On the lunar surface, a leap meets a meteor shower. Open **Level map** to preview the opponents. In **Multiplayer**, the host can pick any of the 64 passages.
 
@@ -96,7 +98,7 @@ Five passages credit a text, gathering, organization or mission. Their bosses ar
 
 ## Play
 
-Start typing the first passage. On a phone, tap the text to open the keyboard. Each correct key lights up a letter, adds XP, launches a spell and stirs the weather. A missed key breaks your shield and resets your streak. Type the highlighted character to recover. You can leave Backspace alone.
+Start typing the first passage. On a phone, tap the text to open the keyboard. Each correct key lights up a letter, adds XP, launches a spell and stirs the weather. A missed key breaks your shield and resets your streak. Type the highlighted character to recover. You can also clear a wrong key with Backspace.
 
 - **Campaign** unlocks the next passage on completion and takes you straight to the next boss. Collect 24 stars per chapter. A violet flag on replays tracks your best pace.
 - **Daily quest** is in the level map and leaderboard. Everyone gets the same passage at midnight UTC. Earn 100 extra XP for the first daily clear and build a streak on consecutive days.
@@ -111,6 +113,7 @@ Open **Settings** for a live text preview, three passage sizes, high contrast an
 
 | Control | Action |
 | --- | --- |
+| **Backspace** | Clear the current mistake or undo one typed character. HP, progress, points, runes and Overdrive follow the remaining text. Undoing a character breaks Flow. Misses still count and the clock keeps running. A finished passage is locked. |
 | **F2** or the Focus button | Hide the arena and pause visual effects. Switch back without losing your place. |
 | **Ctrl + comma** | Open Settings during solo play. |
 | **Enter** in the typing field | Ask your screen reader for the remaining word, next key and position. The first request leaves the timer at zero. |
@@ -227,6 +230,8 @@ The client uses addressable event kind `39127` with the original game-specific `
 Run `npm test` for the typing, campaign, record, server and match tests. Run `npm start` to test locally. All imports and assets are relative so GitHub Pages can serve this project under `/typequest/`.
 
 For an optional browser check, install Playwright locally with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. With the local server running, run `node tests/interface.browser.cjs`. This checks the map, menus, health bar and reading settings in an isolated browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
+
+Run `node tests/backspace.browser.cjs` to exercise keyboard and mobile deletion, replay a passage without duplicating points, and check that the search field still edits normally.
 
 Run `node tests/palette.browser.cjs` to check black fades on mobile and desktop, hero swaps, the reading preview, and typing colors through corrections, rune capture and Overdrive.
 
