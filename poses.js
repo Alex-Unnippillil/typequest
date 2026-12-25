@@ -43,6 +43,12 @@ export function warmPoses(id) {
         await img.decode?.();
         const [w,h]=id.endsWith('-spirit') ? [1774,887] : [1536,1024];
         if (img.naturalWidth!==w || img.naturalHeight!==h) return resolve(false);
+        // The map has no alpha matte. Draw the decoded plate directly
+        // instead of retaining a second six-megabyte copy in a canvas.
+        if (id==='grimoire') {
+          entry.image=img;
+          return resolve(true);
+        }
         // Composite the alpha mask twice to suppress the soft colored matte
         // outside the inked silhouettes. No readback on the animation path.
         const surface = document.createElement('canvas');
@@ -59,7 +65,8 @@ export function warmPoses(id) {
       } catch { resolve(false); }
     };
     img.onerror = () => resolve(false);
-    img.src = new URL('./assets/'+id+'.webp',import.meta.url);
+    const asset = id==='grimoire' ? 'grimoire.webp?folio=2' : id+'.webp';
+    img.src = new URL('./assets/'+asset,import.meta.url);
   });
   return entry.ready;
 }

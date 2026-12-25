@@ -1,3 +1,4 @@
+import {drawFolio} from './folio.js';
 import {drawHero} from './player.js';
 import {heroPlacement, heroFor} from './heroes.js';
 import {warmPoses, poseImage} from './poses.js';
@@ -13,10 +14,6 @@ const phase = (t,start,duration) => ease((t-start)/duration);
 const fraction = n => n-Math.floor(n);
 const gold = '#ffcd6a';
 const pearl = '#fffae7';
-// The open spine moves relative to the cover as it unfolds. Align the
-// bottom of the binding in each drawing, including the ribbon.
-const pivots = [194,579,966,1343,201,578,960,1342,194,578,961,1345];
-const bottoms = [317,316,317,317,655,652,650,650,992,992,992,992];
 export const openingLength = 3120;
 const cues = [[362,'slash'],[1075,'break'],[1680,'arrival'],[2710,'step']];
 
@@ -24,9 +21,9 @@ const cues = [[362,'slash'],[1075,'break'],[1680,'arrival'],[2710,'step']];
 // A late audio cue expires instead of playing on top of the next one.
 export function openingFrame(ms) {
   const arrival = unit((ms-2060)/650);
-  const frame = min(11, Math.floor(unit((ms-250)/866)*12));
   return {
-    frame, arrival, wipe:phase(ms,1540,925),
+    hinge:phase(ms,270,550), leaf:phase(ms,435,510),
+    arrival, wipe:phase(ms,1540,925),
     story:phase(ms,24,240)*(1-phase(ms,1420,360)),
     release:phase(ms,995,560), burst:unit((ms-1040)/1420),
     pose:ms<2060 ? 'run' : ms<2710 ? 'leap' : ms<2910 ? 'land' : 'idle',
@@ -124,7 +121,7 @@ function astrolabe(c,x,y,r,time,hero) {
   c.save();
   c.translate(x,y);
   light(c,0,0,r*1.19,'#12092eef');
-  light(c,0,0,r*.91,hero.deep+'99');
+  light(c,0,0,r*.91,hero.deep+'69');
   c.lineWidth=1.35;
   for(let j=0;j<3;j++){
     const radius=r*[.82,.92,1][j];
@@ -144,33 +141,7 @@ function astrolabe(c,x,y,r,time,hero) {
   c.restore();
 }
 
-// A line drawing occupies the same pivot if a slow or interrupted
-// connection hasn't delivered the painted book yet.
-function inkBook(c,i,hero) {
-  const fold=phase(i,0,5);
-  for (const side of [-1,1]) {
-    c.save();
-    c.scale(side,1);
-    const width=97+64*fold;
-    c.beginPath();
-    c.moveTo(0,-17);
-    c.quadraticCurveTo(width*.45,-47,width,-30);
-    c.lineTo(width,-208);
-    c.quadraticCurveTo(width*.5,-225,0,-187);
-    c.closePath();
-    c.fillStyle=fold>.55 ? '#ffe9bc' : '#1c3373';
-    c.fill();c.strokeStyle=gold;c.lineWidth=6;c.stroke();
-    c.strokeStyle=fold>.55 ? '#b57a4c' : pearl;c.lineWidth=2;
-    for(let y=-152;y<-50;y+=15){
-      c.beginPath();c.moveTo(14,y);
-      c.quadraticCurveTo(width*.5,y-20,width-15,y-14);c.stroke();
-    }
-    c.restore();
-  }
-  glint(c,0,-111,49,hero.color);
-}
-
-function book(c,hero,ms,w,h,f) {
+function book(c,hero,ms,w,h,f,compass) {
   const x=w*.5, y=h*.46;
   const r=min(w*.395,h*.325);
   const t=ms*.001;
@@ -179,22 +150,17 @@ function book(c,hero,ms,w,h,f) {
   c.save();
   c.globalAlpha=(1-phase(ms,1320,360))*phase(ms,0,165);
   astrolabe(c,x,y,size,t+f.release*1.1,hero);
-  const image=poseImage('grimoire');
-  const i=f.frame;
   c.translate(x,y+size*(.54+.032*sin(t*5)-.156*f.release));
   c.rotate(-.15*(1-swell)+.038*sin(t*4));
   const scale=size/224;
   c.scale(scale,scale);
-  const left=(i%4)*384, top=[0,342,680][i>>2];
-  const height=bottoms[i]+3-top;
-  if (image) c.drawImage(image,left,top,384,height,left-pivots[i],-height,384,height);
-  else inkBook(c,i,hero);
+  drawFolio(c,hero,poseImage('grimoire'),compass,f);
   c.restore();
 
   if (f.release>0) {
     c.save();
     c.translate(x,y);
-    c.globalAlpha=sin(Math.PI*f.release)*.83;
+    c.globalAlpha=sin(Math.PI*f.release)*.47;
     c.globalCompositeOperation='lighter';
     for(let i=0;i<22;i++) {
       c.rotate(tau/22);
@@ -238,7 +204,7 @@ function pages(c,w,h,f,hero,full) {
   c.restore();
 }
 
-function reveal(c,archive,w,h,ms,f,hero,full) {
+function reveal(c,archive,w,h,ms,f,hero,full,compass) {
   if(f.wipe===1) return;
   // Pull the two edges of the same diagonal seam apart, exposing the
   // actual stage behind the canvas. No second copy of the battle.
@@ -261,7 +227,7 @@ function reveal(c,archive,w,h,ms,f,hero,full) {
   }
   c.fillStyle='#0c0a2659'; c.fillRect(0,0,w,h);
   if (full) dust(c,w,h,ms*.001,88);
-  book(c,hero,ms,w,h,f);
+  book(c,hero,ms,w,h,f,compass);
   c.restore();
   if (edge) for(const dir of [1,-1]) {
     const y=h/2+dir*edge;
@@ -313,13 +279,14 @@ export function createOpening(el,stage,full) {
   const canvas=el.querySelector('canvas'), c=canvas.getContext('2d');
   const story=el.querySelector('.opening-story');
   const archive=new Image();
+  const compass=document.querySelector('.brand img');
   let handle, start, hero, active=false, last;
   function warm() {
     if(!archive.src) {
       archive.decoding='async';
       archive.src=new URL('./assets/archive.webp',import.meta.url);
     }
-    warmPoses('grimoire');
+    if (!navigator.connection?.saveData) warmPoses('grimoire');
     warmPoses('stride');
   }
   function stop() {
@@ -346,7 +313,7 @@ export function createOpening(el,stage,full) {
     if(!w || !h) return stop();
     const f=openingFrame(ms);
     fit(canvas,c,w,h,4600000);
-    reveal(c,archive,w,h,ms,f,hero,full());
+    reveal(c,archive,w,h,ms,f,hero,full(),compass);
     pages(c,w,h,f,hero,full());
     arrive(c,stage.getBoundingClientRect(),hero,ms,now,f,full());
     story.style.opacity=f.story;
