@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none">
+  <!-- Nine-slice, 40 unit corners. Inner rail ends in a fork at each compass point. -->
+  <defs>
+    <linearGradient id="leaf" x2=".68" y2="1">
+      <stop stop-color="#fff0be"/><stop offset=".42" stop-color="#d5a762"/><stop offset="1" stop-color="#7b5332"/>
+    </linearGradient>
+    <g id="corner">
+      <path d="M40 .5H9L.5 9V40M40 5.5H26l-5 5h-5l-5.5 5.5v5l-5 5v14" stroke="#b28a54"/>
+      <path d="M.5 19V9L9 .5h10M40 5.5H30m-24.5 34.5V30" stroke="#efcd8b"/>
+      <path d="M3.5 23.5v-12L12 3h12L13 6.5l-6.5 6.6Z" fill="url(#leaf)"/>
+      <path d="m13 13 9-6-2 5-4.5 1.5 4.5 6.5-6.5-4.5L12 20l-5 2Z" fill="url(#leaf)"/>
+      <path d="m11 8 3 3-3 3-3-3Z" fill="#fff0c0"/>
+      <path d="m23 15 1.6 5.4L30 22l-5.4 1.6L23 29l-1.6-5.4L16 22l5.4-1.6Z" fill="url(#leaf)"/>
+      <circle cx="23" cy="22" r="1.15" fill="#fff6cc"/>
+      <path d="m29 5.5 4-2 4 2-4 2ZM5.5 29l2 4-2 4-2-4Z" fill="#e6bb70"/>
+    </g>
+  </defs>
+  <path stroke="#b28a54" d="M40 .5H80M119.5 40V80M40 119.5H80M.5 40V80"/>
+  <path stroke="#b28a54" opacity=".53" d="M40 5.5H80M114.5 40V80M40 114.5H80M5.5 40V80"/>
+  <use href="#corner"/><use href="#corner" transform="translate(120 0) scale(-1 1)"/>
+  <use href="#corner" transform="translate(120 120) scale(-1)"/><use href="#corner" transform="translate(0 120) scale(1 -1)"/>
+</svg>
