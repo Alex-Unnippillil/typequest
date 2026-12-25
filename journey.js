@@ -202,13 +202,19 @@ function award(c,points,s,ms) {
 
 
 function victory(c, w, h, ms, scene) {
-  const s = min(w*.145,h*.179);
+  // Keep the top of the battle visible through the guardian's last pose.
+  const s = min(w*.145,h*.16);
+  const middle=h*.59;
   const enter = ease(span(ms,0,235));
   const tilt = -.058;
   c.save();
-  c.fillStyle = 'rgba(0,0,0,' + .48*enter + ')';
+  const shade=c.createLinearGradient(0,0,0,h);
+  shade.addColorStop(0,'rgba(0,0,0,'+.08*enter+')');
+  shade.addColorStop(.42,'rgba(0,0,0,'+.2*enter+')');
+  shade.addColorStop(1,'rgba(0,0,0,'+.61*enter+')');
+  c.fillStyle=shade;
   c.fillRect(0,0,w,h);
-  c.translate(w*.5,h*.49);
+  c.translate(w*.5,middle);
   c.rotate(tilt);
   c.globalAlpha = enter;
   const ink = c.createLinearGradient(0,-s,0,s);
@@ -232,7 +238,7 @@ function victory(c, w, h, ms, scene) {
   lineOfType(c,title,s,0,-s*.105,w*.88,gradient,'950');
   c.restore();
   c.save();
-  c.translate(w*.5,h*.49);
+  c.translate(w*.5,middle);
   c.rotate(tilt);
   c.globalAlpha = span(ms,70,190);
   lineOfType(c,scene.stats,max(15,s*.2),0,s*.53,w*.9,ivory);
@@ -695,6 +701,7 @@ export function drawJourney(canvas,ms,scene) {
   c.setTransform(ratio,0,0,ratio,0,0);
   c.clearRect(0,0,w,h);
   if (ms<cutAt) victory(c,w,h,ms,scene);
+  if (scene.receipt) return;
   if (ms<860) return subtitle(c,w,h,ms,scene.index);
   // The stage changes only while the travelling shot covers every pixel.
   const slice = min(w*.23,h*.65);

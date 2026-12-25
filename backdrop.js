@@ -1,5 +1,6 @@
 import {battleClock, contactAt} from './combat.js';
 import { bossTrack } from './boss-effects.js';
+import { createGuardianStage } from './guardian-stage.js';
 import { heroPlacement } from './heroes.js';
 import { projectile, signature } from './techniques.js';
 import { spellTrails } from './spell-trails.js';
@@ -51,10 +52,10 @@ function halo(color) {
   return texture;
 }
 
-export function createBackdrop(container, motion = () => true, covered = () => false, player, fullEffects = () => true) {
+export function createBackdrop(container, motion = () => true, covered = () => false, player, fullEffects = () => true, particles = () => true) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
-  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:70%;pointer-events:none;mask-image:linear-gradient(#000 91%, transparent)';
+  canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:70%;pointer-events:none';
   container.append(canvas);
   const ctx = canvas.getContext('2d', { alpha: true });
   if (!ctx) {
@@ -68,8 +69,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   const effects = [];
   const spirits = summonTrack();
   const counters = bossTrack();
+  const guardian = createGuardianStage(canvas,particles);
   const inset = document.getElementById('cut-in');
   let intricate = false;
+  let feather,pressure=0,paintedSky=-Infinity;
   // Keep the single stage art alive through high-speed Overdrive volleys,
   // which can recycle every regular projectile before the seal opens.
   let stageCast;
@@ -175,7 +178,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const rain = kind === 'rain' || kind === 'lightning';
     const fixed = kind === 'stars' || kind === 'aurora';
     const flutter = kind === 'leaves' || kind === 'petals';
-    const total = Math.round(count * min(1, Math.sqrt(w * h / 500000)));
+    const total = Math.round(count * min(1, Math.sqrt(w * h / 500000)) * (pressure>.68?.56:1));
     sky(kind);
     for (let i = 0; i < total; i++) {
       const p = weather[i];
@@ -251,7 +254,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   // the path, keeping several simultaneous shots distinct at high typing speeds.
   function bolt(e, t) {
     const strength = e.power;
-    if (intricate && e.hero && !e.miss && !e.assist && !e.echo) spellTrails(ctx,e,t,unit);
+    if (intricate && (pressure<.68 || strength>=2) && e.hero && !e.miss && !e.assist && !e.echo) spellTrails(ctx,e,t,unit);
     const u = max(0, t - .24);
     const yAt = a => e.y + (e.endY - e.y) * a - e.lift * a * (1 - a);
     const xAt = a => e.x + (e.endX - e.x) * a;
@@ -448,12 +451,16 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (!running()) return reset();
     // Let the final cast finish under the results sheet, then leave the
     // last frame in place until the player returns to the game.
-    if (!stageCast && !spirits.active && !counters.active && !effects.length && covered()) { last = 0; return; }
+    const idle = !stageCast && !spirits.active && !counters.active && !guardian.active && !effects.length;
+    if (idle && covered()) { last = 0; return; }
     pending = requestAnimationFrame(frame);
     // Idle drift needs fewer samples. During a run use native display timing.
-    if (!stageCast && !spirits.active && !counters.active && !effects.length && last && now - last < 31) return;
+    if (idle && last && now - last < 31) return;
     // Only the numerical weather integration needs a bounded step.
     const dt = last ? min(.07, max(0,now-last)*.001) : 0;
+    // Shed only secondary ornament when several consecutive frames run long.
+    // The idle loop intentionally samples less often and is not a slow frame.
+    if (last) pressure=clamp(pressure+(!idle && dt>.038 ? .14 : -.035));
     time = clock(now);
     // Every cast nudges the nearby weather up and forward. A block blows
     // it back. Integrate velocity so a new press never teleports a particle.
@@ -465,9 +472,23 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     intricate = fullEffects();
     if (!intricate) spirits.reset();
     player?.paint(now);
-    theme.vista?.paint(time, gust, wardPhase, accent, danger);
+    if (pressure<.68 || time-paintedSky>.104) {
+      theme.vista?.paint(time,gust,wardPhase,accent,danger);
+      paintedSky=time;
+    }
     atmosphere();
     orbit();
+    // Resolve contact before drawing the body. A returning bolt and its
+    // reaction must appear on the same frame, even after a missed paint.
+    if (!cleared) for (const shot of effects) {
+      if (shot.shot && !shot.echo && time>=shot.start+shot.duration) {
+        const at=shot.start+shot.duration;
+        if (time-at<.4) guardian.hit(at,shot);
+      }
+    }
+    const lead=counters.lead;
+    const onBanner=lead?.take && !lead.take.cancelled && time<lead.start+lead.duration*.48;
+    if (!onBanner && !cleared) guardian.paint(ctx,time,w,h,lead,intricate);
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
       const t = (time - e.start) / e.duration;
@@ -487,16 +508,31 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const spirit = spirits.advance(dt,inset && !inset.hidden,time);
     if (spirit && spirit.hero!==player?.hero) spirits.reset();
     else if (spirit) drawSummon(ctx,spirit,w,h,accent);
-    if (counters.active) counters.paint(ctx,time,w,h,heroPlacement(w,h,player.hero.id),intricate);
+    guardian.particlesAt(ctx,time,w,h,intricate && pressure<.88);
+    if (counters.active) counters.paint(ctx,time,w,h,heroPlacement(w,h,player.hero.id),intricate,guardian.anchor);
+    // Keep the folding limbs readable over the last explosion.
+    if (onBanner || cleared) guardian.paint(ctx,time,w,h,lead,intricate);
+    // Only the bottom 9% needs feathering. Masking the whole layer in CSS
+    // required an extra screen-sized compositing pass on software renderers.
+    if (feather) {
+      ctx.save();
+      ctx.globalCompositeOperation='destination-out';
+      ctx.globalAlpha=1;
+      ctx.fillStyle=feather;
+      ctx.fillRect(0,h*.637,w,h*.063+2);
+      ctx.restore();
+    }
   }
 
   function reset() {
     counters.reset();
+    guardian.reset(theme.magic,cleared);
     spirits.reset();
     stageCast = null;
     effects.length = 0;
     theme.vista?.reset();
-    blockTime = skyAt = -Infinity;
+    blockTime = skyAt = paintedSky = -Infinity;
+    pressure=0;
     gust = driftX = lift = 0;
     last = 0;
     ctx.clearRect(0, 0, w, h);
@@ -512,9 +548,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (width !== w || height !== h || canvas.width !== Math.round(width * dpr)) {
       w = width;
       h = height;
+      guardian.resize(w,h);
       canvas.width = Math.round(width * dpr);
       canvas.height = Math.round(height * .7 * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      feather=ctx.createLinearGradient(0,h*.637,0,h*.7);
+      feather.addColorStop(0,'#00000000');
+      feather.addColorStop(1,'#000');
       if (skyLayer) {
         veil.width = Math.ceil(w / 3);
         veil.height = Math.ceil(h * .7 / 3);
@@ -579,6 +619,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (!assist) theme.vista?.front?.hit(time,correct,rhythm,power>0);
     if (final) counters.reset();
     else if (hero && theme.magic?.style) counters.hit(time,duel,theme.magic,phase,hero,counterLight);
+    if (final || miss) guardian.hit(time,{magic:theme.magic,phase,hero,streak,
+      final,miss,fury:duel?.bossSpecial,full:fullEffects()});
     if (miss) {
       gust = duel?.bossSpecial ? -2.4 : -1.5;
       // A fast, local fracture acknowledges the miss. The boss track owns
@@ -588,10 +630,11 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       return;
     }
     gust = min(2.1, max(0, gust) + .37 + power * .5);
-    const boundary = w * .8 - min(.21*h, .121*w);
+    const target=guardian.anchor;
+    const boundary=target.x-.09*target.size;
     const x = rig.originX, y = rig.originY;
-    const endX = boundary + .045 * h * sin(rand() * Math.PI);
-    const endY = (.38 + rand() * .19) * h;
+    const endX = boundary + .085 * target.size * sin(rand() * Math.PI);
+    const endY = target.y + (rand()-.5)*.28*target.size;
     const secondary = assist || power || streak % 4 === 0;
     const color = secondary ? theme.magic.accent : hero?.color ?? theme.magic.color;
     const texture = secondary ? accent : light;
@@ -605,9 +648,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     const arc = assist ? 1 : hero?.id==='arcanist' ? 1.28 : hero?.id==='ranger' ? .33 : .72;
     effects.push({ shot:true, hero, x, y, endX, endY, start:time, power, phase, color, texture, assist,
+      magic:theme.magic, streak, phaseUp, special:special || stageArt, overdrive, reversal:duel?.reversal, full:fullEffects(),
       hand:streak%2 ? 1 : -1, turn:theme.index*.87+streak*1.97, hot:overdrive,
       lift:h * arc * (.22 + .46 * rand() + .075 * power),
-      duration:final ? .25 : .38 + .075 * rand() });
+      duration:final ? .231 : .38 + .075 * rand() });
     if (overdrive && hero && !assist) {
       // One secondary bolt per keystroke, sharing the 44-effect limit.
       // Keep its trajectory out of the title and above the main cast.
@@ -621,7 +665,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   function finish() {
     if (!running()) return;
-    burst(.788 * w, .43 * h, 3);
+    burst(guardian.anchor.x,guardian.anchor.y,3);
     burst(w * theme.x, h * min(.53, theme.y - .03), 2);
   }
 
@@ -640,6 +684,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     time = clock(now);
     if (defeated && !cleared) fracture(.86);
     else if (phase>wardPhase && !cleared) fracture(wardPhase===0?1:.945);
+    if (cleared && !defeated) guardian.reset(theme.magic);
     wardPhase = phase;
     cleared = defeated;
   }

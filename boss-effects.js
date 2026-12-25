@@ -163,24 +163,24 @@ function contact(f,e,t,hero) {
   }
 }
 
-export function paintBossCast(c,e,t,w,h,rig,full) {
+export function paintBossCast(c,e,t,w,h,rig,full,anchor) {
   if (t<0 || t>=1 || e.take?.cancelled || !w || !h) return;
   const {magic,take}=e;
   // A single monotone clock owns the cut, pose, shot, deflection and
   // recoil. A dropped frame simply skips ahead to the next valid pose.
   if (take) drawChallenge(c,e,t,w,h,full);
-  if (magic.rite && typeof Path2D!=='undefined') drawFamiliar(c,e,t,w,h,full);
+  if (!anchor && magic.rite && typeof Path2D!=='undefined') drawFamiliar(c,e,t,w,h,full);
   if (take && t<revealEnd) return;
   const parry=e.parry || take?.reversed;
-  drawFlight(c,e,take ? spellAge(t) : t,w,h,rig,full,parry);
+  drawFlight(c,e,take ? spellAge(t) : t,w,h,rig,full,parry,anchor);
   if ((take || e.bossSpecial) && t>=impactAt && magic.rite && typeof Path2D!=='undefined') {
-    drawFinish(c,e,t,w,h,rig,full);
+    drawFinish(c,e,t,w,h,rig,full,anchor);
   }
 }
 
-function drawFlight(c,e,t,w,h,rig,full,parry) {
+function drawFlight(c,e,t,w,h,rig,full,parry,anchor) {
   const {magic,hero,bossSpecial} = e;
-  const x=w*(e.take ? .67 : .735), y=h*(w<=700 ? .49 : .45);
+  const x=anchor?.x ?? w*(e.take ? .67 : .735), y=anchor?.y ?? h*(w<=700 ? .49 : .45);
   const sx=(x-rig.x-rig.height*.18)/100, sy=min(sx,h*.013);
   if (sx<=0 || sy<=0 || t<0 || t>=1) return;
   const alpha = (.3+.7*smooth(t/.07))*(1-smooth((t-.84)/.16));
@@ -224,6 +224,7 @@ export function bossTrack() {
   const casts=[];
   return {
     get active() { return casts.length>0; },
+    get lead() { return casts.at(-1); },
     reset() { casts.length=0; },
     hit(time,duel,magic,phase,hero,light) {
       if (!duel) return;
@@ -247,11 +248,11 @@ export function bossTrack() {
       }
       casts.push({...duel,magic,hero,phase,light,start:time,duration});
     },
-    paint(c,time,w,h,rig,full) {
+    paint(c,time,w,h,rig,full,anchor) {
       for (let i=casts.length-1;i>=0;i--) {
         const e=casts[i], t=(time-e.start)/e.duration;
         if (e.take?.cancelled || t>=1) casts.splice(i,1);
-        else paintBossCast(c,e,t,w,h,rig,full);
+        else paintBossCast(c,e,t,w,h,rig,full,anchor);
       }
     },
   };

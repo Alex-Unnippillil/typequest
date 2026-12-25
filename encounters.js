@@ -9,17 +9,18 @@ import { lateRites } from './invocation-late.js';
 import { guardianNames } from './boss-guardians.js';
 import { Exchange, revealEnd } from './exchange.js';
 import { showStudy } from './duel-study.js';
+import { guardianScores } from './guardian-motion.js';
 import { worldName } from './scenery.js';
 import { paintArena } from './arena.js';
 
 const styles = [...earlyStyles, ...lateStyles];
 const rites = [...earlyRites, ...lateRites];
 export const encounters = [...magicEarly, ...magicLate].map((spell,index)=>({
-  ...spell,index,style:styles[index],rite:rites[index],guardian:guardianNames[index]
+  ...spell,index,style:styles[index],rite:rites[index],guardian:guardianNames[index],stance:guardianScores[index].name
 }));
 const numeral = ['I', 'II', 'III'];
 
-export function createBattleView(backdrop, motion, player, cutscenes, fullEffects) {
+export function createBattleView(backdrop, motion, player, cutscenes, fullEffects, particles) {
   const get = id => document.getElementById(id);
   const stage = get('landscape');
   const bar = get('boss-hp');
@@ -40,6 +41,9 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
   function cancel() {
     stopStudy?.();
     stopStudy=null;
+    stopExchange();
+  }
+  function stopExchange() {
     if (!exchange.active) return;
     clearTimeout(hideReply);
     clearTimeout(release);
@@ -211,6 +215,7 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
       '<p>With full particles, your ' + player.hero.spirit + ' joins you at 5 clean keys and every 20 after that. Overdrive calls it back for a stronger flight.</p>' +
       '<div><span>Stage spell</span><b>' + current.attack + '</b></div>' +
       '<div><span>Guardian</span><b>' + current.guardian + '</b></div>' +
+      '<div><span>Fighting style</span><b>' + current.stance + '</b></div>' +
       '<div><span>Attack rhythm</span><b>' + current.style.pattern + '</b></div>' +
       '<div><span>Counterspell</span><b>' + current.counter + '</b></div>' +
       '<div><span>Fury special</span><b>' + current.style.name + '</b></div>' +
@@ -219,8 +224,8 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
   }
   function preview(panel) {
     arena.portrait(panel.querySelector('.guide-portrait>div'));
-    stopStudy=showStudy(panel,current,player.hero,motion,fullEffects);
+    stopStudy=showStudy(panel,current,player.hero,motion,fullEffects,particles);
   }
-  document.addEventListener('visibilitychange',()=>{ if (document.hidden) cancel(); });
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) stopExchange(); });
   return { begin, update, guide, cancel, preview };
 }

@@ -160,3 +160,25 @@ test('motion, pause and visibility changes always release the frame loop', t => 
   fx.hit({streak:20});
   assert.equal(active(),false);
 });
+
+test('sustained late frames on a large display keep glints local until the burst rests',t=>{
+  const {canvas,fx,frame}=setup(t);
+  canvas.style={};
+  document.getElementById=id=>id==='game'?{
+    getBoundingClientRect:()=>({left:1320,top:820,width:1200,height:360,right:2520}),
+  }:null;
+  const hit=()=>fx.hit({hero:'vanguard',x:1600,y:940,streak:20});
+  hit();
+  const initial=canvas.width;
+  for (let i=0;i<9;i++) {
+    frame(70);
+    hit();
+  }
+  assert.ok(canvas.width<initial && canvas.width*canvas.height<=651000);
+  assert.ok(canvas.style.cssText.includes('left:1248px'));
+  frame(16);
+  fx.refresh();
+  assert.equal(canvas.style.cssText,'');
+  hit();
+  assert.equal(canvas.width,initial);
+});

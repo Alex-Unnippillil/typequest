@@ -44,6 +44,12 @@ export function createInterlude(root, draw = drawJourney) {
     if (!current || canvas.hidden) return;
     cancelAnimationFrame(frame);
     if (skipped) stopSceneSounds();
+    if (current.receipt) {
+      const open=current.receipt;
+      clear();
+      open();
+      return;
+    }
     if (current.party) {
       // Only the host's synchronized start can create the next timed Run.
       canvas.hidden = skipButton.hidden = true;
@@ -57,14 +63,14 @@ export function createInterlude(root, draw = drawJourney) {
 
   function paint(now) {
     const ms = Math.max(last,now-start);
-    if (ms>=duration) return end(false);
+    if (ms>=(current.receipt ? 960 : duration)) return end(false);
     if (ms>=cutAt) {
       prepare();
       if (current.party && waiting.hidden) waiting.hidden = false;
     }
     if (ms>=revealAt) arrive();
     for (const [time,sound] of cues) {
-      if (last<time && time<=ms && ms-time<100) playSound(sound);
+      if (!current.receipt && last<time && time<=ms && ms-time<100) playSound(sound);
     }
     try {
       draw(canvas,ms,current);

@@ -133,3 +133,22 @@ test('the next leap starts behind the exit wipe and never restarts at the end', 
   render(duration);
   assert.deepEqual(log,['load',revealAt]);
 });
+
+test('terminal victory is skippable, opens the receipt once and cannot advance a stage',t=>{
+  const {player,render,log,scene}=theater(t);
+  const end={...scene,receipt:()=>log.push('results')};
+  player.play(end,true);
+  render(700);
+  assert.deepEqual(log,[]);
+  render(960);
+  player.skip();
+  assert.equal(player.active,null);
+  assert.deepEqual(log,['results']);
+  player.play(end,true);
+  player.skip();
+  render(2000);
+  player.play(end,true);
+  player.cancel();
+  render(1000);
+  assert.deepEqual(log,['results','results']);
+});

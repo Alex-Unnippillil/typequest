@@ -48,9 +48,9 @@ let selection = 'versus', state = 'idle', modal = '';
 const fullEffects = () => profile.particles && profile.intensity!=='soft';
 const player = createPlayer($('#ground'),$('#actor'),motion,fullEffects);
 const surge = createSurge($('#surge'),() => motion() && profile.particles && !panel.open);
-const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects);
+const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects, () => profile.particles);
 const scenery = createScenery($('#art'), backdrop);
-const battle = createBattleView(backdrop,motion,player,()=>profile.cutscenes,fullEffects);
+const battle = createBattleView(backdrop,motion,player,()=>profile.cutscenes,fullEffects,()=>profile.particles);
 let resultsScreen, quest, pulseAnimation;
 const q = () => quotes[level];
 const cinema = createInterlude($('#interlude'));
@@ -137,7 +137,7 @@ prefersStill.addEventListener('change', () => {
   scoreView.reset();
   reflectPreferences(panel,profile,prefersStill.matches);
   if (!motion()) {
-    battle.cancel();
+    if (modal!=='about') battle.cancel();
     dismissEntrance();
     runes.clear();
     if (cinema.active) cinema.skip();
@@ -607,7 +607,7 @@ function press(key) {
   }
   if (cinema.active) {
     if (match) return;
-    if (key === ' ') return skip();
+    if (cinema.active.receipt || key === ' ') return skip();
     const first = quotes[cinema.active.index].text[0];
     if (key !== first && (profile.exact || first.toLowerCase() !== key.toLowerCase())) return;
     skip();
@@ -766,10 +766,10 @@ function finish(data, players = []) {
     share;
   resultsScreen = [title,details + controls + follow + actions];
   const more = !quest && !last && (!match || match.advancing);
+  const verdict = party ? (mode === 'coop' ? 'TEAM CLEAR!' : won ? 'YOU WIN!' :
+    tied ? 'TIE!' : 'FINISH!') : complete ? 'CHAPTER CLEAR!' : data.errors ? 'VICTORY!' : 'PERFECT!';
+  const stats = data.wpm + ' WPM   ·   ' + data.accuracy + '%   ·   +' + result.xp + ' XP';
   if (more) {
-    const verdict = party ? (mode === 'coop' ? 'TEAM CLEAR!' : won ? 'YOU WIN!' :
-      tied ? 'TIE!' : 'FINISH!') : complete ? 'CHAPTER CLEAR!' : data.errors ? 'VICTORY!' : 'PERFECT!';
-    const stats = data.wpm + ' WPM   ·   ' + data.accuracy + '%   ·   +' + result.xp + ' XP';
     const recapControls = '<div class="buttons">' + button('replay','Retry','arrow-clockwise','secondary') +
       button('close','Continue','arrow-right','primary') + '</div>';
     transition = {index:level, title, verdict, stats, points:score.total, rating:result.rating, data,
@@ -780,8 +780,16 @@ function finish(data, players = []) {
     }
   }
   input.blur();
-  show('results', ...resultsScreen);
-  celebrate();
+  const receipt=()=>{
+    show('results', ...resultsScreen);
+    celebrate();
+  };
+  // A manual clear still shows the knockout. Record the result first, then
+  // reuse the same skippable transition without ever creating another run.
+  if (!match && scenesOn()) {
+    fitOverlay();
+    cinema.play({receipt,verdict,stats,points:score.total,rating:result.rating},true);
+  } else receipt();
 }
 
 function chapterStars(chapter) {

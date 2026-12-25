@@ -34,7 +34,7 @@ function ring(c,x,y,r,color,width=1,aspect=1) {
 
 // Both the plate and the guardian follow the same safe region. Use the
 // space temporarily vacated by the level title on landscape phones.
-function region(w,h,take) {
+export function challengeRegion(w,h,take) {
   if (h<=156) return [h*.28,h*.69];
   if (take?.preview) return [h*.12,h*.69];
   const top=min(h*.32,max(w<=700 ? 68:93,h*.17));
@@ -90,7 +90,7 @@ export function drawChallenge(c,e,t,w,h,full) {
   const u=t/revealEnd;
   if (u<=0 || u>1.13) return;
   const compact=w<=700;
-  const [start,end]=region(w,h,take);
+  const [start,end]=challengeRegion(w,h,take);
   const size=end-start;
   if (size<25) return;
   const cy=(end+start)/2;
@@ -185,7 +185,7 @@ export function drawFamiliar(c,e,t,w,h,full) {
   const alpha=ease(t/(rich ? .075 : .09))*(1-fall);
   if (!alpha) return;
   const compact=w<=700;
-  const [top,bottom]=region(w,h,take);
+  const [top,bottom]=challengeRegion(w,h,take);
   const cy=(top+bottom)/2;
   const tier=rich ? 1 : bossSpecial ? .84 : .62;
   const width=min((rich ? max(h*.36,bottom-top) : h*.39)*1.27,w*(compact ? .31 : .244))*tier;
@@ -207,12 +207,12 @@ export function drawFamiliar(c,e,t,w,h,full) {
   c.restore();
 }
 
-export function drawFinish(c,e,t,w,h,rig,full) {
+export function drawFinish(c,e,t,w,h,rig,full,anchor) {
   const {magic,take,hero}=e;
   const u=clamp((t-impactAt)/(1-impactAt));
   const reversed=take?.reversed;
   const x=rig.x+.18*rig.height, y=rig.y-.54*rig.height;
-  const dx=w*.738-x, dy=h*.43-y;
+  const dx=(anchor?.x ?? w*.738)-x, dy=(anchor?.y ?? h*.43)-y;
   const front=reversed ? ease(u/.67) : 0;
   const r=min(h*.19,w*.096);
   const tint=reversed?hero.color:magic.color;

@@ -34,13 +34,20 @@ export function createSurge(canvas, motion) {
   let tier=0, hero='', colors, light, edge;
   let strike=0, wave=0, boss='', power=0, dirty=false;
   let soft=false, energy=0, flow=0;
+  let compact=false, late=0;
 
   function reset() {
     if (pending) cancelAnimationFrame(pending);
     field.reset();
     pending = count = overwrite = tier = last = power = energy = flow = 0;
-    if (dirty) c.clearRect(left,top,width,height);
+    if (dirty) c.clearRect(compact?0:left,compact?0:top,width,height);
     dirty = false;
+    late=0;
+    if (compact) {
+      compact=false;
+      canvas.style.cssText='';
+      width=0;
+    }
   }
 
   function refresh() {
@@ -78,6 +85,30 @@ export function createSurge(canvas, motion) {
     const lower = stage ? stage.top-top+stage.height*.62 : height*.44;
     field.fit(width,height,upper,min(lower,card ? card.top-top-25 : lower),max(0,gap-9),unit);
     hero = '';
+  }
+
+  // Large software-composited displays can spend longer blending an empty
+  // full-screen sheet than drawing the battle. After sustained missed
+  // frames keep the caret jets on a small local surface. Major arena bursts
+  // stay on the panorama. A rest or a resize restores the full viewport.
+  function fitPassage() {
+    const card=document.getElementById('game')?.getBoundingClientRect();
+    if (!card || !canvas.style || !card.width || !card.height) return;
+    const w=Math.ceil(card.width+144), h=Math.ceil(card.height+156);
+    if (w*h>width*height*.55) return;
+    left=Math.floor(card.left-72);
+    top=Math.floor(card.top-112);
+    compact=true;
+    field.reset();
+    count=power=0;
+    width=w;
+    height=h;
+    canvas.style.cssText='left:'+left+'px;top:'+top+'px;width:'+w+'px;height:'+h+'px';
+    const ratio=min(1,Math.sqrt(650000/(w*h)));
+    canvas.width=Math.round(w*ratio);
+    canvas.height=Math.round(h*ratio);
+    c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
+    c.globalCompositeOperation='lighter';
   }
 
   function palette(id,miss) {
@@ -352,7 +383,10 @@ export function createSurge(canvas, motion) {
       pending = requestAnimationFrame(frame);
       return;
     }
-    if (last && dt>0) slow = clamp(slow+(dt>.032 ? .1 : -.045));
+    if (last && dt>0) {
+      slow=clamp(slow+(dt>.032?.1:-.045));
+      late=max(0,late+(dt>.047?1:-2));
+    }
     last = now;
     c.clearRect(left,top,width,height);
     c.save();
@@ -421,11 +455,13 @@ export function createSurge(canvas, motion) {
     if (!width) fit();
     if (!width || !height) return;
     strike = now*.001;
-    if (soft !== (intensity==='soft')) {
+    if (!compact && width*height>2_500_000 && late>=7) fitPassage();
+    const local=compact || intensity==='soft';
+    if (soft!==local) {
       field.reset();
-      count = 0;
+      count=0;
     }
-    soft = intensity==='soft';
+    soft=local;
     energy = clamp(rhythm?.energy ?? 0);
     flow = clamp(rhythm?.flow ?? 0);
     const beat = rhythm?.beat || streak;

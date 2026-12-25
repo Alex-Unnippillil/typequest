@@ -1,9 +1,12 @@
 import { paintBossCast } from './boss-effects.js';
+import { drawGuardianState } from './boss-guardians.js';
+import { guardianScores } from './guardian-motion.js';
+import { createGuardianFX } from './guardian-fx.js';
 import { heroPlacement } from './heroes.js';
 
-// A self-contained stage miniature. No Run, party or input handlers are
-// involved and the underlying typing session stays paused in this dialog.
-export function showStudy(panel,magic,hero,motion,fullEffects) {
+// The study uses an isolated clock. It never sends a key to the run, raises
+// Fury or changes HP. With motion disabled each tab shows one key pose.
+export function showStudy(panel,magic,hero,motion,fullEffects,particles) {
   const card=document.createElement('section');
   card.className='duel-study';
   const canvas=document.createElement('canvas');
@@ -12,13 +15,15 @@ export function showStudy(panel,magic,hero,motion,fullEffects) {
   const action=document.createElement('button');
   action.type='button';
   action.className='secondary';
-  action.textContent='▶  Preview special';
-  action.hidden=!motion();
+  action.textContent='Preview special';
   const name=document.createElement('strong');
   name.textContent=magic.guardian;
+  const picker=document.createElement('div');
+  picker.className='pose-picker';
+  picker.setAttribute('role','radiogroup');
+  picker.setAttribute('aria-label','Guardian animation');
   canvas.setAttribute('role','img');
-  canvas.setAttribute('aria-label',magic.style.name+'. '+magic.style.lore);
-  card.append(canvas,name,action);
+  card.append(canvas,name,action,picker);
   panel.querySelector('.art-card').after(card);
   const w=840, h=292;
   canvas.width=w*1.5;
@@ -29,34 +34,91 @@ export function showStudy(panel,magic,hero,motion,fullEffects) {
   const sky=document.getElementById('art');
   const heroArt=document.getElementById('actor');
   const island=document.getElementById('ground');
-  let pending, start;
+  const fx=createGuardianFX();
+  const shade=c.createRadialGradient(w/2,h/2,0,w/2,h/2,w*.5);
+  shade.addColorStop(0,magic.color+'86');
+  shade.addColorStop(.46,'#0a0a0a80');
+  shade.addColorStop(1,'#040404da');
+  const poses=[
+    ['fury','Fury',2900,.276],['idle','Idle',guardianScores[magic.index].seconds*1000,.34],
+    ['attack','Attack',1050,.62],['damage','Damage',720,.24],['defeat','Defeat',1450,.48],
+  ];
+  let pending,start,pose=poses[0];
   function paint(t) {
     c.fillStyle='#090909';
     c.fillRect(0,0,w,h);
     c.globalAlpha=.65;
     if (sky.width && sky.height) c.drawImage(sky,0,0,w,h*1.18);
     c.globalAlpha=1;
-    if (t>.35) {
-      for (const art of [island,heroArt]) {
-        if (art.width && art.height) c.drawImage(art,0,0,w*.44,h);
+    const state=pose[0];
+    if (state==='fury') {
+      if (t>.35) {
+        for (const art of [island,heroArt]) {
+          if (art.width && art.height) c.drawImage(art,0,0,w*.44,h);
+        }
       }
+      paintBossCast(c,e,t,w,h,rig,fullEffects());
+      return;
     }
-    paintBossCast(c,e,t,w,h,rig,fullEffects());
+    c.fillStyle=shade;
+    c.fillRect(0,0,w,h);
+    const scale=h*.99;
+    fx.paint(c,t*(state==='defeat'?1.1:.48),w,h,w*.5,h*.46,h*.64,fullEffects());
+    c.save();
+    c.translate(w*.5,h*.46);
+    c.scale(scale/200,scale/200);
+    drawGuardianState(c,magic.index,magic,state,t,fullEffects());
+    c.restore();
   }
-  function still() { paint(.276); }
+  function still() { fx.reset(); paint(pose[3]); }
   function sample(now) {
     if (!card.isConnected) return;
-    const t=(now-start)/2900;
-    if (t>=1 || !motion() || document.hidden) return still();
-    paint(t);
+    const t=(now-start)/pose[2];
+    if (!motion() || document.hidden || t>=1) return still();
+    paint(Math.max(0,t));
     pending=requestAnimationFrame(sample);
   }
-  action.onclick=()=>{
+  function play() {
     cancelAnimationFrame(pending);
+    action.hidden=!motion();
+    if (!motion()) return still();
+    const [state,label]=pose;
+    fx.reset();
+    if ((state==='damage' || state==='defeat') && particles()) {
+      fx.hit(0,{magic,hero,final:state==='defeat',special:true,full:fullEffects()});
+    }
+    action.textContent=state==='fury'?'Replay special':'Replay '+label.toLowerCase();
     start=performance.now();
-    action.textContent='↻  Replay special';
     pending=requestAnimationFrame(sample);
+  }
+  function select(item) {
+    pose=item;
+    canvas.setAttribute('aria-label',magic.guardian+' · '+magic.stance+' · '+
+      (pose[0]==='fury'?magic.style.name+'. '+magic.style.lore:pose[1]));
+  }
+  for (const item of poses) {
+    const label=document.createElement('label');
+    const option=document.createElement('input');
+    option.type='radio';
+    option.name='guardian-motion';
+    option.value=item[0];
+    option.checked=item===pose;
+    option.onchange=()=>{ if (option.checked) { select(item); play(); } };
+    label.append(option,item[1]);
+    picker.append(label);
+  }
+  const preference=matchMedia('(prefers-reduced-motion: reduce)');
+  function refresh() {
+    cancelAnimationFrame(pending);
+    action.hidden=!motion();
+    still();
+  }
+  preference.addEventListener('change',refresh);
+  action.onclick=play;
+  select(pose);
+  refresh();
+  return ()=>{
+    cancelAnimationFrame(pending);
+    preference.removeEventListener('change',refresh);
   };
-  still();
-  return ()=>cancelAnimationFrame(pending);
 }
