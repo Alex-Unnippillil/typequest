@@ -671,3 +671,19 @@ body.focus-mode {background:var(--wall)}
   .masthead span {-webkit-text-fill-color:CanvasText}
   #boss-hp b,.meter>div {background:Highlight;forced-color-adjust:none}
 }
+
+/* Live rankings and pending submissions are separate from the ordered list. */
+#panel #syncStatus:not(:empty) {margin:10px auto;color:var(--gold);text-align:center}
+#syncStatus:empty {display:none}
+#syncBest {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin:14px 0;padding:10px 14px;font-size:15px;
+  background:var(--well);border:1px solid var(--bronze);border-radius:5px;
+}
+#syncBest span {overflow-wrap:anywhere}
+#syncBest .secondary {flex:none;font-size:14px;min-height:42px;padding:8px 12px}
+#ranks .self {border-left:2px solid var(--gold)}
+@media (max-width:460px) {
+  #syncBest {flex-direction:column;text-align:center}
+  #syncBest .secondary {width:100%}
+}

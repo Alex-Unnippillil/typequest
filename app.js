@@ -195,6 +195,8 @@ const panelSeals = {
   error:'info', confirm:'info', offline:'globe',
 };
 function show(view, title, content, wide = false) {
+  stopBoard?.();
+  stopBoard = null;
   dismissEntrance();
   stopRoster?.();
   if (!match && run && run.start !== null && run.end === null) pauseAt ??= performance.now();
@@ -224,6 +226,8 @@ function show(view, title, content, wide = false) {
   if (view!=='settings') panel.querySelector('.primary:not(:disabled)')?.focus({ preventScroll: true });
 }
 function hide() {
+  stopBoard?.();
+  stopBoard = null;
   stopRoster?.();
   stopRoster = null;
   if (pauseAt != null) {
@@ -873,6 +877,7 @@ function multiplayer() {
 }
 function lobby(reason = '') {
   if (match.advancing) return;
+  $('#race').hidden = true;
   cinema.cancel();
   const { host, players, mode, maxPlayers, countdown, index } = match;
   const count = players.length;
@@ -1036,6 +1041,7 @@ function act(action, el) {
     case 'submit': submitPrompt(); break;
     case 'publish': publish(el); break;
     case 'reloadScores': leaderboard($('#ranking').value); break;
+    case 'syncScores': syncScores(el); break;
     case 'share': navigator.share({title:'TypeQuest',text:'Join my ' + match.title + ' party in TypeQuest',url:match.invite})
       .catch(e => {if (e.name !== 'AbortError' && $('#link')) copyLink($('[data-action="copy"]'));}); break;
     case 'multi': multiplayer(); break;
@@ -1239,7 +1245,8 @@ function checkInvite() {
   $('[data-action="join"]').dataset.direct = params.get('direct') === '1' ? '1' : '0';
 }
 window.addEventListener('hashchange',checkInvite);
-let publicRuns = [], recentPublic = [], boardStatus = '', boardRequest = 0;
+let publicRuns = [], boardStatus = '', stopBoard;
+let boardOnline = false, savedBest = null;
 let candidate, sending = false;
 function canRank(i,data) {
   return data.correct === quotes[i].text.length && data.accuracy >= 90 && data.wpm > 0 && data.wpm <= 300;
@@ -1251,14 +1258,17 @@ function renderRanking() {
   if (modal !== 'leaderboard') return;
   const filter = $('#ranking').value;
   const people = new Set();
-  const scores = [...recentPublic,...publicRuns].filter(s => filter === 'all' || s.level === Number(filter))
+  const scores = publicRuns.filter(s => filter === 'all' || s.level === Number(filter))
     .sort((a,b) => b.wpm-a.wpm || b.accuracy-a.accuracy || a.elapsed-b.elapsed || a.id.localeCompare(b.id))
     .filter(s => !people.has(s.id) && people.add(s.id));
   const rows = $('#ranks');
+  const focused = document.activeElement?.dataset.runner;
+  const scroll = rows.scrollTop;
   rows.replaceChildren();
   scores.forEach((s,i) => {
     if (i >= 100 && !s.mine) return;
     const row = document.createElement('button');
+    row.dataset.runner = s.id;
     row.title = 'Race this pace · ' + s.wpm + ' WPM';
     row.setAttribute('aria-label', 'Race ' + s.name + ' at ' + s.wpm + ' WPM on level ' + (s.level+1));
     row.onclick = () => {
@@ -1272,40 +1282,78 @@ function renderRanking() {
     row.querySelector('b').textContent = s.name + (s.mine ? ' (you)' : '');
     rows.append(row);
   });
-  $('#rankState').textContent = boardStatus || (scores.length ? 'Top 100 · Select a run to race its pace' : 'No scores yet. Be the first to post a run.');
+  rows.scrollTop = scroll;
+  if (focused) [...rows.children].find(row=>row.dataset.runner===focused)?.focus({preventScroll:true});
+  const mine = scores.findIndex(s=>s.mine);
+  const summary = mine>=0 ? 'Your rank · #'+(mine+1)+' of '+scores.length :
+    scores.length ? 'Select a run to race its pace' : filter==='all' ? 'No scores yet' : 'No scores on this level yet';
+  $('#rankState').textContent = boardStatus || (boardOnline ? 'Live · '+summary : 'Reconnecting…');
+  const retry = $('#syncBest');
+  retry.hidden = !savedBest || (!savedBest.pending && publicRuns.some(s=>s.mine && s.level===savedBest.level && s.wpm>=savedBest.wpm));
+  if (!retry.hidden) {
+    retry.querySelector('span').textContent = savedBest.pending ?
+      'Awaiting confirmation · '+savedBest.name+' · '+savedBest.wpm+' WPM' : 'Previously shared bests · '+savedBest.name;
+    retry.querySelector('button').disabled = sending;
+  }
 }
 async function leaderboard(filter = 'all', message = '') {
-  const request = ++boardRequest;
   show('leaderboard','Global leaderboard',dailyCard() + '<div class="filters">' +
     chooseLevel(0,'ranking').replace('<select id="ranking">','<select aria-label="Leaderboard passage" id="ranking"><option value="all">All levels</option>') +
     '<button data-action="reloadScores" class="tool" aria-label="Refresh scores">' + icon('arrow-clockwise') + '</button></div>' +
     '<div class="rank legend"><span>#</span><span>Player</span><span>Acc.</span><span>WPM</span></div>' +
     '<div id="ranks"></div><p class="dim" id="rankState" role="status"></p>' +
-    (message ? '<p class="success" role="status"></p>' : '') +
-    '<p class="footnote">Community-reported solo runs with at least 90% accuracy. Scores are public and may expire on the relays.</p>' +
+    '<p id="syncStatus" role="status"></p>' +
+    '<div id="syncBest" hidden><span></span>'+button('syncScores','Retry sync','arrow-clockwise','secondary')+'</div>' +
+    '<p class="footnote">Top 100 shared solo runs · 90% accuracy or higher. Scores are public and can expire.</p>' +
     (candidate && !sending ? button('submit','Share level ' + pad(candidate.level+1) + ' · ' + candidate.data.wpm + ' WPM','trophy','secondary full') : '') +
     button('close',state === 'done' ? 'Back to results' : 'Back to game','arrow-left','plain'),true);
-  if (message) $('.success').textContent = message;
+  const status = $('#syncStatus');
+  status.textContent = message;
   $('#ranking').value = filter;
+  boardOnline = false;
   boardStatus = 'Checking global scores…';
+  publicRuns = [];
+  savedBest = null;
   renderRanking();
   try {
-    const {loadScores} = await import('./leaderboard.js');
-    const data = await loadScores();
-    if (request !== boardRequest) return;
-    publicRuns = data;
-    boardStatus = '';
+    const {watchScores,sharedBest} = await import('./leaderboard.js');
+    if (!status.isConnected) return;
+    savedBest = sharedBest();
+    stopBoard = watchScores((scores,{live,connecting})=>{
+      if (!status.isConnected) return;
+      publicRuns = scores;
+      boardOnline = live>0;
+      boardStatus = connecting ? (scores.length ? 'Syncing rankings…' : 'Checking global scores…') :
+        boardOnline ? '' : scores.length ? 'Reconnecting · Showing the last received scores' :
+          'Scores unavailable · Retrying automatically';
+      renderRanking();
+    });
   } catch {
-    if (request !== boardRequest) return;
-    boardStatus = 'Could not refresh scores. Check your connection and retry.';
+    if (!status.isConnected) return;
+    boardStatus = 'Could not load the leaderboard. Check your connection and retry.';
+    renderRanking();
   }
-  renderRanking();
+}
+async function syncScores(btn) {
+  if (sending) return;
+  const status = $('#syncStatus');
+  sending = btn.disabled = true;
+  status.textContent = 'Checking the public copy…';
+  try {
+    const {retryScores} = await import('./leaderboard.js');
+    await retryScores();
+    if (status.isConnected) leaderboard($('#ranking').value,'Shared bests verified on a fresh connection.');
+  } catch {
+    status.textContent = 'Could not verify your public scores. Retry when connected.';
+  } finally {
+    sending = btn.disabled = false;
+  }
 }
 function submitPrompt() {
   if (!candidate || sending) return leaderboard(level);
   const {level:i,data} = candidate;
   show('publish','Share your score','<p>' + quotes[i].author + ' · ' + data.wpm + ' WPM · ' + data.accuracy + '% accuracy</p>' +
-    playerField() + '<p class="dim">Use a nickname. This will make your nickname and shared bests public on independent Nostr relays under one browser ID. Copies may remain online permanently.</p>' +
+    playerField() + '<p class="dim">Your nickname and the best runs you choose to share will be public on independent Nostr relays. Copies may remain online permanently. Unconfirmed posts stay here for retry.</p>' +
     '<p id="publishState" role="status"></p><div class="buttons">' + button('close','Cancel',null,'secondary') +
     button('publish','Post score','trophy','primary') + '</div>');
   $('#nickname').value = profile.alias || '';
@@ -1322,11 +1370,12 @@ async function publish(btn) {
   const pending = candidate;
   sending = true;
   btn.disabled = true;
-  status.textContent = 'Checking your best and contacting relays…';
+  status.textContent = 'Posting your best and checking it on a fresh connection…';
   try {
     const {publishScore} = await import('./leaderboard.js');
-    recentPublic = await publishScore(name,pending.level,pending.data);
-    profile.alias = name;
+    const posted = await publishScore(name,pending.level,pending.data);
+    const best = posted.find(s=>s.level===pending.level);
+    profile.alias = best.name;
     saveProfile(profile);
     if (candidate === pending) {
       candidate = null;
@@ -1335,9 +1384,13 @@ async function publish(btn) {
       }
       if (modal === 'results' || modal === 'recap') panel.querySelector('.post')?.remove();
     }
-    if (modal === 'publish' && status.isConnected) leaderboard(pending.level,'Your best shared run is on the board.');
-  } catch {
-    status.textContent = 'Could not confirm your score. Check your connection or browser storage and try again.';
+    if (modal === 'publish' && status.isConnected) {
+      leaderboard(pending.level,'Public best verified · '+best.wpm+' WPM · '+best.accuracy+'%');
+    }
+  } catch (error) {
+    status.textContent = /storage|device clock/.test(error.message) ? error.message :
+      /Saved for retry/.test(error.message) ? 'Not confirmed yet. Retry here or from Leaderboard after reconnecting.' :
+      'Could not confirm your score. Check your connection and retry.';
   } finally {
     sending = false;
     btn.disabled = false;
