@@ -41,7 +41,7 @@ function stars(c,ms) {
     const flash=sin(t*PI);
     c.save();
     c.translate(x,y);
-    glow(c,0,0,14+flash*11,t ? '#ffbd28':'#281636');
+    glow(c,0,0,14+flash*11,t ? '#ffbd28':'#080808');
     c.rotate((1-ease(t))*PI*.4);
     c.beginPath();
     for(let j=0;j<10;j++) {
@@ -52,7 +52,7 @@ function stars(c,ms) {
     c.closePath();
     c.lineWidth=1.3;
     c.strokeStyle=t ? cream:'#dbb68a';
-    c.fillStyle=t ? gold:'#402749';
+    c.fillStyle=t ? gold:'#262626';
     c.fill();
     c.stroke();
     if(t) {
@@ -69,9 +69,9 @@ function paint(c,image,party,ms) {
   c.setTransform(c.canvas.width/472,0,0,c.canvas.height/200,0,0);
   const dawn=ease(span(ms,0,2130));
   const sky=c.createLinearGradient(0,0,0,200);
-  sky.addColorStop(0,'#28154a');
+  sky.addColorStop(0,'#020202');
   sky.addColorStop(.69,'#ff9987');
-  sky.addColorStop(1,'#341641');
+  sky.addColorStop(1,'#080808');
   c.fillStyle=sky;
   c.fillRect(0,0,472,200);
   if (image.naturalWidth) {
@@ -80,13 +80,13 @@ function paint(c,image,party,ms) {
     c.drawImage(image,8,1093,sw,sw/2.36,0,0,472,200);
   }
   const shade=c.createLinearGradient(0,0,0,200);
-  shade.addColorStop(0,'#160933f0');
-  shade.addColorStop(.42,'#1c12423d');
-  shade.addColorStop(.76,'#27133863');
-  shade.addColorStop(1,'#0c0c24ed');
+  shade.addColorStop(0,'#000000f0');
+  shade.addColorStop(.42,'#0000003d');
+  shade.addColorStop(.76,'#00000063');
+  shade.addColorStop(1,'#000000ed');
   c.fillStyle=shade;
   c.fillRect(0,0,472,200);
-  c.fillStyle='rgba(17,9,54,'+(.57*(1-dawn))+')';
+  c.fillStyle='rgba(0,0,0,'+(.57*(1-dawn))+')';
   c.fillRect(0,0,472,200);
   glow(c,57,97,54+17*dawn,'#ffda7e');
   firework(c,61,61,40,span(ms,430,1370),'#ffd170');
@@ -95,12 +95,12 @@ function paint(c,image,party,ms) {
   firework(c,367,55,52,span(ms,1980,3000),'#ffcc55');
   stars(c,ms);
 
-  c.fillStyle='#271933';
+  c.fillStyle='#090909';
   c.fillRect(0,148,472,52);
   for(let i=0;i<12;i++) {
-    c.fillStyle=i%2 ? '#6b415d':'#82516a';
+    c.fillStyle=i%2 ? '#393735':'#43403c';
     c.fillRect(i*40,149,39,15);
-    c.fillStyle='#462944';
+    c.fillStyle='#1d1c1a';
     c.fillRect(i*40,169,39,14);
     c.fillStyle=gold;
     c.fillRect(i*40,166,39,2);
@@ -118,7 +118,7 @@ function paint(c,image,party,ms) {
     c.globalAlpha=.33;
     glow(c,x,y-height*.48,height*.73,hero.color);
     c.globalAlpha=.88;
-    c.fillStyle='#140b28';
+    c.fillStyle='#000000';
     c.beginPath();
     c.ellipse(x,y,height*.36,6,0,0,PI*2);
     c.fill();

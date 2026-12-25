@@ -114,7 +114,7 @@ export function drawChallenge(c,e,t,w,h,full) {
   c.save();
   c.clip();
   const sky=c.createLinearGradient(0,0,w,0);
-  for (const [stop,col] of [[0,'#060606'],[.18,color+'88'],[.38,'#1a1919'],[.6,'#080808'],[.81,color+'9f'],[1,'#101010']]) sky.addColorStop(stop,col);
+  for (const [stop,col] of [[0,'#000000'],[.18,color+'88'],[.38,'#101010'],[.6,'#050505'],[.81,color+'9f'],[1,'#000000']]) sky.addColorStop(stop,col);
   c.fillStyle=sky;
   c.fillRect(0,-size,w,size*2);
   c.save();

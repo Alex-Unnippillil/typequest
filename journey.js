@@ -14,7 +14,7 @@ const span = (ms, start, end) => clamp((ms-start)/(end-start));
 const ease = x => 1-(1-x)**3;
 const smooth = x => x*x*(3-2*x);
 const frac = x => x-Math.floor(x);
-const gold = '#ffcc64', ivory = '#fff6ce', night = '#0a0919';
+const gold = '#ffcc64', ivory = '#fff6ce', night = '#000000';
 
 let route;
 export function warmRoute(index) {
@@ -218,9 +218,9 @@ function victory(c, w, h, ms, scene) {
   c.rotate(tilt);
   c.globalAlpha = enter;
   const ink = c.createLinearGradient(0,-s,0,s);
-  ink.addColorStop(0,'#242220ee');
-  ink.addColorStop(.54,'#070707f7');
-  ink.addColorStop(1,'#242220ef');
+  ink.addColorStop(0,'#101010ee');
+  ink.addColorStop(.54,'#000000f7');
+  ink.addColorStop(1,'#101010ef');
   const length = w*.65*enter;
   path(c,ink,-length,-s*.74,length,-s*.94,length,s*.74,-length,s*.94);
   path(c,gold,-length,-s*.71,length,-s*.97,length,-s*.922,-length,-s*.745);
@@ -284,10 +284,10 @@ function horizon(c, w, top, height, index, progress, sheet, color) {
     }
   }
   const shade = c.createLinearGradient(0,top,0,top+height);
-  shade.addColorStop(0,'#110b27ec');
-  shade.addColorStop(.32,'#160d3008');
-  shade.addColorStop(.72,'#10071e10');
-  shade.addColorStop(1,'#09061bdb');
+  shade.addColorStop(0,'#000000ec');
+  shade.addColorStop(.32,'#00000008');
+  shade.addColorStop(.72,'#00000010');
+  shade.addColorStop(1,'#000000db');
   c.fillStyle = shade;
   c.fillRect(0,top,w,height);
 }
@@ -302,7 +302,7 @@ function bridge(c, w, ground, size, distance, color, chapter) {
   const unit = size*.44;
   const left = -(distance%unit), back = ground-size*.048, edge = ground+size*.086;
   const [dark,pale] = paving[chapter];
-  c.fillStyle = '#151127';
+  c.fillStyle = '#080808';
   c.fillRect(0,back,w,c.canvas.height);
   c.fillStyle = pale;
   c.fillRect(0,back,w,size*.125);
@@ -360,7 +360,7 @@ function crest(c, x, y, r, t, magic, fade) {
   c.globalAlpha = fade;
   beam(c,0,0,r*1.65,magic.color);
   c.lineWidth = max(1,r*.024);
-  c.fillStyle = '#130f2cee';
+  c.fillStyle = '#090909ee';
   c.strokeStyle = ivory;
   c.beginPath();
   c.arc(0,0,r*.89,0,tau);
@@ -596,7 +596,7 @@ function travel(c,w,h,ms,scene) {
   landmarks(c,w,top,height,index,progress,travel);
   bridge(c,w,floor,size,travel*(cycles*size*1.08-runWidth),magic.accent,Math.floor(index/8));
   c.globalAlpha = .58;
-  c.fillStyle = '#100923';
+  c.fillStyle = '#010101';
   c.beginPath();
   c.ellipse(x,floor+size*.02,size*.36-lift*.28,size*.054,0,0,tau);
   c.fill();
@@ -676,7 +676,7 @@ function travel(c,w,h,ms,scene) {
   const tag = chapter ? 'CHAPTER  ' + String(1+index/8).padStart(2,'0') + '    /    ' + scene.chapter.toUpperCase() :
     'LEVEL  ' + String(index+1).padStart(2,'0') + '    /    ' + scene.world.toUpperCase();
   lineOfType(c,tag,min(w*.036,bar*.34),middle,top*.53,w*.9,gold);
-  c.shadowColor = '#120819';
+  c.shadowColor = '#000000';
   c.shadowBlur = 9;
   c.shadowOffsetY = 3;
   lineOfType(c,scene.author,min(w*.093,bar*.92),middle,top+height*.119,w*.9,'#fffae9','700','Vollkorn');

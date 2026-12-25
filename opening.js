@@ -120,7 +120,7 @@ export function illustrateRoster(panel, motion, full) {
 function astrolabe(c,x,y,r,time,hero) {
   c.save();
   c.translate(x,y);
-  light(c,0,0,r*1.19,'#12092eef');
+  light(c,0,0,r*1.19,'#070707ef');
   light(c,0,0,r*.91,hero.deep+'69');
   c.lineWidth=1.35;
   for(let j=0;j<3;j++){
@@ -219,13 +219,13 @@ function reveal(c,archive,w,h,ms,f,hero,full,compass) {
     }
     c.clip();
   }
-  c.fillStyle='#110e29';c.fillRect(0,0,w,h);
+  c.fillStyle='#000000';c.fillRect(0,0,w,h);
   if(archive.complete && archive.naturalWidth) {
     const zoom=max(w/archive.naturalWidth,h/archive.naturalHeight)*(1+.000064*ms+.14*f.wipe);
     const W=archive.naturalWidth*zoom,H=archive.naturalHeight*zoom;
     c.drawImage(archive,(w-W)/2,(h-H)/2,W,H);
   }
-  c.fillStyle='#0c0a2659'; c.fillRect(0,0,w,h);
+  c.fillStyle='#00000066'; c.fillRect(0,0,w,h);
   if (full) dust(c,w,h,ms*.001,88);
   book(c,hero,ms,w,h,f,compass);
   c.restore();

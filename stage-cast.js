@@ -197,7 +197,7 @@ export function drawStageCast(c,fx,t,w,h) {
     c.drawImage(texture,-2,-2,4,4);
     c.globalAlpha=.94;
     filigree(c,pattern,t,hero.deep,magic.accent);
-    c.fillStyle='#141028';
+    c.fillStyle='#080808';
     c.beginPath();
     c.arc(0,0,.78,0,tau);
     c.fill();

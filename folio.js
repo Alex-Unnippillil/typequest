@@ -1,6 +1,6 @@
 // The book lives in the same 224-unit frame as the opening astrolabe.
 // Its spine is the origin. The outside face of each board is 176 × 232.
-const brass='#edc780', blue='#101c33', ink='#090e1e';
+const brass='#edc780', binding='#101010', ink='#030303';
 const {cos,sin,PI}=Math;
 
 function wash(c,w,h,...stops) {
@@ -11,7 +11,7 @@ function wash(c,w,h,...stops) {
 
 function cover(c,compass,hero) {
   c.save();
-  c.fillStyle=wash(c,176,232,[0,'#304c70'],[.48,'#132748'],[1,ink]);
+  c.fillStyle=wash(c,176,232,[0,'#292929'],[.48,'#101010'],[1,ink]);
   c.fillRect(0,0,176,232);
   c.strokeStyle=brass;
   c.lineWidth=1.7;
@@ -19,7 +19,7 @@ function cover(c,compass,hero) {
   c.strokeRect(19,8,149,216);
   c.lineWidth=.8;
   c.strokeRect(23,12,141,208);
-  c.fillStyle=wash(c,15,0,[0,ink],[.4,'#426080'],[1,ink]);
+  c.fillStyle=wash(c,15,0,[0,ink],[.4,'#474643'],[1,ink]);
   c.fillRect(0,2,15,228);
   for(const y of [11,20,205,214]) {
     c.fillStyle=brass; c.fillRect(0,y,15,6);
@@ -63,7 +63,7 @@ function cover(c,compass,hero) {
 // Draw in spine-to-fore-edge order. Only the binding is mirrored. The map
 // is one continuous plate, so the ship and its course meet across the fold.
 function spread(c,plate,left) {
-  c.fillStyle=blue;c.fillRect(0,0,176,232);
+  c.fillStyle=binding;c.fillRect(0,0,176,232);
   c.strokeStyle=brass;c.lineWidth=2;c.strokeRect(1,1,174,230);
   for(let n=6;n>=0;n-=2) {
     c.fillStyle=n?'#d4a160':'#ffedc2';

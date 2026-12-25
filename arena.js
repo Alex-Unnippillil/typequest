@@ -31,8 +31,8 @@ export function paintArena(canvas) {
     ctx.save();
     ctx.translate(cx,cy);
     const field = ctx.createRadialGradient(0,0,0,0,0,r*1.2);
-    field.addColorStop(0,'#0b0b22ed');
-    field.addColorStop(.57,'#19132fc7');
+    field.addColorStop(0,'#000000ed');
+    field.addColorStop(.57,'#0e0e0ec7');
     field.addColorStop(.76,color+'55');
     field.addColorStop(.9,color+'33');
     field.addColorStop(1,color+'00');
@@ -140,7 +140,7 @@ export function paintArena(canvas) {
         },c=>illuminate(c,current,magic,sw,sh));
       }
       ctx.save();
-      ctx.shadowColor = '#0a0921';
+      ctx.shadowColor = '#000000';
       ctx.shadowBlur = Math.max(2,r*.035*dpr);
       if (costume) costume(ctx,x-w/2,foot-h,scale);
       else ctx.drawImage(hero,sx,sy,sw,sh,x-w/2,foot-h,w,h);

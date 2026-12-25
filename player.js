@@ -161,8 +161,8 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     rig = heroPlacement(w,height,hero.id);
     const {x,y,height:s} = rig;
     const light = base.createRadialGradient(x,y-s*.5,0,x,y-s*.5,s*.79);
-    light.addColorStop(0,'#17122bee');
-    light.addColorStop(.51,'#130d2fa2');
+    light.addColorStop(0,'#000000ee');
+    light.addColorStop(.51,'#0e0e0ea2');
     light.addColorStop(.72,hero.deep+'46');
     light.addColorStop(1,hero.deep+'00');
     base.fillStyle = light;

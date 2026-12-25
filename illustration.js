@@ -67,8 +67,8 @@ export function footSeal(c,x,y,r,tint,facets) {
   c.save();
   c.translate(x,y);
   const shade=c.createRadialGradient(0,0,0,0,0,r*1.28);
-  shade.addColorStop(0,'#070617e8');
-  shade.addColorStop(.62,'#0c071de0');
+  shade.addColorStop(0,'#000000e8');
+  shade.addColorStop(.62,'#080808e0');
   shade.addColorStop(.8,tint+'51');
   shade.addColorStop(1,tint+'00');
   c.save();

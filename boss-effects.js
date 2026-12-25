@@ -189,9 +189,9 @@ function drawFlight(c,e,t,w,h,rig,full,parry,anchor) {
   if (bossSpecial) {
     c.globalAlpha=alpha*.42;
     const shade=c.createLinearGradient(0,h*.1,0,h*.7);
-    shade.addColorStop(0,'#0c0c2000');
-    shade.addColorStop(.55,'#100923');
-    shade.addColorStop(1,'#10092300');
+    shade.addColorStop(0,'#00000000');
+    shade.addColorStop(.55,'#000000');
+    shade.addColorStop(1,'#00000000');
     c.fillStyle=shade;
     c.fillRect(0,0,w,h*.7);
   }
