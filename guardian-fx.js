@@ -41,7 +41,7 @@ const motifs = [
   'link','drop','star','bloom','sail','bolt','fire','bloom',
 ];
 const paths = new Map();
-function fragment(index) {
+export function fragment(index) {
   if (typeof Path2D==='undefined') return null;
   const kind = motifs[index] ?? 'light';
   if (!paths.has(kind)) paths.set(kind,new Path2D(silhouettes[kind]));

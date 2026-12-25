@@ -4,6 +4,7 @@ import { createGuardianStage } from './guardian-stage.js';
 import { heroPlacement, heroes } from './heroes.js';
 import { projectile, signature } from './techniques.js';
 import { spellTrails } from './spell-trails.js';
+import { splinters, wardSpan, wardWave } from './ward-light.js';
 import { summonTrack, drawSummon } from './summon.js';
 import { drawStageCast } from './stage-cast.js';
 
@@ -409,7 +410,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
         ctx.stroke();
       }
     } else {
-      if (power >= 2) sigil(e, t, r, alpha);
+      if (power >= 2 && !e.fan) sigil(e, t, r, alpha);
+      if (e.fan && intricate) splinters(ctx,e.spell,t*e.duration,size+unit*7,pressure<.68);
       star(x, y, size * .8 * alpha, '#fffdf4', alpha);
       glow(texture, x, y, size * 3.8, 5 * unit, alpha);
     }
@@ -438,14 +440,17 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const contact = shot && contactAt(shot,time,duration);
     if (shot && !contact) return;
     const sparks = [];
-    const count = particles() ? [3, 7, 16, 35][power] : 0;
+    // Primary contacts use the shared, precomputed facets. Overdrive
+    // echoes shed fewer sparks to keep the main impact legible.
+    const fan = intricate && shot?.hero && !shot.assist && !shot.echo;
+    const count = particles() && !fan ? [3, 7, 16, 35][shot?.echo ? 0 : power] : 0;
     for (let i = 0; i < count; i++) {
       const angle = rand() * tau;
       const v = (48 + 102 * rand() + power * 20) * unit;
       sparks.push({ vx: v * cos(angle), vy: v * sin(angle) - 62 * unit,
         width: (.85 + rand()) * unit, hot: i % 3 === 0 });
     }
-    const effect = { x, y, power, blocked, sparks, spell:shot?.echo ? null : shot, phase: rand() * tau,
+    const effect = { x, y, power, blocked, sparks, fan, spell:shot?.echo ? null : shot, phase: rand() * tau,
       color: blocked ? '#ff6472' : hero?.color ?? theme.secondary,
       texture: blocked ? danger : heroLights.get(hero?.id) ?? accent,
       start: contact?.start ?? time, duration };
@@ -536,7 +541,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     intricate = fullEffects();
     if (!intricate) spirits.reset();
     player?.paint(now);
-    if (pressure<.68 || time-paintedSky>.104) {
+    if (pressure<.68 || time-paintedSky>(pressure>.92 ? .15 : .104)) {
       theme.vista?.paint(time,gust,wardPhase,accent,danger);
       paintedSky=time;
     }
@@ -544,12 +549,25 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     orbit();
     // Resolve contact before drawing the body. A returning bolt and its
     // reaction must appear on the same frame, even after a missed paint.
-    if (!cleared) for (const shot of effects) {
-      if (shot.shot && !shot.echo && time>=shot.start+shot.duration) {
-        const at=shot.start+shot.duration;
-        if (time-at<.4) guardian.hit(at,shot);
+    let major,minor;
+    if (!cleared) for (const e of effects) {
+      const shot=e.shot ? e : e.spell;
+      if (!shot || shot.echo) continue;
+      const at=shot.start+shot.duration;
+      if (time<at) continue;
+      if (e.shot && time-at<.4) guardian.hit(at,shot);
+      // Each wave stays attached to the shot when it becomes a burst.
+      // Only the newest pair survives a fast volley, ordered by contact
+      // instead of launch (flight times vary with the casting arc).
+      if (intricate && shot.hero && !shot.assist && time-at<wardSpan(shot)) {
+        if (shot.power>=2) {
+          if (!major || at>major.start+major.duration) major=shot;
+        } else if (!minor || at>minor.start+minor.duration) minor=shot;
       }
     }
+    const rich=pressure<.68;
+    if (major) wardWave(ctx,major,time-(major.start+major.duration),w,h,wardPhase,rich);
+    if (minor && (rich || !major)) wardWave(ctx,minor,time-(minor.start+minor.duration),w,h,wardPhase,rich);
     const lead=counters.lead;
     const onBanner=lead?.take && !lead.take.cancelled && time<lead.start+lead.duration*.48;
     if (!onBanner && !cleared) guardian.paint(ctx,time,w,h,lead,intricate);

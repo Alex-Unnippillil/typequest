@@ -190,8 +190,7 @@ nav .active:before {
   content:"";position:absolute;inset:-1px;z-index:1;pointer-events:none;
   border:1px solid transparent;border-image:var(--frame) / var(--frame-size);
 }
-#game:focus-within {border-color:var(--brass)}
-#game:focus-within:before {filter:brightness(1.14)}
+#game:focus-within {border-color:var(--gold)}
 .metrics {
   position:relative;padding-block:clamp(18px,2.45vh,29px);
   border-bottom:1px solid transparent;border-image:var(--rule) 1;
@@ -696,4 +695,78 @@ body.focus-mode {background:var(--wall)}
 @media (max-width:460px) {
   #syncBest {flex-direction:column;text-align:center}
   #syncBest .secondary {width:100%}
+}
+
+/* Grow the desk with a large display. Keep the passage in CSS pixels so
+   line measurements, touch targets and the particle origin agree. */
+@media (min-width:2120px) and (min-height:1260px) {
+  :root {
+    --unit:clamp(34px,2.1svh,56px);
+    --read:clamp(36px,min(1.38vw,2.45svh),68px);
+    --label-size:clamp(17px,min(.7vw,1.23svh),32px);
+  }
+  #stage {width:clamp(1200px,calc(var(--read) * 34),2380px)}
+  h1 {font-size:calc(var(--read)*1.55)}
+  #level {font-size:calc(var(--label-size)*.9);height:1.6em;letter-spacing:.19em}
+  #level:before,#level:after {width:5.25em}
+  #byline,.metrics small,.actions button,.actions .hint,#flow,#flow b,#count,#rate,#score-flash {font-size:var(--label-size)}
+  #game {--inset:calc(var(--read)*1.5);--frame-size:var(--read)}
+  .metrics {padding-block:calc(var(--unit)*.84)}
+  .metrics strong {font-size:calc(var(--read)*.8)}
+  .metrics .icon,.actions .hint .icon {width:calc(var(--read)*.65);height:calc(var(--read)*.65)}
+  .metrics>span,#battle-score {gap:calc(var(--read)*.29)}
+  .metrics>span+span:before {height:var(--read)}
+  #rate {padding:.27em .4em}
+  #combo {gap:calc(var(--label-size)*.35);top:106%}
+  #combo i {width:calc(var(--label-size)*.32);height:calc(var(--label-size)*.32)}
+  #quote {font-size:var(--read)}
+  #quote.long {font-size:calc(var(--read)*.84)}
+  body[data-size=large] #quote {font-size:calc(var(--read)*1.14)}
+  body[data-size=xl] #quote {font-size:calc(var(--read)*1.32)}
+  #quote .current:before {width:.085em;left:-.085em}
+  .track {gap:var(--unit)}
+  .track .meter {height:calc(var(--label-size)*.42)}
+  .track #progress:after {width:calc(var(--label-size)*.52);height:calc(var(--label-size)*.52)}
+  #rune-track i {width:calc(var(--label-size)*.75);height:calc(var(--label-size)*.75)}
+  .actions {margin-top:var(--unit)}
+  .actions .subtle,.actions #recap {padding:.56em 1.1em}
+  .actions kbd {font-size:.88em}
+  #power,#stage-art {width:calc(var(--read)*8.1);min-height:calc(var(--read)*1.85);padding:.65em 1em;font-size:var(--label-size)}
+  #power-name,#stage-art b {font-size:1.03em}
+  #stage-art .volume-art {width:2.25em}
+  #charge,#stage-art small {font-size:.85em}
+  #power.charged:after {font-size:.75em}
+  #power .power-track {height:.3em}
+  #boss-hud {filter:none;box-shadow:0 2px 5px #00000091;width:calc(var(--read)*16);padding:.54em 1.75em .95em;font-size:var(--label-size);border-image-width:1.5em}
+  #boss-label {font-size:1.23em}
+  #boss-hud .icon {font-size:1.1em}
+  #boss-points,#boss-remaining {font-size:calc(var(--label-size)*.85)}
+  #boss-hp {height:.82em;margin-top:.43em}
+  #boss-phase {width:1.24em;height:1.24em}
+  #phase-text,#duel-rail #boss-fury,#duel-rail #reply {font-size:.75em}
+  #duel-rail #boss-fury,#duel-rail #reply {padding:.24em 1em;gap:.72em}
+  #duel-rail #boss-fury i {width:.58em;height:.58em}
+  #spell {font-size:calc(var(--read)*.75)}
+  #spell.signature,#spell.victory {font-size:calc(var(--read)*1.08)}
+}
+@media (min-width:2400px) and (min-height:1360px) {
+  .topbar {zoom:1.25}
+}
+@media (min-width:3100px) and (min-height:1660px) {
+  .topbar {zoom:1.6}
+}
+@media (min-width:3650px) and (min-height:2000px) {
+  .topbar {zoom:1.9}
+}
+@media (min-width:3000px) and (min-height:1580px) {
+  main {padding-top:calc(var(--scene)*.68)}
+  .level-title {margin-bottom:min(4svh,86px)}
+  #game {--inset:calc(var(--read)*1.74)}
+  #type-area {padding-block:calc(var(--unit)*1.6)}
+}
+/* Keep the fixed brass frame out of the frequently invalidated text
+   surface. Allow one- and two-line passages to center naturally. */
+@media (min-width:3000px) and (min-height:1800px) {
+  #game:before {will-change:transform}
+  #type-area,#quote {contain:content}
 }

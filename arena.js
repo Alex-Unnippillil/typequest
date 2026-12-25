@@ -1,3 +1,4 @@
+import { fragment } from './guardian-fx.js';
 import { illuminate } from './regalia.js';
 import { sprites, islands } from './frames.js';
 import { stageSheet } from './preload.js';
@@ -31,9 +32,10 @@ export function paintArena(canvas) {
     ctx.save();
     ctx.translate(cx,cy);
     const field = ctx.createRadialGradient(0,0,0,0,0,r*1.2);
-    field.addColorStop(0,'#000000ed');
-    field.addColorStop(.57,'#0e0e0ec7');
-    field.addColorStop(.76,color+'55');
+    field.addColorStop(0,'#070409d9');
+    field.addColorStop(.51,'#100e12a8');
+    field.addColorStop(.73,color+'44');
+    field.addColorStop(.85,accent+'58');
     field.addColorStop(.9,color+'33');
     field.addColorStop(1,color+'00');
     ctx.fillStyle = field;
@@ -79,6 +81,36 @@ export function paintArena(canvas) {
         ctx.stroke();
         ctx.restore();
       }
+      ctx.shadowBlur=0;
+      // The engraving is the same silhouette that breaks off on impact.
+      // Remove the filigree with the middle ring and leave the inner seal
+      // clear for the last third of a fight. No extra animation surface.
+      if (phase<2 && r>=76) {
+        const stamp=fragment(current);
+        const arc=tau/sides;
+        ctx.lineWidth=Math.max(.85,r*.006);
+        ctx.strokeStyle=accent+'b8';
+        ctx.fillStyle='#fff6d6';
+        for(let i=0;i<sides;i++) {
+          ctx.save();
+          ctx.rotate(arc*(i+.5));
+          const gap=.86*r*Math.sin(arc*.45);
+          const edge=.86*r*Math.cos(arc*.45);
+          ctx.beginPath();
+          ctx.moveTo(edge,-gap);
+          ctx.quadraticCurveTo(.75*r,-gap*.33,.86*r,0);
+          ctx.quadraticCurveTo(.75*r,gap*.33,edge,gap);
+          ctx.stroke();
+          if (stamp) {
+            ctx.translate(r*.900,0);
+            ctx.rotate(Math.PI/2);
+            const scale=r*.0032;
+            ctx.scale(scale,scale);
+            ctx.fill(stamp,'evenodd');
+          }
+          ctx.restore();
+        }
+      }
       ctx.lineWidth = Math.max(1,r*.008);
       ctx.strokeStyle = '#fff5cebf';
       ctx.fillStyle = color;
@@ -93,6 +125,14 @@ export function paintArena(canvas) {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+        // A lit bevel against a shaded facet, kept out of the silhouette.
+        ctx.fillStyle=accent;
+        ctx.beginPath();
+        ctx.moveTo(x-d*1.65,0);
+        ctx.lineTo(x,-d*.57);
+        ctx.lineTo(x+d*1.9,0);
+        ctx.fill();
+        ctx.fillStyle=color;
         ctx.rotate(tau/sides);
       }
     }

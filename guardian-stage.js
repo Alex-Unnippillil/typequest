@@ -1,6 +1,6 @@
 import { drawGuardianState } from './boss-guardians.js';
 import { guardianScores } from './guardian-motion.js';
-import { createGuardianFX } from './guardian-fx.js';
+import { createGuardianFX, fragment } from './guardian-fx.js';
 import { challengeRegion } from './boss-cinema.js';
 import { impactAt } from './boss-combat.js';
 import { revealEnd } from './exchange.js';
@@ -72,6 +72,59 @@ export class GuardianTimeline {
   }
 }
 
+// Wind up along the guardian's own approach axis, then sweep through the
+// painted contact pose at .62. Recovery settles at the same home point.
+// The projectile keeps its fixed contact time even during a reversal.
+export function approach(score,t,fury) {
+  const draw = smooth(t/.25)*(1-smooth((t-.25)/.22));
+  const sweep = smooth((t-.38)/.24)*(1-smooth((t-.62)/.34));
+  const settle = smooth((t-.63)/.18)*(1-smooth((t-.81)/.19));
+  const strength = fury ? 1 : .72;
+  return {
+    x:strength*(.06*draw + (.004*score.contact[0]-.118)*sweep + .022*settle),
+    y:strength*(.005*score.feint[1]*draw + .007*score.contact[1]*sweep - .014*settle),
+    scale:1+strength*(.107*sweep-.044*draw),
+    sweep, draw
+  };
+}
+
+// A foreshortened arc gathers the same symbols engraved on the ward.
+// The trail goes behind the body and clears before the return flight.
+function windup(c,magic,score,motion,t,fury) {
+  const alpha=smooth(t/.14)*(1-smooth((t-.53)/.19));
+  if (alpha<=0) return;
+  const mark=fragment(magic.index);
+  const n=score.beats+(fury ? 5 : 2);
+  const turn=score.contact[1]>0 ? -1 : 1;
+  const r=94+motion.draw*17-motion.sweep*27;
+  c.save();
+  c.rotate(score.feint[1]*.045 + turn*(t-.34)*.91);
+  c.lineWidth=fury ? 2.3 : 1.35;
+  c.strokeStyle=magic.accent;
+  c.fillStyle=magic.color;
+  const a=turn*(t*5.7+motion.sweep*1.22);
+  const depth=.46+motion.draw*.32;
+  for (let i=0;i<n;i++) {
+    const start=a+i*2*PI/n;
+    const end=start+turn*4.4/n;
+    c.globalAlpha=alpha*.85;
+    c.beginPath();
+    c.ellipse(0,0,r,r*depth,0,start,end,turn<0);
+    c.stroke();
+    if (!mark) continue;
+    c.save();
+    c.translate(r*Math.cos(end),r*depth*sin(end));
+    c.rotate(Math.atan2(depth*Math.cos(end),-sin(end)));
+    const scale=(fury ? .94 : .68)*(1+.24*sin(end));
+    c.scale(scale,scale);
+    c.fill(mark,'evenodd');
+    c.lineWidth=1.4;
+    c.stroke(mark);
+    c.restore();
+  }
+  c.restore();
+}
+
 // Reuse a single canvas for the shadow and light beneath the moving rig.
 function aura(magic) {
   const canvas=document.createElement('canvas');
@@ -126,10 +179,12 @@ export function createGuardianStage(canvas,particles) {
       size=lerp(size,min((bottom-top)*1.23,w*(w<=700?.312:.245)),cutin);
     }
     const beat=sin(t*PI);
+    let action;
     if (state==='attack' || state==='fury') {
-      const lunge=smooth((t-.415)/.205)*(1-smooth((t-.62)/.34));
-      x+=size*(.045*sin(t*PI*2)-lunge*(state==='attack'?.101:.148));
-      size*=1+.1*lunge;
+      action=approach(timeline.score,t,state==='fury');
+      x+=size*action.x;
+      y+=size*action.y;
+      size*=action.scale;
     } else if (state==='damage') {
       x+=size*.066*beat;
     }
@@ -141,6 +196,9 @@ export function createGuardianStage(canvas,particles) {
     }
     c.translate(x,y);
     c.scale(size/200,size/200);
+    if (action && full && !cutin && particles()) {
+      windup(c,magic,timeline.score,action,t,state==='fury');
+    }
     drawGuardianState(c,magic.index,magic,state,t,full);
     c.restore();
   }

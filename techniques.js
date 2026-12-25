@@ -79,6 +79,41 @@ function streak(c,x0,y0,x,y,r,color) {
   c.stroke();
 }
 
+// Follow the actual flight path, including the second turn of a crosscut.
+// The strip buffer is shared by all shots. Its width follows the local
+// normal, so a plunging arrow has the same ink weight as a level one.
+const segments=12;
+const strip=new Float32Array((segments+1)*4);
+function flight(c,at,lift,tail,head,r,color,steps) {
+  const x0=at(tail), y0=lift(tail);
+  let px=x0, py=y0, dx=0, dy=0;
+  for (let i=1;i<=steps;i++) {
+    const u=i/steps;
+    const t=tail+u*(head-tail);
+    const x=at(t),y=lift(t);
+    dx=x-px; dy=y-py;
+    const scale=r*u*(1.5-.5*u)/max(1,Math.hypot(dx,dy));
+    const j=i*4;
+    strip[j]=x; strip[j+1]=y;
+    strip[j+2]=-dy*scale; strip[j+3]=dx*scale;
+    px=x; py=y;
+  }
+  const a=c.globalAlpha;
+  for (let pass=0;pass<3;pass++) {
+    const width=pass===0 ? .46 : pass===1 ? .19 : .067;
+    c.globalAlpha=a*(pass===0 ? .19 : pass===1 ? .83 : .96);
+    c.fillStyle=pass===2 ? white : color;
+    c.beginPath();
+    c.moveTo(x0,y0);
+    for (let i=4;i<=steps*4;i+=4) c.lineTo(strip[i]+strip[i+2]*width,strip[i+1]+strip[i+3]*width);
+    for (let i=steps*4;i>=4;i-=4) c.lineTo(strip[i]-strip[i+2]*width,strip[i+1]-strip[i+3]*width);
+    c.closePath();
+    c.fill();
+  }
+  c.globalAlpha=a;
+  return Math.atan2(dy,dx);
+}
+
 export function signature(c,e,t,w,h) {
   const {hero,magic,x,y,endX:target,endY:ground,phase,variant=0,overdrive} = e;
   const s = min(h*.31,w*.113)*(overdrive ? 1.13 : 1);
@@ -91,17 +126,20 @@ export function signature(c,e,t,w,h) {
     const wave=variant===2;
     for (let i=0;i<(wave ? 3 : 2);i++) {
       const u = clamp((t-(wave ? .085 : .13)*i)*1.52);
+      if (u===0 || u===1) continue;
       const v = max(0,u-.52);
       const at = a => x+(target-x)*a;
       const sign=i===0 ? 1 : -1;
       const lift = a => y+(ground-y)*a+s*(wave ? .38*(i-1)*a-.39*sin(a*PI)
         : variant===1 ? sign*.51*sin(a*tau) : sign*.54*sin(a*PI));
       c.globalAlpha = sin(PI*u);
-      streak(c,at(v),lift(v),at(u),lift(u),s*.27,i===0 ? hero.color : hero.deep);
+      flight(c,at,lift,v,u,s*.27,i===0 ? hero.color : hero.deep,segments);
       c.save();
       c.translate(at(u),lift(u));
       c.rotate(wave ? -.72+u*.93 : sign*(.65-u*1.45));
       if (wave) c.scale(.67,.58);
+      // Seat the bright center of the crescent on the ribbon's tip.
+      c.translate(-s*(.38+u*.38)*.78,0);
       crescent(c,s*(.44+u*.49),hero.deep);
       crescent(c,s*(.4+u*.44),hero.color);
       crescent(c,s*(.38+u*.38),white);
@@ -113,6 +151,7 @@ export function signature(c,e,t,w,h) {
     for (let i=0;i<count;i++) {
       const a = i*tau/count+t*1.7;
       const u = clamp((t-i*.041)*1.54);
+      if (u===0 || u===1) continue;
       const at = v => x+(target-x)*v+s*(variant===1 ? .49*sin(a+v*tau)*sin(PI*v)
         : variant===2 ? .21*cos(a)*sin(PI*v) : sin(a)*min(v*5,1)*.56);
       const lift = v => y+(ground-y)*v+(variant===1 ? s*.79*cos(a+v*tau)*sin(PI*v)
@@ -120,7 +159,7 @@ export function signature(c,e,t,w,h) {
           : -4*v*(1-v)*(y-h*.125+s*.25*sin(a)));
       const tail = max(0,u-.15);
       c.globalAlpha = sin(u*PI);
-      streak(c,at(tail),lift(tail),at(u),lift(u),s*.19,i%2?hero.deep:hero.color);
+      flight(c,at,lift,tail,u,s*.15,i%2?hero.deep:hero.color,5);
       c.save();
       c.translate(at(u),lift(u));
       c.rotate(a+t*4);
@@ -132,16 +171,17 @@ export function signature(c,e,t,w,h) {
     const half = 2+phase;
     for (let i=-half;i<=half;i++) {
       const u = clamp((t-Math.abs(i)*.043)*1.56);
+      if (u===0 || u===1) continue;
       const depth = i/half;
       const at = v => x+(target-x)*v;
       const lift = v => y+(ground-y)*v+s*(variant===1 ? depth*.37*v-(.86+.34*depth)*sin(PI*v)
         : variant===2 ? depth*.82*sin(v*PI) : depth*.48*v+(depth*.85-.21)*sin(v*PI));
       const tail = max(0,u-.12);
       c.globalAlpha = sin(u*PI)**.5;
-      streak(c,at(tail),lift(tail),at(u),lift(u),s*.14,hero.color);
+      const heading=flight(c,at,lift,tail,u,s*.105,hero.color,4);
       c.save();
       c.translate(at(u),lift(u));
-      c.rotate(Math.atan2(lift(u)-lift(tail),at(u)-at(tail)));
+      c.rotate(heading);
       arrow(c,s*.145,i%2 ? hero.color : hero.deep);
       c.restore();
     }
@@ -348,7 +388,40 @@ function block(c,t) {
   }
 }
 
-export function weaponEffects(c,hero,rig,state,contacts,now) {
+// Five flecks share a draw call. Follow the boot on the platform, with
+// a weight-specific bounce for hot steel, crystal dust or loose leaves.
+function footfall(c,id,t,color,variant) {
+  const push=1-(1-t)**3;
+  const rise=sin(PI*t);
+  c.fillStyle=color;
+  c.globalAlpha=.86*(1-t);
+  c.beginPath();
+  for(let i=0;i<5;i++) {
+    const lane=(i+variant)%3;
+    const x=-(.11+push*(.12+i*.071));
+    const y=-.014-(.04+.086*lane)*rise;
+    const r=.023*(1-.66*t);
+    if (id==='ranger') {
+      const tilt=(lane-1)*rise;
+      c.moveTo(x-r,y-r*tilt);
+      c.quadraticCurveTo(x-r*.5,y-r,x+r,y+r*tilt);
+      c.quadraticCurveTo(x+r*.5,y+r,x-r,y-r*tilt);
+    } else if (id==='arcanist') {
+      c.moveTo(x,y-r*1.4);
+      c.lineTo(x+r*.61,y);
+      c.lineTo(x,y+r*1.4);
+      c.lineTo(x-r*.61,y);
+    } else {
+      c.moveTo(x-r,y);
+      c.lineTo(x+r*2.7,y+r*(1-2*t)*(1+lane));
+      c.lineTo(x,y+r*.61);
+    }
+    c.closePath();
+  }
+  c.fill();
+}
+
+export function weaponEffects(c,hero,rig,state,contacts,now,full=true) {
   c.save();
   c.translate(rig.x,rig.y);
   c.scale(rig.height,rig.height);
@@ -371,15 +444,7 @@ export function weaponEffects(c,hero,rig,state,contacts,now) {
     else volley(c,hero,t,reverse,weight,variant);
     c.restore();
 
-    // Dust fans back along the platform at impact. No glow filter or
-    // per-particle timers are needed for the contact and rebound.
-    const push=1-(1-t)**3;
-    c.globalAlpha=.9*(1-t);
-    c.fillStyle=miss ? '#ff856f' : hero.color;
-    for(let i=0;i<5;i++){
-      const x=-(.11+push*(.12+i*.06)), y=-.014-(.04+.094*(i%3))*sin(PI*t);
-      c.fillRect(x,y,.048*(1-t),.011);
-    }
+    if (full) footfall(c,hero.id,t,miss ? '#ff856f' : hero.color,variant);
   }
   c.restore();
 }

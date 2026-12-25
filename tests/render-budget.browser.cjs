@@ -9,7 +9,7 @@ async function measure(page) {
   await page.addInitScript(()=>localStorage.setItem('typequest-v1',JSON.stringify({
     hero:'arcanist',level:38,unlocked:63,sound:false,
   })));
-  await page.goto('http://127.0.0.1:8080/');
+  await page.goto(process.env.TYPEQUEST_URL || 'http://127.0.0.1:8080/');
   await page.waitForSelector('#arena[data-ready=true]');
   await page.waitForTimeout(1500);
   const metrics=await page.evaluate(async()=>{
@@ -18,8 +18,11 @@ async function measure(page) {
     const press=key=>input.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true}));
     let keys=0,frames=0;
     const start=performance.now();
-    let request;
-    function tick() {
+    const gaps=[];
+    let request,previous;
+    function tick(now) {
+      if (previous!==undefined) gaps.push(now-previous);
+      previous=now;
       frames++;
       request=requestAnimationFrame(tick);
     }
@@ -29,14 +32,18 @@ async function measure(page) {
     await new Promise(resolve=>setTimeout(resolve,4400));
     clearInterval(typing);
     cancelAnimationFrame(request);
+    const elapsed=performance.now()-start;
+    gaps.sort((a,b)=>a-b);
+    const percentile=q=>gaps.length ? gaps[Math.ceil(q*gaps.length)-1].toFixed(1) : 'n/a';
     return {
       keys, damage:text.length-Number(document.querySelector('#boss-hp').getAttribute('aria-valuenow')),
-      frames, fps:(frames*1000/(performance.now()-start)).toFixed(1),
+      frames, fps:(frames*1000/elapsed).toFixed(1),
+      medianMs:percentile(.50), p95Ms:percentile(.95),
     };
   });
   assert.deepEqual(errors,[]);
   assert.equal(metrics.keys,metrics.damage);
-  assert.ok(metrics.keys>0 && metrics.frames>0);
+  assert.ok(metrics.keys>0 && metrics.frames>1);
   return metrics;
 }
 

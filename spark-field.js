@@ -36,6 +36,7 @@ export function sparkField() {
     next=(next+1)%waves.length;
     wave.time=time;
     wave.gain=(burst ? 1 : .59)+energy*.32;
+    wave.accent=burst && !broken;
     wave.length=broken ? .55 : .78-energy*.24;
     wave.centre=broken ? .79 : .21;
     wave.spin=beat%2 ? 1 : -1;
@@ -52,7 +53,7 @@ export function sparkField() {
     const dir=miss ? -1 : 1;
     let u=seed.edge ? (seed.right ? .92 : .08) :
       frac(seed.x+time*.073*seed.speed+.011*cos(seed.spin+time*1.7));
-    let kick=0,twist=0;
+    let kick=0,twist=0,focus=0;
     for(const wave of waves){
       if(wave.time===-Infinity) continue;
       const age=(time-wave.time)/wave.length;
@@ -63,6 +64,7 @@ export function sparkField() {
       const amount=wave.gain*(1-delta*delta);
       kick+=amount;
       twist+=amount*wave.spin;
+      if (wave.accent) focus=max(focus,amount);
     }
     const crest=min(1,kick);
     const a=seed.spin+time*seed.speed*2.1;
@@ -79,19 +81,41 @@ export function sparkField() {
       // Orbit two counter-rotating streams around the route of the bolt.
       const spiral=a+u*7+seed.band*2.1+twist*.68;
       const centre=.52-.09*sin(PI*u);
-      const v=centre+(.21+.09*power)*sin(spiral)+(seed.y-.5)*.19;
+      let v=centre+(.21+.09*power)*sin(spiral)+(seed.y-.5)*.19;
+      dy=.56*cos(spiral);
+      // A space, fourth beat or ability pulls the cloud into a moving
+      // formation. Bend only the sparks the pulse is passing through.
+      if (focus) {
+        const mix=min(1,focus)*.84;
+        const strand=seed.band-1;
+        let arc,slope;
+        if (hero==='arcanist') {
+          const turn=u*tau*1.15+strand*tau/3;
+          arc=.24*sin(turn);
+          slope=.49*cos(turn);
+        } else if (hero==='ranger') {
+          // Three lines of wind converge as they reach the ward.
+          arc=strand*(.29-.31*u)-.09*sin(u*PI);
+          slope=-.12*strand-.11*cos(u*PI);
+        } else {
+          const tilt=seed.band===0 ? -1 : 1;
+          arc=(.52*u-.26)*tilt-.11*sin(PI*u)+strand*.065;
+          slope=.26*tilt-.12*cos(u*PI);
+        }
+        v+=(centre+arc-v)*mix;
+        dy+=(slope-dy)*mix;
+      }
       x=width*u;
       y=high+(low-high)*clamp(v-crest*.051*dir);
       dx=dir;
-      dy=.56*cos(spiral);
     }
     const pulse=.61+.39*sin(a*2+seed.spin);
     const size=unit*(.74+.61*seed.speed+.86*pulse+crest*1.82)*(.69+.47*power);
     out.x=x; out.y=y;
     out.vx=dx*size; out.vy=dy*size;
-    out.length=.86+crest*3.6+(hero==='ranger' ? .84 : 0);
+    out.length=.86+crest*2.8+(hero==='ranger' ? .84 : 0)+focus*3.5;
     out.width=size*(hero==='arcanist' ? .46 : .31);
-    out.glint=!miss && crest>.5 && i%4===0;
+    out.glint=!miss && crest>.5 && i%7<2;
   }
 
   // Four contiguous runs, one fill per ink. Stroke length and shape

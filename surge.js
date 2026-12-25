@@ -40,18 +40,18 @@ export function createSurge(canvas, motion) {
   let strike=0, wave=0, power=0, dirty=false;
   let charged=false, chargeStart=0;
   let soft=false, energy=0, flow=0;
-  let compact=false, late=0;
+  let compact=false, follow=false, late=0;
 
   function reset() {
     if (pending) cancelAnimationFrame(pending);
     field.reset();
     pending = count = overwrite = tier = last = power = energy = flow = 0;
-    if (dirty) c.clearRect(compact?0:left,compact?0:top,width,height);
+    if (dirty) clear();
     dirty = false;
     charged=false;
     late=0;
     if (compact) {
-      compact=false;
+      compact=follow=false;
       canvas.style.cssText='';
       width=0;
     }
@@ -98,13 +98,28 @@ export function createSurge(canvas, motion) {
   // full-screen sheet than drawing the battle. After sustained missed
   // frames keep the caret jets on a small local surface. Major arena bursts
   // stay on the panorama. A rest or a resize restores the full viewport.
-  function fitPassage() {
+  function fitPassage(x,y) {
     const card=document.getElementById('game')?.getBoundingClientRect();
     if (!card || !canvas.style || !card.width || !card.height) return;
-    const w=Math.ceil(card.width+144), h=Math.ceil(card.height+156);
+    // The quote has a fixed scrolling window. Exclude the stats and bars,
+    // leaving room above and behind the first glyph for a full-length tail.
+    const quote=document.getElementById('quote')?.getBoundingClientRect();
+    const crop=quote?.width && quote.height && (quote.width+256)*(quote.height+220)<(card.width+144)*(card.height+156);
+    let w=Math.ceil(crop ? quote.width+256 : card.width+144);
+    let h=Math.ceil(crop ? quote.height+220 : card.height+156);
     if (w*h>width*height*.55) return;
-    left=Math.floor(card.left-72);
-    top=Math.floor(card.top-112);
+    left=Math.floor(crop ? quote.left-192 : card.left-72);
+    top=Math.floor(crop ? quote.top-172 : card.top-112);
+    // At native 4K a whole line can be over 2,000 pixels. A smaller,
+    // unscaled tile preserves the fine tail edges without blending the
+    // empty part of the line every frame. Leave extra space behind the key.
+    follow=crop && w*h>650000 && Number.isFinite(x) && Number.isFinite(y);
+    if (follow) {
+      w=1024;
+      h=424;
+      left=Math.floor(x-412);
+      top=Math.floor(y-242);
+    }
     compact=true;
     field.reset();
     count=power=0;
@@ -116,6 +131,28 @@ export function createSurge(canvas, motion) {
     canvas.height=Math.round(h*ratio);
     c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);
     c.globalCompositeOperation='lighter';
+  }
+
+  // Move once per group of keys or line wrap. Keep live sparks in screen
+  // coordinates when the underlying surface changes its origin.
+  function followCaret(x,y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (x-left>=216 && x-left<=width-96 && y-top>=175 && y-top<=height-56) return;
+    const nextLeft=Math.floor(x-412), nextTop=Math.floor(y-242);
+    for(let i=0;i<count;i++) {
+      pool[i].x+=left-nextLeft;
+      pool[i].y+=top-nextTop;
+    }
+    left=nextLeft;
+    top=nextTop;
+    canvas.style.left=left+'px';
+    canvas.style.top=top+'px';
+  }
+
+  // In compact mode the canvas itself is positioned relative to the page.
+  // Its local (0,0) already includes left and top.
+  function clear() {
+    c.clearRect(compact?0:left,compact?0:top,width,height);
   }
 
   function palette(id,miss) {
@@ -157,24 +194,29 @@ export function createSurge(canvas, motion) {
   }
   function wake(p,t,size,opacity) {
     const end = 1-(1-t)**2;
-    const start = max(0,end-.43*(1-t));
+    const start = max(0,end-.54*(1-t));
     const mid = (start+end)*.5;
     const x0 = p.x+start*p.vx+curl(p,start);
     const y0 = p.y+start*p.vy;
     const x = p.x+end*p.vx+curl(p,end);
     const y = p.y+end*p.vy;
     const cx = 2*(p.x+mid*p.vx+curl(p,mid))-(x+x0)*.5;
-    c.globalAlpha = opacity*.64;
-    c.strokeStyle = p.color;
-    c.lineWidth = max(.55,size*.35);
+    // Spread a curved ribbon normal to its flight path. Its tip meets the
+    // glint, its tail tapers to zero. No line caps or per-spark gradients.
+    const cy=p.y+mid*p.vy;
+    const scale=size*(p.shape===slash ? 1.28 : .54)/(Math.sqrt((x-x0)**2+(y-y0)**2)||1);
+    const dx=(y-y0)*scale, dy=(x0-x)*scale;
+    c.globalAlpha = opacity;
     c.beginPath();
     c.moveTo(x0,y0);
-    c.quadraticCurveTo(cx,p.y+mid*p.vy,x,y);
-    c.stroke();
-    c.globalAlpha = opacity;
-    const glow = size*3.2;
-    c.drawImage(bloom,x-glow,y-glow,glow*2,glow*2);
-    c.beginPath();
+    c.quadraticCurveTo(cx+dx,cy+dy,x,y);
+    c.quadraticCurveTo(cx-dx,cy-dy,x0,y0);
+    // An offset sliver follows the outer edge of the Vanguard's cut.
+    if (p.shape===slash) {
+      c.moveTo(x0+dx*.53,y0+dy*.53);
+      c.quadraticCurveTo(cx+dx*2,cy+dy*2,x,y);
+      c.quadraticCurveTo(cx+dx*1.51,cy+dy*1.51,x0+dx*.53,y0+dy*.53);
+    }
     if (p.shape===spiral) {
       const s = size*(.87+.34*cos(t*11));
       c.moveTo(x,y-s*1.6);
@@ -187,16 +229,16 @@ export function createSurge(canvas, motion) {
       c.lineTo(x-s*.22,y-s*.22);
     } else if (p.shape===leaf) {
       const a = p.spin+t*5;
-      const dx = size*cos(a), dy = size*sin(a);
+      const dx = size*1.31*cos(a), dy = size*1.31*sin(a);
       c.moveTo(x+dx,y+dy);
-      c.quadraticCurveTo(x-.8*dy,y+.8*dx,x-dx,y-dy);
+      c.quadraticCurveTo(x-.59*dy,y+.59*dx,x-dx,y-dy);
+      c.lineTo(x+.25*dy,y-.25*dx);
+      c.lineTo(x-.66*dx+.1*dy,y-.66*dy-.1*dx);
       c.quadraticCurveTo(x+1.2*dy,y-1.2*dx,x+dx,y+dy);
-    } else {
-      c.moveTo(x0,y0);
-      c.quadraticCurveTo(cx-size,p.y+mid*p.vy,x,y-size);
-      c.quadraticCurveTo(cx+size*.7,p.y+mid*p.vy+size,x0,y0);
     }
     c.fill();
+    const glow = size*2.55;
+    c.drawImage(bloom,x-glow,y-glow,glow*2,glow*2);
   }
 
   function sparks(now) {
@@ -210,7 +252,10 @@ export function createSurge(canvas, motion) {
         continue;
       }
       const size = p.size*(1-t*t);
-      const opacity = (1-t)*(soft ? .52 : .93);
+      // Dim the previous ejection as soon as a new key takes the lead.
+      // The transition is timed, so a rapid burst still reads as one stream.
+      const foreground = p.side || p.start===strike ? 1 : 1-clamp(age*3.8)*flow*.61;
+      const opacity = (1-t)*(soft ? .52 : .93)*foreground;
       c.fillStyle = p.color;
       if (p.shape>=slash && p.shape<=leaf) {
         wake(p,t,size,opacity);
@@ -320,6 +365,23 @@ export function createSurge(canvas, motion) {
       const u=(phase+i/n)%1;
       const x=margin*(.45+.17*sin(u*tau+i));
       const y=height*(1.12-1.24*u);
+      // The echo retraces the weapon's actual sine path, fanning apart
+      // as Flow builds. Reuse the margin lane and skip offscreen heads.
+      const lag=.08+.06*flow;
+      if (y>height+2*r || y<-height*lag*1.24-2*r) continue;
+      const tail=margin*(.45+.17*sin((u-lag)*tau+i));
+      const bend=2*margin*(.45+.17*sin((u-lag*.5)*tau+i))-(x+tail)*.5;
+      const fall=height*1.24*lag;
+      const spread=r*(.09+.16*flow);
+      c.strokeStyle=colors[1];
+      c.globalAlpha=pace*.52;
+      c.lineWidth=unit*1.18;
+      c.beginPath();
+      c.moveTo(x,y);
+      c.quadraticCurveTo(bend+spread,y+fall*.5,tail,y+fall);
+      c.moveTo(x,y);
+      c.quadraticCurveTo(bend-spread,y+fall*.5,tail-spread*1.35,y+fall*.84);
+      c.stroke();
       c.save();
       c.translate(x,y);
       c.globalAlpha=pace*(.53+.42*sin(u*PI));
@@ -463,13 +525,13 @@ export function createSurge(canvas, motion) {
       late=max(0,late+(dt>.047?1:-2));
     }
     last = now;
-    c.clearRect(left,top,width,height);
+    clear();
     c.save();
-    c.translate(left,top);
+    if (!compact && (left || top)) c.translate(left,top);
     const age = max(0,now-strike);
     const pulse = power && clamp((now-wave)/(.55+power*.048));
-    const strength = soft ? 0 : clamp((1.35-age)*1.3)*(.69+.17*energy+.14*clamp(1-age*5));
-    const airborne = !soft && field.paint(c,now);
+    const strength = soft || compact ? 0 : clamp((1.35-age)*1.3)*(.69+.17*energy+.14*clamp(1-age*5));
+    const airborne = !soft && !compact && field.paint(c,now);
     if ((tier || charged) && strength) {
       trails(now,0,strength);
       trails(now,1,strength);
@@ -489,16 +551,16 @@ export function createSurge(canvas, motion) {
   // typing cadence, while only a few lead sparks carry a long curved tail.
   function launch(px,py,beat,interval,boost,density) {
     const kind = hero==='arcanist' ? spiral : hero==='ranger' ? leaf : slash;
-    const count = soft ? (charged ? 2 : 1) : slow>.7 ? 2 : charged ? 6 : 3 + Number(boost);
+    const count = soft ? (charged ? 2 : 1) : compact || slow>.7 ? 2 : charged ? 6 : 3 + Number(boost);
     const gain = unit*(soft ? .59 : 1+.17*energy+(charged ? .12 : 0));
     const life = .21 + min(.15,interval*.00038) + .06*flow;
     for (let i=0;i<count;i++) {
       const turn = (beat+i)%2 ? 1 : -1;
       // Pair the heads into crossing cuts, star orbits and leaf arcs.
       const depth = charged ? (i-i%2+1)/count : (i+.5)/count;
-      const reach = gain*(boost ? 50 : 36)*(.96+.35*depth);
+      const reach = gain*(boost ? 53 : 37)*(.96+.35*depth);
       const sweep = kind===slash ? 38 : kind===spiral ? 9 : 17;
-      emit(px,py,-reach*(.05+.89*depth),-reach*(1.22-depth*.54),
+      emit(px,py,-reach*(.1+1.04*depth),-reach*(1.22-depth*.54),
         gain*(kind===slash ? 4 : 5.2),life*(1+.14*i),
         i===0 ? light : i%2 ? colors[1] : colors[3],kind,turn*sweep*gain,false,kind===spiral ? PI*.5 : turn*PI*.5);
     }
@@ -531,13 +593,14 @@ export function createSurge(canvas, motion) {
     if (!width) fit();
     if (!width || !height) return;
     strike = now*.001;
-    if (!compact && width*height>2_500_000 && late>=7) fitPassage();
-    const local=compact || intensity==='soft';
-    if (soft!==local) {
+    if (!compact && width*height>2_500_000 && (late>=(width*height>6_000_000 ? 4 : 7) || intensity==='soft')) fitPassage(x,y);
+    if (follow) followCaret(x,y);
+    if (soft!==(intensity==='soft')) {
       field.reset();
       count=0;
     }
-    soft=local;
+    soft=intensity==='soft';
+    const local=compact || soft;
     energy = clamp(rhythm?.energy ?? 0);
     flow = clamp(rhythm?.flow ?? 0);
     const beat = rhythm?.beat || streak;
@@ -552,12 +615,12 @@ export function createSurge(canvas, motion) {
       palette(id,miss);
     }
     if (miss) count = 0;
-    if (miss || soft) power = 0;
+    if (miss || local) power = 0;
     if (!charged && overdrive) chargeStart=strike;
     charged=overdrive && !miss;
     tier = next;
     const burst = !miss && (rise || special || final || ignition);
-    if (burst && !soft) {
+    if (burst && !local) {
       power = final ? 7 : ignition ? 6 : tier + (special ? 1 : 0);
       wave = strike;
     }
@@ -565,7 +628,7 @@ export function createSurge(canvas, motion) {
     const py = y>=top && y<=top+height ? y-top : height*.67;
     const density = (1-slow*.54)*(width<760 ? .78 : 1)*(soft ? .48 : 1);
     const boost = burst || space || downbeat;
-    if(!soft) field.hit(strike,id,colors,tier,beat,energy,boost,miss,density,charged);
+    if(!local) field.hit(strike,id,colors,tier,beat,energy,boost,miss,density,charged);
     if (miss) {
       for(let i=0;i<12*density;i++) {
         const a=(random()-.5)*2.85;
@@ -578,7 +641,7 @@ export function createSurge(canvas, motion) {
     }
     const amount = miss ? 4+broken*3 : 5+2*tier+3*energy+(boost ? 4+power : 0);
     for (let side=0;side<2;side++) {
-      if (soft) break;
+      if (local) break;
       if (!miss && (rise || final || ignition || (tier===5 && special))) fireworks(side,beat,density);
       // Two mirrored jets take off at the active baseline. Spaces and
       // regular fourth strokes add a second stream from a higher ledge.

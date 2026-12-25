@@ -30,20 +30,32 @@ export const actionCels = {
   ]
 };
 
-// Timing holds the release longer than the transition drawings. A spell,
-// a vault and a grounded cut use different anticipation and recovery.
-const beats = {
-  launch:[[0,0],[.11,1],[.19,2],[.29,3],[.54,10],[.71,9],[.87,11]],
-  vault:[[0,0],[.10,1],[.17,4],[.32,5],[.44,6],[.64,7],[.75,8],[.85,9],[.94,11]],
-  finale:[[0,0],[.07,2],[.16,3],[.26,4],[.36,5],[.46,6],[.62,7],[.76,8],[.84,10],[.93,11]],
-  guard:[[0,11],[.12,10],[.51,0],[.73,8],[.89,11]],
-  return:[[0,8],[.16,9],[.32,2],[.47,10],[.82,11]],
-  draw:[[0,0],[.19,1],[.34,2],[.47,3],[.74,10],[.87,11]],
-};
-export function actionFrame(action,t) {
-  const keys = beats[action];
-  for (let i=keys.length-1;i>=0;i--) if(t>=keys[i][0]) return keys[i][1];
-  return keys[0][1];
+// A sweep joins two sampled weapon sockets. Reversing the direction of
+// travel reverses the curve too. Each pair of curves meets at both tips.
+function sweep(c,hero,x,y,tx,ty,power) {
+  const dx=x-tx, dy=y-ty, mx=(tx+x)*.5, my=(ty+y)*.5;
+  function strand(bend,width,color) {
+    c.fillStyle=color;
+    c.beginPath();
+    c.moveTo(tx,ty);
+    c.quadraticCurveTo(mx+dy*bend,my-dx*bend,x,y);
+    c.quadraticCurveTo(mx+dy*(bend-width),my-dx*(bend-width),tx,ty);
+    c.fill();
+  }
+  if (hero.id==='vanguard') {
+    // Broad edge with a hairline chase on the outside of the blade.
+    strand(.43,.25*power,hero.deep);
+    strand(.43,.105*power,hero.color);
+    strand(.48,.017*power,'#fff9d9');
+  } else if (hero.id==='arcanist') {
+    // Twin orbits around the crystal cross at the ends of each gesture.
+    strand(.35,.11*power,hero.color);
+    strand(-.35,-.08*power,hero.deep);
+  } else {
+    // The bowstring snaps straight just ahead of its wake.
+    strand(.04,.08*power,'#fff9d9');
+    strand(.31,.16*power,hero.color);
+  }
 }
 
 const ref = {vanguard:316,arcanist:319,ranger:316};
@@ -78,25 +90,24 @@ export function actionCostume(hero) {
     const bright = guard ? '#ff6c80' : hero.color;
     const active = !guard && state.t>.14 && state.t<.74;
     if (full && active) {
-      c.save();
-      c.globalCompositeOperation='lighter';
-      for (let i=2;i>=1;i--) {
-        const ghost=combat.sample(hero.id,now-i*37);
-        if (ghost.cel===state.cel) continue;
-        c.globalAlpha=.24/i;
-        stamp(c,rig,ghost);
-        const [tx,ty]=socket(rig,ghost);
-        // Sweep from the actual previous weapon tip, in either direction.
-        const mx=(tx+x)*.5, my=(ty+y)*.5;
-        c.globalAlpha=.5/i;
-        c.beginPath();
-        c.moveTo(tx,ty);
-        c.quadraticCurveTo(mx+(y-ty)*.4,my-(x-tx)*.4,x,y);
-        c.quadraticCurveTo(mx+(y-ty)*.25,my-(x-tx)*.25,tx,ty);
-        c.fillStyle=i===1 ? bright : hero.deep;
-        c.fill();
+      const heavy=state.pose==='special' || state.action==='return';
+      // Sample once, even at very high refresh rates. A short exposure
+      // keeps fast combos readable and the hero remains fully opaque.
+      const ghost=combat.sample(hero.id,now-(heavy ? 58 : 39));
+      const [tx,ty]=socket(rig,ghost);
+      const span=Math.hypot(x-tx,y-ty)/size;
+      if (span>.075) {
+        const exposure=Math.sin(Math.PI*(state.t-.14)/.6);
+        c.save();
+        c.globalCompositeOperation='lighter';
+        if (heavy && ghost.cel!==state.cel) {
+          c.globalAlpha=.23*exposure;
+          stamp(c,rig,ghost);
+        }
+        c.globalAlpha=.75*exposure;
+        sweep(c,hero,x,y,tx,ty,Math.min(1,.62/span));
+        c.restore();
       }
-      c.restore();
     }
     stamp(c,rig,state);
     c.save();

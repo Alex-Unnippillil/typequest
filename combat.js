@@ -1,5 +1,4 @@
 import { samplePose } from './poses.js';
-import { actionFrame } from './flourish.js';
 import { strikeMs, furyMs, impactAt, furyLimit } from './boss-combat.js';
 
 const clamp = x => Math.min(1,Math.max(0,x));
@@ -13,6 +12,10 @@ const rest = [100];
 const impact = 100*impactAt;
 const footwork = {
   vanguard: {
+    // Set the back foot, drive through the cut and skid on the landing.
+    launch: [[0,0],[12,1,-5],[22,2,6],[30,3,16],[51,10,18],[71,8,7],[90,11]],
+    vault: [[0,0],[13,1,-4],[22,4,-2,10],[34,5,3,16],[47,6,13,8],[57,7,18],[77,8,12],[86,9,4],[95,11]],
+    finale: [[0,0],[9,1,-5],[16,2,2,4],[22,3,6,11],[29,4,5,16],[42,5,8,18],[51,6,17,8],[58,7,19],[81,8,10],[94,11]],
     // A cut from the floor into high guard, then a low diving thrust.
     rise: [[0,0],[18,1,-3],[34,2,8],[54,3,13],[76,10,5],[95,11]],
     drive: [[0,9],[16,5,-3,4],[31,6,9,6],[53,7,16],[79,0,9],[95,8]],
@@ -24,6 +27,10 @@ const footwork = {
     draw: [[0,0],[18,1,-4],[36,10,9],[54,2,13],[72,3,9],[91,11]]
   },
   arcanist: {
+    // Hold the staff aloft, float through the apex and lower it slowly.
+    launch: [[0,0],[11,1,-3,2],[23,2,-2,7],[38,3,3,13],[60,10,8,12],[72,9,9,8],[94,11]],
+    vault: [[0,0],[9,1,-2],[19,4,0,10],[36,5,2,18],[45,6,9,17],[61,7,12,10],[75,8,8],[83,9,5,2],[94,11]],
+    finale: [[0,0],[8,2,-3,5],[15,3,-1,12],[23,4,2,18],[39,5,3,18],[48,6,12,15],[66,7,13,3],[74,8,10],[86,10,4,3],[96,11]],
     // Raise the staff in an arc, then cast with a two-handed sweep.
     rise: [[0,0],[16,1,-1],[32,2,1,6],[51,3,3,11],[72,4,1,7],[93,11]],
     drive: [[0,10],[16,5,-3,6],[30,6,4,8],[54,7,11,3],[73,8,6],[94,9]],
@@ -36,6 +43,10 @@ const footwork = {
     draw: [[0,1],[17,9,-2,3],[39,3,2,10],[61,2,7,8],[80,10,4,3],[96,11]]
   },
   ranger: {
+    // Loose on the rise, nock in mid-air and brake in a three-point crouch.
+    launch: [[0,0],[11,1,-2],[19,2,4],[27,3,6],[41,10,-4],[53,2,1],[68,9,-7],[91,11]],
+    vault: [[0,0],[8,1,-2],[16,4,4,9],[27,5,5,15],[40,6,-4,12],[56,7,-12],[69,8,-10],[83,9,-4],[94,11]],
+    finale: [[0,0],[7,1,-2],[14,2,3],[21,3,6,5],[30,4,4,15],[40,5,-2,18],[49,6,-11,12],[63,7,-15],[76,8,-11],[86,10,-3],[97,11]],
     // Elevate from a kneeling draw, then loose again while backstepping.
     rise: [[0,0],[14,1,-2],[31,2,1],[48,3,6],[78,10,-2],[96,11]],
     drive: [[0,9],[16,4,3,6],[33,5,0,10],[51,6,-6,7],[73,7,-11],[94,8]],
@@ -49,41 +60,34 @@ const footwork = {
   }
 };
 
+// Zero velocity at a reversal, continuous velocity through intermediate
+// drawings. The harmonic mean keeps every segment between its two keys.
+function slope(a,b,d) {
+  return ((b[d] ?? 0)-(a[d] ?? 0))/(b[0]-a[0]);
+}
+function tangent(prev,next) {
+  return prev*next>0 ? 2*prev*next/(prev+next) : 0;
+}
+function track(steps,i,u,d) {
+  const a=steps[i], b=steps[i+1] ?? rest;
+  const speed=slope(a,b,d);
+  const enter=i ? tangent(slope(steps[i-1],a,d),speed) : 0;
+  const exit=steps[i+1] ? tangent(speed,slope(b,steps[i+2] ?? rest,d)) : 0;
+  const v=1-u;
+  return .01*((a[d] ?? 0)+(b[0]-a[0])*(speed*u*u*(3-2*u)+u*v*(enter*v-exit*u)));
+}
+
 function gesture(id,move,body,t) {
   const steps=footwork[id][move.style];
-  if (steps) {
-    let i=0;
-    // Avoid slipping one cel when subtracting fractional rAF timestamps.
-    while (i+1<steps.length && steps[i+1][0]<=100*t+1e-7) i++;
-    const [beat,cel,x=0,y=0]=steps[i];
-    const [end,,tx=0,ty=0]=steps[i+1] ?? rest;
-    const u=smooth((100*t-beat)/(end-beat));
-    body.dx=(x+(tx-x)*u)*.01;
-    body.lift=(y+(ty-y)*u)*.01;
-    return cel;
-  }
-
-  // Keep the release, airborne drawings and landing in phase. The sword
-  // dives late, the mage hangs at the apex and the bow fires in retreat.
-  const {action}=move;
-  const leap=action!=='launch';
-  const u=clamp(action==='finale' ? (t-.235)/.385 : (t-.15)/.49);
-  const air=leap ? 4*u*(1-u) : 0;
-  const windup=smooth(t/.15)-smooth((t-.15)/.21);
-  const recover=smooth((t-.68)/.32);
-  if (id==='vanguard') {
-    body.dx=.18*(smooth((t-(leap ? .31 : .12))/(leap ? .32 : .24))-recover)-.04*windup;
-    body.lift=.157*air;
-  } else if (id==='arcanist') {
-    const drift=smooth((t-.14)/.4)-recover;
-    body.dx=.117*drift-.021*windup;
-    body.lift=leap ? .179*air*(2-air) : .107*(smooth((t-.08)/.29)-smooth((t-.55)/.43));
-  } else {
-    const shoot=smooth((t-.38)/.19)-recover;
-    body.dx=.056*(smooth(t/.26)-recover)-.149*shoot;
-    body.lift=.154*air;
-  }
-  return actionFrame(action,t);
+  let i=0;
+  // Avoid slipping one cel when subtracting fractional rAF timestamps.
+  while (i+1<steps.length && steps[i+1][0]<=100*t+1e-7) i++;
+  const [beat,cel]=steps[i];
+  const [end]=steps[i+1] ?? rest;
+  const u=clamp((100*t-beat)/(end-beat));
+  body.dx=track(steps,i,u,2);
+  body.lift=track(steps,i,u,3);
+  return cel;
 }
 
 // Sample on the existing battle clock. There is only one active gesture.

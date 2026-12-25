@@ -167,7 +167,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     if (!extra && !costume?.(c,rig,state.body)) drawHero(c,hero.id,{...rig,...state});
     const action = extra ? state.action : state.pose;
     if (actor.dataset.action!==action) actor.dataset.action=action;
-    if (animated) weaponEffects(c,hero,rig,state,combat.contacts,now);
+    if (animated) weaponEffects(c,hero,rig,state,combat.contacts,now,full);
     if (overdrive) orbit(c,rig,hero,now,true);
   }
 

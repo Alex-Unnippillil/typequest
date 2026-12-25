@@ -67,8 +67,10 @@ export function footSeal(c,x,y,r,tint,facets) {
   c.save();
   c.translate(x,y);
   const shade=c.createRadialGradient(0,0,0,0,0,r*1.28);
-  shade.addColorStop(0,'#000000e8');
-  shade.addColorStop(.62,'#080808e0');
+  shade.addColorStop(0,'#030203eb');
+  shade.addColorStop(.41,'#0c080bfd');
+  shade.addColorStop(.58,'#171414e8');
+  shade.addColorStop(.68,tint+'89');
   shade.addColorStop(.8,tint+'51');
   shade.addColorStop(1,tint+'00');
   c.save();
@@ -84,6 +86,27 @@ export function footSeal(c,x,y,r,tint,facets) {
     c.ellipse(0,0,r*radius,r*.133*radius,0,start,end);
     c.stroke();
   };
+  // Foreshortened grooves and alternating enamel facets stay anchored
+  // to the stone. Small plates use only the two silhouette lines.
+  if (r>=59) {
+    c.save();
+    c.scale(r,r*.133);
+    c.beginPath();
+    for (let i=0;i<facets;i++) {
+      c.rotate(tau/facets);
+      c.moveTo(.72,0);
+      c.lineTo(.85,.072);
+      c.lineTo(.98,0);
+      c.lineTo(.85,-.072);
+      c.closePath();
+    }
+    c.fillStyle='#ffedb5';
+    c.fill();
+    c.restore();
+    stroke(.56,Math.max(.75,r*.009),tint+'8f');
+    stroke(.64,Math.max(1,r*.014),'#ffdda08c');
+    stroke(.8,Math.max(1,r*.017),'#24151e');
+  }
   stroke(.83,Math.max(.7,r*.011),tint+'bc');
   stroke(1,Math.max(.8,r*.012),'#ffdda0bc');
   for(let i=0;i<facets;i++) {
@@ -116,6 +139,37 @@ export function heroCrest(c,x,y,r,hero) {
   c.beginPath();
   c.arc(0,0,.904,.63*Math.PI,1.55*Math.PI);
   c.stroke();
+  // Cut the same brass facets into the open edge as the platform.
+  // The longer notches follow the arc of the class emblem.
+  if (r>=88) {
+    c.save();
+    c.lineWidth=.007;
+    c.strokeStyle=hero.color+'b9';
+    c.beginPath();
+    for (let i=-24;i<=24;i++) {
+      c.save();
+      c.rotate(i*.033);
+      c.moveTo(-.885,0);
+      c.lineTo(i%6 ? -.858 : -.79,0);
+      c.restore();
+    }
+    c.stroke();
+    c.rotate(-.94);
+    for (let i=0;i<2;i++) {
+      c.beginPath();
+      c.moveTo(-1.075,0);
+      c.lineTo(-.971,-.039);
+      c.lineTo(-.818,0);
+      c.lineTo(-.971,.039);
+      c.closePath();
+      c.fillStyle=hero.deep;
+      c.fill();
+      c.strokeStyle='#ffe3a9';
+      c.stroke();
+      c.rotate(1.88);
+    }
+    c.restore();
+  }
   // Different silhouettes remain identifiable even in reduced motion.
   if (mage) {
     // An ivory crescent and two stars.

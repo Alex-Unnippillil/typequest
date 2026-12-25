@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { guardianAnchor, GuardianTimeline, defeatSpan } from '../guardian-stage.js';
+import { approach, guardianAnchor, GuardianTimeline, defeatSpan } from '../guardian-stage.js';
 import { guardianScores, sampleMotion } from '../guardian-motion.js';
 import { guardianNames } from '../boss-guardians.js';
 import { createGuardianFX } from '../guardian-fx.js';
@@ -75,4 +75,23 @@ test('no stale particle work after changing stage or resuming a background tab',
   effects.hit(1,{magic:{index:0},final:true});
   effects.paint({save(){},restore(){}},5,1000,350,650,160,145);
   assert.equal(effects.active,false);
+});
+
+test('guardian charge follows each feint, peaks on the strike pose and returns to its anchor',()=>{
+  for (const score of guardianScores) {
+    const charge=approach(score,.25,true);
+    const contact=approach(score,.62,true);
+    assert.ok(charge.x>0 && charge.scale<1);
+    assert.equal(Math.sign(charge.y),Math.sign(score.feint[1]));
+    assert.ok(contact.x<approach(score,.62,false).x && contact.scale>1);
+    assert.equal(Math.sign(contact.y),Math.sign(score.contact[1]));
+    for (const t of [0,1]) {
+      const pose=approach(score,t,true);
+      assert.ok(pose.x===0 && pose.y===0 && pose.scale===1);
+    }
+    for (let k=0;k<100;k++) {
+      const pose=approach(score,k/100,true);
+      assert.ok(pose.x>=contact.x && Math.abs(pose.y)<.1 && pose.scale<=contact.scale);
+    }
+  }
 });

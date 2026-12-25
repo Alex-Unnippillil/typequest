@@ -187,7 +187,8 @@ test('motion, pause and visibility changes always release the frame loop', t => 
 });
 
 test('sustained late frames on a large display keep glints local until the burst rests',t=>{
-  const {canvas,fx,frame}=setup(t);
+  const trace=[];
+  const {canvas,fx,frame}=setup(t,trace);
   canvas.style={};
   document.getElementById=id=>id==='game'?{
     getBoundingClientRect:()=>({left:1320,top:820,width:1200,height:360,right:2520}),
@@ -201,9 +202,56 @@ test('sustained late frames on a large display keep glints local until the burst
   }
   assert.ok(canvas.width<initial && canvas.width*canvas.height<=651000);
   assert.ok(canvas.style.cssText.includes('left:1248px'));
+  trace.length=0;
   frame(16);
+  assert.deepEqual(trace.find(([op])=>op==='clearRect'),['clearRect',0,0,1344,516]);
+  assert.ok(!trace.some(([op])=>op==='translate'),'local surface already includes its offset');
+  assert.ok(trace.some(([op,,x,y])=>op==='drawImage' && x>200 && x<400 && y>100 && y<240));
   fx.refresh();
   assert.equal(canvas.style.cssText,'');
   hit();
   assert.equal(canvas.width,initial);
+});
+
+test('soft particles trim the 4K canvas around the quote even on the first key',t=>{
+  const trace=[];
+  const {canvas,fx,frame}=setup(t,trace);
+  canvas.style={};
+  const bounds={
+    game:{left:1320,top:820,width:1200,height:360,right:2520},
+    quote:{left:1380,top:950,width:1080,height:110},
+  };
+  document.getElementById=id=>bounds[id]?{getBoundingClientRect:()=>bounds[id]}:null;
+  fx.hit({hero:'ranger',intensity:'soft',x:1390,y:965,overdrive:true,streak:35});
+  trace.length=0;
+  frame(32);
+  assert.equal(canvas.width,1336);
+  assert.equal(canvas.height,330);
+  assert.ok(trace.some(([op,,x,y])=>op==='drawImage' && x>80 && x<220 && y>40 && y<190));
+  assert.ok(!trace.some(([op])=>op==='translate'||op==='stroke'));
+  frame(1000);
+  assert.equal(canvas.style.cssText,'');
+});
+
+test('native 4K tile follows the next line without scaling or shifting the caret jets', t=>{
+  const trace=[];
+  const {canvas,fx,frame}=setup(t,trace);
+  canvas.style={};
+  const bounds={
+    game:{left:840,top:980,width:2160,height:660,right:3000},
+    quote:{left:940,top:1200,width:1960,height:310},
+  };
+  document.getElementById=id=>bounds[id]?{getBoundingClientRect:()=>bounds[id]}:null;
+  for(const [x,y] of [[2760,1234],[970,1334],[1560,1334]]) {
+    fx.hit({hero:'vanguard',intensity:'soft',x,y,streak:32});
+    assert.equal(canvas.width,1024);
+    assert.equal(canvas.height,424);
+    trace.length=0;
+    frame(22);
+    assert.ok(trace.some(([op,,cx,cy])=>op==='drawImage' && cx>320 && cx<440 && cy>160 && cy<255));
+  }
+  assert.equal(canvas.style.left,'1148px');
+  assert.equal(canvas.style.top,'1092px');
+  fx.refresh();
+  assert.equal(canvas.style.cssText,'');
 });

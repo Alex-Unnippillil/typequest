@@ -59,3 +59,24 @@ test('Overdrive draws three different crests without extra batches or unrelated 
   }
   assert.equal(patterns.size,3);
 });
+
+test('hero formations follow an accent wave and release the same particles after it passes',()=>{
+  const fields=['ranger','arcanist','vanguard'].map(id=>{
+    const field=sparkField();
+    field.fit(1440,900,145,362,234,1);
+    field.hit(1,id,palette,5,20,1,true,false,1,false);
+    return field;
+  });
+  function shapes(t){
+    return fields.map(field=>{
+      const rows=[], p={};
+      for (let i=0;i<field.count;i++){
+        field.sample(i,t,p);
+        rows.push(p.y);
+      }
+      return rows.join(',');
+    });
+  }
+  assert.equal(new Set(shapes(1.26)).size,3);
+  assert.equal(new Set(shapes(1.61)).size,1);
+});
