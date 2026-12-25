@@ -17,6 +17,7 @@ export async function socketRoom({ id, host, self, signal, ready, fail, receive,
   const links = new Map();
   let socket, owner, incoming = Promise.resolve(), outgoing = Promise.resolve(), seq = 0;
   let reconnectTimer, openingTimer, attempts=0, outage=0, pending=0, lastBeat=0, lastHello=0;
+  let checkedSilence=0;
   const connected = () => socket?.readyState===WebSocket.OPEN;
 
   function unlink(player) {
@@ -191,6 +192,13 @@ export async function socketRoom({ id, host, self, signal, ready, fail, receive,
     const now=Date.now();
     if (outage && now-outage>25000) return fail('Relay unavailable. Retry the invite or use a direct connection.');
     if (!connected()) return;
+    // Wi-Fi changes can leave an apparently OPEN pipe with no inbound data.
+    // Try one fresh connection after two missing beats, before seats expire.
+    if (!outage && links.size && now-checkedSilence>16000 &&
+        [...links.values()].every(link=>now-link.seen>15000 && now-link.seen<30000)) {
+      checkedSilence=now;
+      return disconnected(socket);
+    }
     if (!host && (!owner || outage) && now-lastHello>1450) hello();
     for(const [player,link] of links) {
       if (now-link.seen>30000) lost(player);

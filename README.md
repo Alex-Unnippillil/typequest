@@ -132,6 +132,8 @@ Enable **Continuous rounds** in the lobby to move to the next boss automatically
 
 Guests can join while the lobby is open. A player who leaves Versus before finishing is marked as having left. If a player leaves Co-op with an unfinished section, the others return to the lobby to redistribute the passage. Removing a guest ends that connection. Anyone with the link can try to reconnect. Create a new room to replace an invite. Closing the host tab ends the party.
 
+If the online relay drops briefly, leave the game open. TypeQuest reconnects to the same room, keeps each seat and catches up on missed progress. It can take a few seconds for the other player’s progress to catch up. The round clock keeps running. A longer outage can end the session. Choose **Retry invite** to return to an open lobby. Reloading or closing the host tab ends that room.
+
 ### Run a LAN server
 
 Use Node.js 22 or newer. The game needs no package installation or build step.
@@ -189,11 +191,15 @@ Solo timing starts on the first attempted character. Opening an in-game panel pa
 
 Finish a solo passage with at least 90% accuracy and a measured speed of 1 to 300 WPM. Select **Share** on the result sheet, enter a public nickname and confirm with **Post score**. Sharing is optional. Reading the board creates no identity. Submitting the first score creates a dedicated signing identity in this browser. Clearing site data loses access to that identity.
 
+The game confirms a post by opening a new connection and reading back the signed score. Leave **Leaderboard** open on the second computer to see live changes. Set the filter to **All levels** or the passage you just played. A different browser has its own player identity even if you use the same nickname.
+
+If confirmation fails, select **Retry sync** in **Leaderboard** on the original browser. This works after a reload. You can also use it if an older shared score is missing. A retry sends the saved signed bests again. A local record alone does not count as a global ranking. Scores you never chose to share remain private.
+
 The board shows the fastest result per identity overall or on a selected passage. Higher accuracy breaks speed ties, then lower elapsed time. Only improvements replace existing entries. Public nicknames can be reused by other people. The game validates timing, error counts and signatures. The rankings are community-reported, so treat them as friendly competition.
 
 GitHub Pages serves the client. The game queries independent public Nostr relays when you open the leaderboard or submit a score. Each signed record includes a public identifier, timestamp, chosen nickname and the level numbers, times and error counts of all the bests you elected to share. Use a pseudonym. Public copies can persist indefinitely. Relays can observe connection metadata. They may limit queries, expire entries or be unavailable.
 
-The client uses addressable event kind `39127` with a game-specific `d` tag. It requests up to 250 recent records per relay, merges the newest valid records and displays up to 100 leaders plus your own rank when present. A write succeeds after a matching positive acknowledgement. Testing uses in-memory relays so it never posts scores to the public board.
+The client uses addressable event kind `39127` with the original game-specific `d` tag. It requests up to 250 recent records per relay, merges the newest valid records and displays up to 100 leaders plus your own rank when present. A successful submission needs a matching positive acknowledgement and a fresh read of the same signed event. Subscriptions stay connected for live updates while the board is visible. They retry interrupted connections and close on dismissal. Different relays can retain different records, especially during outages.
 
 ## How rooms work
 
@@ -207,6 +213,8 @@ The client uses addressable event kind `39127` with a game-specific `d` tag. It 
 Run `npm test` for the typing, campaign, record, server and match tests. Run `npm start` to test locally. All imports and assets are relative so GitHub Pages can serve this project under `/typequest/`.
 
 For an optional browser check, install Playwright locally with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. With the local server running, run `node tests/interface.browser.cjs`. This checks the map, menus, health bar and reading settings in an isolated browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
+
+Run `node tests/leaderboard.browser.cjs` with the same setup to check two independent profiles, an acknowledged write that was never stored, a reload and retry, and live rankings. The test intercepts all WebSockets in memory so no test score reaches a public board.
 
 | Code | Responsibility |
 | --- | --- |
@@ -235,7 +243,8 @@ For an optional browser check, install Playwright locally with `npm install --no
 | `server.mjs` | Static server and four-seat LAN relay |
 | `scenery.js`, `panorama.js`, `detail-worker.js`, `assets/scenes/` | 64 original panoramas, device-scale framing and off-thread sharpening |
 | `living-world.js`, `weather-front.js`, `backdrop.js` | Animated landmarks, ambient creatures, weather and spells |
-| `leaderboard.js` | Opt-in signed scores and public relay access |
+| `leaderboard.js`, `score-relays.js` | Opt-in signed scores, saved retries, readback confirmation and live rankings |
+| `delivery.js` | Per-seat delivery windows, progress coalescing and ordered replay |
 | `sounds.js`, `audio/` | Decoded keyboard and reward sound effects |
 
 The opening two scenes each use a 2,172 × 724 WebP. From level 3 onward, each 1,774 × 887 file contains two full-width scenes. The renderer crops inside the shared seam, follows device pixel density up to a six-megapixel plate and moves the camera in whole display pixels. On larger displays the game enlarges these sources. When enlargement exceeds 12%, compatible browsers restore edge contrast once per crop in a worker. Weather and spells render on separate surfaces. The cache keeps the current and neighboring landscape sheets, and travel reuses the destination image. Older `assets/world-*.webp` sheets load only if the corresponding HD image fails.

@@ -158,17 +158,14 @@ async function direct({ host, self, id, signal, fail, ready, receive, enter, lea
   function reconnect() {
     if (signal.aborted || peer.destroyed) return;
     clearTimeout(retry);
-    if (++attempts>5) {
-      // A live data channel can finish its race without the signaling server.
-      if (links.size) return;
-      return fail('The signaling service disconnected. Retry the invite.');
-    }
+    // A live data channel can finish its race without the signaling server.
+    if (++attempts>5 && !links.size) return fail('The signaling service disconnected. Retry the invite.');
     if (!recovering) network(true);
     recovering=true;
     retry=setTimeout(()=>{
       if (signal.aborted || !peer.disconnected) return;
       try { peer.reconnect(); } catch { reconnect(); }
-    },Math.min(500*2**(attempts-1),5000));
+    },Math.min(500*2**Math.min(4,attempts-1),5000));
   }
   peer.on('error', error => {
     if (opened && ['network','socket-error','socket-closed'].includes(error.type)) return reconnect();
