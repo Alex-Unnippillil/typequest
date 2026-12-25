@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#0d0d1b">
   <meta name="description" content="Fight 64 illustrated bosses with famous historical quotes, race a personal best or bring three friends into a shared battle.">
   <title>TypeQuest · A typing adventure</title>
-  <link rel="icon" href="./assets/sword.svg">
+  <link rel="icon" href="./assets/northstar.svg">
   <link rel="preload" href="./assets/mono.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./assets/heroes.webp" as="image">
   <link rel="stylesheet" href="./style.css">
@@ -18,6 +18,7 @@
   <link rel="stylesheet" href="./score.css">
   <link rel="stylesheet" href="./library-view.css">
   <link rel="stylesheet" href="./opening.css">
+  <link rel="stylesheet" href="./atlas.css">
   <script type="module" src="./app.js"></script>
 </head>
 <body>
@@ -30,7 +31,7 @@
   <a class="skip-game" href="#capture">Skip to typing</a>
   <header>
     <div class="topbar">
-      <button class="brand" data-action="home" aria-label="TypeQuest home"><img src="./assets/sword.svg" alt=""><span>Type<b>Quest</b></span></button>
+      <button class="brand" data-action="home" aria-label="TypeQuest home"><img src="./assets/northstar.svg" alt=""><span>Type<b>Quest</b></span></button>
       <nav aria-label="Game">
         <button data-action="map" id="campaign" class="active"><i data-i="map-trifold"></i>Campaign</button>
         <button data-action="heroes" id="heroes"><i class="portrait"></i>Heroes</button>
@@ -39,7 +40,7 @@
         <button data-action="stats"><i data-i="chart-bar"></i>Stats</button>
       </nav>
       <div class="tools">
-        <button id="xp" data-action="stats" title="Experience points"><i data-i="star-fill"></i><span>0 XP</span></button>
+        <button id="xp" data-action="stats" title="Experience points"><i data-i="star-duotone"></i><span>0 XP</span></button>
         <span class="divider"></span>
         <button class="tool" data-action="focus-mode" id="focus-mode" aria-label="Focus mode" aria-pressed="false" aria-keyshortcuts="F2" title="Focus mode (F2)">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H5a1 1 0 0 0-1 1v4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/><circle cx="12" cy="12" r="3.5"/></svg>
@@ -63,6 +64,7 @@
         </div>
         <div id="boss-hp" role="meter" aria-valuemin="0">
           <b></b><span id="boss-phase" aria-hidden="true"><span id="phase-text"></span></span><span class="bar-cap"></span>
+          <span class="ward-mark" aria-hidden="true"></span><span class="ward-mark" aria-hidden="true"></span>
         </div>
       </div>
       <div id="entrance" hidden aria-hidden="true"><i></i><b>VS</b><i></i></div>
@@ -90,10 +92,10 @@
       <section id="game" aria-label="Typing test">
         <div id="race" hidden></div>
         <div class="metrics">
-          <span title="Words per minute"><i data-i="lightning-fill"></i><strong id="wpm">0</strong> <small>WPM</small></span>
-          <span><i data-i="target"></i><strong id="accuracy">100%</strong> <small>Accuracy</small></span>
-          <span><i data-i="fire-fill"></i><strong id="streak">0</strong> <small>Streak</small><span id="combo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
-          <span><i data-i="timer"></i><strong id="time">0:00</strong> <small>Time</small></span>
+          <span title="Words per minute"><i data-i="lightning-duotone"></i><strong id="wpm">0</strong> <small>WPM</small></span>
+          <span><i data-i="target-duotone"></i><strong id="accuracy">100%</strong> <small>Accuracy</small></span>
+          <span><i data-i="fire-duotone"></i><strong id="streak">0</strong> <small>Streak</small><span id="combo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
+          <span><i data-i="timer-duotone"></i><strong id="time">0:00</strong> <small>Time</small></span>
           <span id="battle-score"><b id="rate">1×</b><strong id="points">0</strong><small>Score</small>
             <span aria-hidden="true" id="score-flash" hidden></span>
           </span>

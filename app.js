@@ -188,6 +188,12 @@ function focusGame() {
   if (touch && match) normalHint();
   if (touch) $('#game').scrollIntoView({ block: 'center' });
 }
+const panelSeals = {
+  levels:'map-trifold', stats:'chart-line-up', multi:'users', lobby:'users-three',
+  settings:'gear-six', results:'trophy', recap:'trophy', about:'scroll', chronicle:'book-open',
+  leaderboard:'trophy', publish:'medal', invitePrompt:'link-simple', joining:'broadcast',
+  error:'info', confirm:'info', offline:'globe',
+};
 function show(view, title, content, wide = false) {
   dismissEntrance();
   stopRoster?.();
@@ -198,7 +204,9 @@ function show(view, title, content, wide = false) {
   modal = view;
   panel.className = view + (wide ? ' wide' : '');
   panel.classList.toggle('launch',view==='heroes' && !profile.hero);
-  panel.innerHTML = '<div class="modal-head"><h2 id="panel-title">' + title + '</h2>' +
+  const seal = panelSeals[view];
+  panel.innerHTML = '<div class="modal-head"><h2 id="panel-title">' +
+    (seal ? '<span class="panel-seal" aria-hidden="true">'+icon(seal)+'</span>' : '') + title + '</h2>' +
     '<button data-action="close" class="tool" aria-label="Close">' + icon('x') + '</button></div>' + content;
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
@@ -253,7 +261,7 @@ function normalHint() {
   else if (run.start === null) {
     const first = run.text.split(' ')[0];
     const prompt = touch ? 'Tap to type' : first.length<=12 ? 'Type “'+first+'”' : 'Start typing';
-    hint(prompt + ' · ' + stageArt.goal);
+    hint(prompt + ' · ' + (stageArt.goal.startsWith('Type ') ? stageArt.name+'  +500 pts' : stageArt.goal));
   }
   else if (match?.mine) hint('Waiting for the party', 'clock');
   else if (match && touch && document.activeElement !== input) hint('Tap to type');
@@ -812,7 +820,8 @@ function levelMap() {
   wireSearch(panel,quotes,worldName);
   if (!touch) $('#find-level').focus({preventScroll:true});
   const list = $('.levels-list');
-  list.scrollTop = Math.max(0, $('.selected').offsetTop - list.offsetTop - list.clientHeight * .35);
+  const row = list.querySelector('.selected');
+  list.scrollTop = Math.max(0, row.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight * .35);
 }
 function statistics() {
   const best = Object.values(profile.best);
@@ -823,7 +832,7 @@ function statistics() {
   const high = Math.max(1,...recent.map(x => x.wpm));
   const scores=Object.values(profile.arcade);
   show('stats', 'Your stats', scoreGrid([[fastest,'Best WPM'],[longest,'Top streak'],[best.length + '/' + quotes.length,'Levels'],[profile.xp,'XP']]) +
-    '<div class="achievements">' + [['trophy','Sum of best scores',number(scores.reduce((n,s)=>n+s.points,0))+' pts'],
+    '<div class="achievements">' + [['trophy','Best scores combined',number(scores.reduce((n,s)=>n+s.points,0))+' pts'],
       ['book-open-duotone','Stage arts',scores.filter(s=>s.art).length+' / '+quotes.length],
       ['chart-line-up','Longest flow',profile.bestFlow + ' keys'],['sparkle-duotone','Runes collected',totalRunes+' / '+quotes.length*3],['star','Perfect passages',best.filter(x => x.stars === 3).length],['flag-banner','Versus wins',profile.wins],
       ['users','Co-op finishes',profile.team],['keyboard','Total runs',profile.plays]].map(([i,name,v]) =>
@@ -851,11 +860,11 @@ function multiplayer() {
   const choice = (id, name, desc, symbol) => '<button class="choice ' + (selection === id ? 'selected' : '') +
     '" data-action="' + id + '" aria-pressed="' + (selection === id) + '">' + icon(symbol) + '<span>' + name + '<small>' + desc +
     '</small></span>' + icon(selection === id ? 'check-circle-fill' : 'caret-right') + '</button>';
-  show('multi','Multiplayer','<p class="dim">Play solo or invite up to three friends. You decide when the round starts.</p>' +
+  show('multi','Multiplayer','<p class="dim">Host a match for 1–4 players. Start when you’re ready.</p><div class="modes">' +
     choice('versus','Versus','Race through the same passage. Fastest time wins.','sword-duotone') +
     choice('coop','Co-op','Split the passage and finish as a team.','users-duotone') +
-    playerField() + '<label class="level-select">Starting passage' + chooseLevel(level,'pick') +
-    '</label>' + opponent(level) + (location.protocol === 'https:' ?
+    '</div><div class="roster-fields">' + playerField() + '<label class="level-select">Starting passage' + chooseLevel(level,'pick') +
+    '</label></div>' + opponent(level) + (location.protocol === 'https:' ?
     '<label class="setting"><span>Direct connection<small>Use WebRTC instead of the encrypted relay</small></span><input type="checkbox" id="direct"' +
     (peer ? ' checked' : '') + '></label>' : '') + button('host','Create room','link-simple','primary full') +
     '<p class="footnote">Keep this tab open. Only invite people you trust. Direct connections may share your IP address.</p>');
@@ -1030,12 +1039,14 @@ function act(action, el) {
       .catch(e => {if (e.name !== 'AbortError' && $('#link')) copyLink($('[data-action="copy"]'));}); break;
     case 'multi': multiplayer(); break;
     case 'coop': case 'versus': {
-      const prior = $('#pick').value, name = $('#nickname').value;
+      // Preserve form values, focus and scroll position when changing sides.
       selection = action;
-      multiplayer();
-      $('#pick').value = prior;
-      panel.querySelector('.opponent').outerHTML = opponent(Number(prior));
-      $('#nickname').value = name;
+      for (const choice of panel.querySelectorAll('.modes .choice')) {
+        const selected = choice.dataset.action===selection;
+        choice.classList.toggle('selected',selected);
+        choice.setAttribute('aria-pressed',String(selected));
+        choice.lastElementChild.outerHTML = icon(selected ? 'check-circle-fill' : 'caret-right');
+      }
       break;
     }
     case 'host': connect(null,Number($('#pick').value)); break;
