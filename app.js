@@ -903,6 +903,7 @@ function lobby(reason = '') {
   const scroll = modal === 'lobby' ? panel.scrollTop : 0;
   show('lobby',match.title + ' room', invite + '<div class="online"><i></i> Party · ' + count + ' / ' + maxPlayers +
     (count === maxPlayers ? ' · Full' : '') + '</div><div class="seats">' + seats + '</div>' + options +
+    '<div id="roomNetwork" role="status"></div>' +
     (reason ? '<p id="roomReason"></p>' : '') +
     '<div class="opponent">' + portrait(match.level) + '<div>' + encounters[match.level].title + '<small>' +
     (mode === 'coop' ? (quotes[match.level].text.length-count+1) + ' shared HP' : 'Fastest finish wins') +
@@ -915,12 +916,22 @@ function lobby(reason = '') {
     $('#link').onclick = () => $('#link').select();
   }
   if (reason) $('#roomReason').textContent = reason;
+  if (match.reconnecting) networkStatus(true);
   if (keep) document.getElementById(keep)?.focus({preventScroll:true});
   panel.scrollTop = scroll;
 }
+function networkStatus(retrying) {
+  const message = retrying ? 'Connection interrupted. Reconnecting…' : 'Connection restored.';
+  if (modal==='joining') $('#panel .dim').textContent = retrying ? message : 'Connecting…';
+  else if (modal==='lobby') {
+    $('#roomNetwork').textContent = retrying ? message : '';
+    const start = panel.querySelector('[data-action=start]');
+    if (start && !match.peer) start.disabled = retrying;
+  } else notify(message);
+}
 function connect(id, i, usePeer = peer) {
   if (match) return;
-  profile.nickname = $('#nickname').value.trim().slice(0,20);
+  if ($('#nickname')) profile.nickname = $('#nickname').value.trim().slice(0,20);
   saveProfile(profile);
   if (run.start !== null && run.end === null) pauseAt ??= performance.now();
   show('joining',id ? 'Joining room' : 'Creating room','<p class="dim">Connecting…</p>' + button('leave','Cancel',null,'secondary full'));
@@ -936,10 +947,16 @@ function connect(id, i, usePeer = peer) {
         return;
       }
       show('error','Room closed','<p id="reason"></p><p class="dim">Check the invite and your network. You can also host on the same Wi-Fi using the local server.</p>' +
-        '<div class="buttons">' + button('leave','Campaign',null,'secondary') + button('another','New room','users','primary') + '</div>');
+        '<div class="buttons">' + button('leave','Campaign',null,'secondary') +
+        (id ? button('rejoin','Retry invite','arrow-clockwise','primary') : button('another','New room','users','primary')) + '</div>');
       $('#reason').textContent = reason;
+      if (id) {
+        const retry=panel.querySelector('[data-action=rejoin]');
+        retry.dataset.id=id;
+        retry.dataset.direct=usePeer?'1':'0';
+      }
     },
-    lobby, start: begin, progress: paintRace, finish, notice: notify,
+    network: networkStatus, lobby, start: begin, progress: paintRace, finish, notice: notify,
   }});
 }
 function leave() {
@@ -1063,7 +1080,7 @@ function act(action, el) {
     case 'copy': copyLink(el); break;
     case 'leave': leave(); break;
     case 'another': leave(); multiplayer(); break;
-    case 'join': connect(el.dataset.id, undefined, el.dataset.direct === '1'); break;
+    case 'join': case 'rejoin': connect(el.dataset.id, undefined, el.dataset.direct === '1'); break;
   }
 }
 document.addEventListener('click', event => {

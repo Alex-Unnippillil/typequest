@@ -10,7 +10,7 @@ const full = 'This room is full. Ask the host for a free seat.';
 const unavailable = 'Could not connect. Check your network or try a new room.';
 const isObject = obj => obj && typeof obj === 'object' && !Array.isArray(obj);
 
-export function openRoom({ id, onStatus, onMessage, onLeave, onEnter, peer = false }) {
+export function openRoom({ id, onStatus, onMessage, onLeave, onEnter, onNetwork, peer = false }) {
   const host = !id;
   if (host) id = randomId();
   const self = host ? 'host' : randomId();
@@ -56,7 +56,9 @@ export function openRoom({ id, onStatus, onMessage, onLeave, onEnter, peer = fal
 
   async function start() {
     if (!/^[0-9a-f]{32}$/.test(id)) return fail('Invalid invite link.');
-    const session = { host, self, id, signal, fail, ready, receive, enter, leave };
+    const session = { host, self, id, signal, fail, ready, receive, enter, leave,
+      network:reconnecting=>{ if (!signal.aborted) onNetwork?.(reconnecting); },
+    };
     if (!base.hostname.endsWith('.github.io')) {
       const probe = await fetch(new URL('rooms.js', base), { method: 'HEAD', cache: 'no-store', signal });
       if (probe.headers.get('X-TypeQuest-Rooms') === '1') {
@@ -76,13 +78,14 @@ export function openRoom({ id, onStatus, onMessage, onLeave, onEnter, peer = fal
 }
 
 // PeerJS handles signaling and ICE. Each seat gets a separate data channel.
-async function direct({ host, self, id, signal, fail, ready, receive, enter, leave }) {
+async function direct({ host, self, id, signal, fail, ready, receive, enter, leave, network }) {
   await import('./vendor/peerjs.min.js');
   if (signal.aborted) return;
   const room = 'typequest-' + id;
   const peer = new window.Peer(host ? room : 'guest-' + self, { secure: true });
   const links = new Map();
-  signal.addEventListener('abort', () => peer.destroy(), { once: true });
+  let retry, recovering=false, attempts=0, opened=false;
+  signal.addEventListener('abort', () => { clearTimeout(retry); peer.destroy(); }, { once: true });
   function reject(channel, reason) {
     channel.send({ status: 'reject', reason });
     setTimeout(() => channel.close(), 300);
@@ -115,6 +118,7 @@ async function direct({ host, self, id, signal, fail, ready, receive, enter, lea
       if (!isObject(packet)) return;
       if (!host && packet.status === 'reject') return fail(packet.reason);
       if (!host && packet.status === 'ready') {
+        links.set(player,channel);
         ready({ send: message => channel.send({ message }) });
       } else if (!host || links.get(player) === channel) {
         receive(packet.message, player);
@@ -128,6 +132,13 @@ async function direct({ host, self, id, signal, fail, ready, receive, enter, lea
   });
   peer.on('call', call => call.close());
   peer.on('open', () => {
+    clearTimeout(retry);
+    if (recovering) network(false);
+    recovering = false;
+    attempts = 0;
+    // Rejoining the signaling service does not invalidate a working ICE link.
+    if (opened) return;
+    opened = true;
     if (!host) return watch(peer.connect(room, { reliable: true, serialization: 'json', label: 'typequest-v2' }));
     ready({
       send(message, to) {
@@ -144,10 +155,26 @@ async function direct({ host, self, id, signal, fail, ready, receive, enter, lea
       },
     });
   });
+  function reconnect() {
+    if (signal.aborted || peer.destroyed) return;
+    clearTimeout(retry);
+    if (++attempts>5) {
+      // A live data channel can finish its race without the signaling server.
+      if (links.size) return;
+      return fail('The signaling service disconnected. Retry the invite.');
+    }
+    if (!recovering) network(true);
+    recovering=true;
+    retry=setTimeout(()=>{
+      if (signal.aborted || !peer.disconnected) return;
+      try { peer.reconnect(); } catch { reconnect(); }
+    },Math.min(500*2**(attempts-1),5000));
+  }
   peer.on('error', error => {
+    if (opened && ['network','socket-error','socket-closed'].includes(error.type)) return reconnect();
     if (!host || !peer.open) fail(error.type === 'peer-unavailable' ? expired : unavailable);
   });
-  peer.on('disconnected', () => { if (!signal.aborted) fail('The signaling service disconnected. Try a new room.'); });
+  peer.on('disconnected', reconnect);
 }
 
 // A continuous response for incoming events and ordered POSTs for outgoing data.

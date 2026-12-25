@@ -98,3 +98,31 @@ test('encrypted broadcast routes four players, a rejected visitor and a replacem
   await until(() => matches.every(m => m.state === 'closed') && sockets.size === 0);
   assert.equal(errors.length, 3);
 });
+
+test('a guest can lose its socket, finish offline and recover on the same seat', async t=>{
+  const {sockets}=installRouter(t);
+  const errors=[], reconnects=[];
+  const ui={lobby(){},start(){},finish(){},progress(){},network:v=>reconnects.push(v),error:e=>errors.push(e)};
+  const host=new Match({name:'Pilot',mode:'coop',countdown:0,ui});
+  await until(()=>host.state==='lobby');
+  const guest=new Match({id:host.room.id,name:'Scout',ui});
+  t.after(()=>{guest.close();host.close()});
+  await until(()=>guest.state==='lobby');
+  const seat=guest.room.self, invite=host.invite;
+  host.start();
+  await until(()=>guest.state==='playing');
+  [...sockets][1].close();
+  assert.equal(guest.reconnecting,true);
+  for(const p of [host,guest])p.update({correct:p.text.length,accuracy:100,wpm:85,elapsed:9000});
+  await until(()=>guest.state==='done');
+  assert.equal(host.state,'done');
+  assert.equal(guest.room.self,seat);
+  assert.equal(host.invite,invite);
+  assert.equal(host.players.length,2);
+  assert.deepEqual(reconnects,[true,false]);
+  [...sockets][0].close();
+  host.reset(2);
+  await until(()=>guest.state==='lobby' && guest.level===2);
+  assert.deepEqual(reconnects,[true,false,true,false]);
+  assert.deepEqual(errors,[]);
+});

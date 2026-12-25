@@ -65,6 +65,10 @@ export class Match {
       id, peer,
       onMessage: (message, from) => this.receive(message, from),
       onStatus: (status, reason) => this.status(status, reason),
+      onNetwork: retrying => {
+        this.reconnecting = retrying;
+        this.ui.network?.(retrying);
+      },
       onEnter: key => this.expect(key),
       onLeave: key => this.depart(key),
     });
@@ -225,6 +229,7 @@ export class Match {
     return true;
   }
   pong(id) {
+    if (this.transit.has(id)) return;
     this.transit.set(id, Math.min(1000, (performance.now() - this.pingAt) / 2));
     if (this.transit.size !== this.players.length - 1) return;
     const ms = this.countdown * 1000;
