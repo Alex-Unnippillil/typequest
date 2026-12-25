@@ -1,0 +1,64 @@
+/* Reserve a single line for both meters under the boss name. */
+#duel-rail {
+  position:absolute;top:calc(100% - 3px);left:50%;translate:-50% 0;
+  display:flex;align-items:stretch;white-space:nowrap;
+}
+#duel-rail #boss-fury {position:static;translate:none}
+#landscape[data-duel] #boss-fury {border-radius:0 0 0 12px}
+#reply {
+  display:flex;align-items:center;position:relative;overflow:hidden;
+  font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  padding:2px 14px 4px;color:#fff2ce;border:1px solid var(--brass);border-left:0;
+  background:linear-gradient(#132442,#101425);border-radius:0 0 12px;
+}
+#reply b {
+  position:absolute;bottom:0;left:0;width:100%;height:3px;
+  background:linear-gradient(90deg,#ff9162,#ffd473);transform-origin:left center;
+}
+#reply.ready {color:#b2ffe4;background:#0f3d39}
+#reply.ready b {background:var(--mint)}
+#landscape[data-duel="draw"] #spell,#landscape[data-duel] #cut-in {visibility:hidden}
+#landscape[data-duel="release"] #spell {visibility:visible}
+#spell.parry,#spell.counter,#spell.ultimate {
+  background:linear-gradient(101deg,transparent 3%,#07162cf7 10%,#122643f7 77%,#101628ef 90%,transparent 98%);
+  border-image:linear-gradient(90deg,transparent,var(--gold) 25%,#fff6cb,var(--gold) 75%,transparent) 1;
+}
+#spell.ultimate,#spell.counter {
+  background:linear-gradient(98deg,transparent,#30132ae8 11%,#59172eef 74%,#2a1227e8 89%,transparent);
+  border-image:linear-gradient(90deg,transparent,#f47c70 23%,#ffefcb,#f47c70 78%,transparent) 1;
+}
+#spell:is(.parry,.counter,.ultimate):before,#spell:is(.parry,.counter,.ultimate):after {
+  content:"";width:.36em;height:.36em;background:currentColor;rotate:45deg;
+  display:inline-block;vertical-align:middle;margin:0 .56em .11em;box-shadow:0 0 .55em var(--glow);
+}
+#landscape[data-duel="release"] #spell:after {box-shadow:0 0 1em var(--shine)}
+.duel-study {
+  display:grid;align-items:center;grid-template-columns:1fr auto;gap:6px;
+  border:1px solid var(--brass);margin-top:12px;padding:0 10px 8px;
+  background:var(--inlay);box-shadow:var(--rim);color:var(--paper);
+}
+.duel-study canvas {
+  grid-column:1/-1;width:calc(100% + 20px);height:auto;margin-inline:-10px;
+  mask-image:linear-gradient(black 70%,transparent);
+}
+.duel-study strong {margin-left:4px;color:var(--bright);font:700 17px/1.2 var(--hero)}
+#panel .duel-study button {padding:6px 12px;min-height:36px;font-size:14px}
+@media(max-width:700px) {
+  #reply {font-size:10px;padding:1px 9px 3px}
+  #spell:is(.parry,.counter,.ultimate):before,#spell:is(.parry,.counter,.ultimate):after {display:none}
+}
+@media(max-width:460px) {
+  .duel-study strong {font-size:14px}
+  #panel .duel-study button {font-size:12px;padding:4px 7px}
+}
+@media(max-height:570px) and (orientation:landscape) {
+  #landscape[data-duel] ~ #stage .level-title:not(:focus-within) {visibility:hidden}
+  #duel-rail {left:calc(100% + 4px);top:50%;translate:0 -50%;flex-direction:column}
+  #duel-rail #boss-fury,#reply {font-size:9px;border-radius:0;padding:1px 6px}
+  #reply {border-left:1px solid var(--brass);padding-bottom:3px}
+}
+@media(max-width:556px) and (orientation:landscape) {
+  #duel-rail #boss-fury,#reply {padding-inline:3px}
+  #duel-rail #boss-fury {font-size:0;padding-block:4px}
+  #reply {font-size:8px;letter-spacing:0}
+}

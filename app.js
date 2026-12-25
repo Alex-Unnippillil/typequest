@@ -50,7 +50,7 @@ const player = createPlayer($('#ground'),$('#actor'),motion,fullEffects);
 const surge = createSurge($('#surge'),() => motion() && profile.particles && !panel.open);
 const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects);
 const scenery = createScenery($('#art'), backdrop);
-const battle = createBattleView(backdrop,motion,player);
+const battle = createBattleView(backdrop,motion,player,()=>profile.cutscenes,fullEffects);
 let resultsScreen, quest, pulseAnimation;
 const q = () => quotes[level];
 const cinema = createInterlude($('#interlude'));
@@ -137,6 +137,7 @@ prefersStill.addEventListener('change', () => {
   scoreView.reset();
   reflectPreferences(panel,profile,prefersStill.matches);
   if (!motion()) {
+    battle.cancel();
     dismissEntrance();
     runes.clear();
     if (cinema.active) cinema.skip();
@@ -152,7 +153,10 @@ function notify(text) {
 function applySettings() {
   setSound(profile.sound);
   if (scenesOn()) runes.prepare();
-  else runes.clear();
+  else {
+    runes.clear();
+    battle.cancel();
+  }
   surge.refresh();
   scoreView.reset();
   document.body.classList.toggle('still', !profile.motion || profile.focus);
@@ -195,6 +199,7 @@ const panelSeals = {
   error:'info', confirm:'info', offline:'globe',
 };
 function show(view, title, content, wide = false) {
+  battle.cancel();
   stopBoard?.();
   stopBoard = null;
   dismissEntrance();
@@ -226,6 +231,7 @@ function show(view, title, content, wide = false) {
   if (view!=='settings') panel.querySelector('.primary:not(:disabled)')?.focus({ preventScroll: true });
 }
 function hide() {
+  battle.cancel();
   stopBoard?.();
   stopBoard = null;
   stopRoster?.();
@@ -640,6 +646,8 @@ function press(key) {
   state = 'typing';
   playSound(result);
   const duel = battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now);
+  if (duel?.take && !duel.bossSpecial) playSound('slash');
+  if (duel?.reversal) playSound('arrival');
   scoreView.reflect(score,award,now);
   reflectFlow(beat);
   showCharge(charge,now);
@@ -1049,7 +1057,9 @@ function act(action, el) {
     case 'chronicle': openChronicle(show,panel,profile,level); break;
     case 'about': show('about',q().author,
       stageCard(level,stageArt,encounters[level],chapterNames[level>>3],profile.arcade[level]) + battle.guide() + '<blockquote>“' + q().text + '”</blockquote>' + aboutText() +
-      button('close','Back to game',null,'primary full')); break;
+      button('close','Back to game',null,'primary full'));
+      battle.preview(panel);
+      break;
     case 'next': case 'retry': {
       const i = level + Number(action === 'next');
       if (match) { if (match.reset(i)) match.start(); }

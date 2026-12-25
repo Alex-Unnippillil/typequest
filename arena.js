@@ -1,3 +1,4 @@
+import { illuminate } from './regalia.js';
 import { sprites, islands } from './frames.js';
 import { stageSheet } from './preload.js';
 import { footSeal, lightCostume, panelScale } from './illustration.js';
@@ -136,7 +137,7 @@ export function paintArena(canvas) {
         costume=lightCostume(sw,sh,magic.color,-1,c=>{
           c.drawImage(hero,sx,sy,sw,sh,0,0,sw,sh);
           return true;
-        });
+        },c=>illuminate(c,current,magic,sw,sh));
       }
       ctx.save();
       ctx.shadowColor = '#0a0921';
@@ -151,6 +152,18 @@ export function paintArena(canvas) {
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(render).observe(canvas);
   else window.addEventListener('resize',render);
   return {
+    portrait(target) {
+      if (!costume) return;
+      const [,,w,h]=sprites[current];
+      const canvas=document.createElement('canvas');
+      canvas.width=w;
+      canvas.height=h;
+      const c=canvas.getContext('2d');
+      if (!c) return;
+      costume(c,0,0,1);
+      canvas.style.width='100%';
+      target.replaceChildren(canvas);
+    },
     level(index,spells) {
       if (current!==index) costume=undefined;
       current = index;

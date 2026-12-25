@@ -68,6 +68,12 @@ Each character you type correctly, including spaces and punctuation, removes **1
 
 **Boss Fury.** The first incoming attack is on the fourth correct key of a clean run. Each boss uses one of 12 attack rhythms. The Emperor marches at a steady pace, Newton’s shots accelerate and Sun Tzu’s feint doubles back before landing. As wards break, the gaps between strikes shrink. Keep typing to parry them. Each wrong key draws a counter and lights a diamond under the HP bar. A correct key clears the charge. Three wrong keys in a row unleash the boss’s special, then the next wrong key starts a new chain. You can keep typing through the animation. Fury never adds a time penalty or erases damage. In co-op the party shares boss HP and each player has a separate Fury gauge.
 
+**Guardian duels.** With animations and cutscenes on, watch for a challenge on the fourth clean key, at ward breaks and when Fury erupts. Each encounter pairs a still historical illustration with an animated guardian, an assembling relic and a short fictional challenge from the guardian. The 64 guardians share eight families of articulated models, each with its own movement and ornamentation.
+
+When **Reflect** appears, type the next three passage keys correctly before the meter runs out. A miss resets your progress toward that reflection. The window adapts to your typing pace. A **Reversal** sends the spell back along a path specific to your hero. Reflections are visual and leave HP, speed, scoring and multiplayer timing unchanged.
+
+Select the author’s name and choose **Preview special** to study a Fury attack without recording a mistake. Reduced motion replaces the replay with a still illustration.
+
 The Vanguard braces and ripostes, the Arcanist raises a ward and reverses her staff, and the Ranger slips back for a low countershot. Select the author’s name to learn the opponent’s moves. Newton bends a spectrum through a prism, Lovelace weaves a trap with punched cards and a king protea blooms in the final battle.
 
 Correct keys send waves across the scenery. Faster typing moves them faster. Watch for rain tilting, lanterns lifting and distant flocks changing course as each wave passes. A mistake sends a pink wave back toward your hero. Recover with the right key to launch a forked mint trail.
@@ -220,6 +226,8 @@ For an optional browser check, install Playwright locally with `npm install --no
 
 Run `node tests/boss-duel.browser.cjs` to exercise all 64 encounters. It compares 128 rendered attacks and checks repeated misses, corrections, restarts, clean parries and reduced motion.
 
+Run `node tests/cinematics.browser.cjs` to sample 2,048 frames across every encounter, check costume details against the original sprite sheets, and exercise the reflection meter, preview and reduced motion at phone and desktop sizes.
+
 Run `node tests/leaderboard.browser.cjs` with the same setup to check two independent profiles, an acknowledged write that was never stored, a reload and retry, and live rankings. The test intercepts all WebSockets in memory so no test score reaches a public board.
 
 | Code | Responsibility |
@@ -236,6 +244,8 @@ Run `node tests/leaderboard.browser.cjs` with the same setup to check two indepe
 | `battle.js`, `encounters.js`, `battle.css` | Health, phase thresholds, team damage and battle UI |
 | `boss-combat.js`, `boss-effects.js` | Local Fury chains, timing, incoming attacks and parries |
 | `boss-styles-early.js`, `boss-styles-late.js` | Encounter-specific choreography and lore, in campaign order |
+| `exchange.js`, `boss-cinema.js`, `duel.css`, `duel-study.js` | Cadence-based reflections, banners, impacts and isolated special previews |
+| `regalia.js`, `boss-guardians.js`, `invocation-early.js`, `invocation-late.js` | Portrait detail, guardian rigs and 64 animated relics |
 | `arena.js`, `frames.js`, `preload.js` | Sprite and island placement, shield rings and decoded scene cache |
 | `heroes.js`, `heroes.css`, `player.js` | Selection, ability charge, battlefield placement and pose timing |
 | `poses.js`, `combat.js`, `flourish.js` | Hero drawings, foot pivots, weapon tips, interrupted attacks and follow-through |

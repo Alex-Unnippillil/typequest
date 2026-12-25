@@ -1,5 +1,8 @@
 import { strikeMs, furyMs, impactAt, flight } from './boss-combat.js';
 
+import { drawChallenge, drawFamiliar, drawFinish } from './boss-cinema.js';
+import { spellAge, revealEnd } from './exchange.js';
+
 const { sin, cos, PI, max, min } = Math;
 const turn = 2 * PI;
 const clamp = n => min(1,max(0,n));
@@ -161,8 +164,23 @@ function contact(f,e,t,hero) {
 }
 
 export function paintBossCast(c,e,t,w,h,rig,full) {
-  const {magic,hero,bossSpecial,parry} = e;
-  const x=w*.8, y=h*(w<=700 ? .49 : .45);
+  if (t<0 || t>=1 || e.take?.cancelled || !w || !h) return;
+  const {magic,take}=e;
+  // A single monotone clock owns the cut, pose, shot, deflection and
+  // recoil. A dropped frame simply skips ahead to the next valid pose.
+  if (take) drawChallenge(c,e,t,w,h,full);
+  if (magic.rite && typeof Path2D!=='undefined') drawFamiliar(c,e,t,w,h,full);
+  if (take && t<revealEnd) return;
+  const parry=e.parry || take?.reversed;
+  drawFlight(c,e,take ? spellAge(t) : t,w,h,rig,full,parry);
+  if ((take || e.bossSpecial) && t>=impactAt && magic.rite && typeof Path2D!=='undefined') {
+    drawFinish(c,e,t,w,h,rig,full);
+  }
+}
+
+function drawFlight(c,e,t,w,h,rig,full,parry) {
+  const {magic,hero,bossSpecial} = e;
+  const x=w*(e.take ? .67 : .735), y=h*(w<=700 ? .49 : .45);
   const sx=(x-rig.x-rig.height*.18)/100, sy=min(sx,h*.013);
   if (sx<=0 || sy<=0 || t<0 || t>=1) return;
   const alpha = (.3+.7*smooth(t/.07))*(1-smooth((t-.84)/.16));
@@ -196,7 +214,7 @@ export function paintBossCast(c,e,t,w,h,rig,full) {
   c.globalAlpha=alpha;
   if (bossSpecial) magic.style.special(c,t,f);
   else magic.style.strike(c,t,f);
-  contact(f,e,t,hero);
+  contact(f,parry && !e.parry ? {...e,parry} : e,t,hero);
   c.restore();
 }
 
@@ -212,9 +230,11 @@ export function bossTrack() {
       if (duel.parry) for (const cast of casts) {
         if (!cast.bossSpecial && time<cast.start+cast.duration*impactAt) cast.parry=true;
       }
-      if (!duel.attack) return;
-      const duration=(duel.bossSpecial ? furyMs : strikeMs)/1000;
-      if (duel.bossSpecial) {
+      if (!duel.attack || duel.inExchange) return;
+      const duration=(duel.take?.span ?? (duel.bossSpecial ? furyMs : strikeMs))/1000;
+      if (duel.take) {
+        casts.length=0;
+      } else if (duel.bossSpecial) {
         // Replace the windup animation on the third miss. Keep one earlier
         // ultimate in flight if another full combo arrives before it lands.
         const earlier=casts.find(c=>c.bossSpecial && time<c.start+c.duration*impactAt);
@@ -230,7 +250,7 @@ export function bossTrack() {
     paint(c,time,w,h,rig,full) {
       for (let i=casts.length-1;i>=0;i--) {
         const e=casts[i], t=(time-e.start)/e.duration;
-        if (t>=1) casts.splice(i,1);
+        if (e.take?.cancelled || t>=1) casts.splice(i,1);
         else paintBossCast(c,e,t,w,h,rig,full);
       }
     },

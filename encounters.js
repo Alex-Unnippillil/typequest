@@ -3,15 +3,23 @@ import { magicEarly } from './magic-early.js';
 import { magicLate } from './magic-late.js';
 import { earlyStyles } from './boss-styles-early.js';
 import { lateStyles } from './boss-styles-late.js';
-import { BossCombo, furyMs, furyLimit } from './boss-combat.js';
+import { BossCombo, furyMs, furyLimit, impactAt } from './boss-combat.js';
+import { earlyRites } from './invocation-early.js';
+import { lateRites } from './invocation-late.js';
+import { guardianNames } from './boss-guardians.js';
+import { Exchange, revealEnd } from './exchange.js';
+import { showStudy } from './duel-study.js';
 import { worldName } from './scenery.js';
 import { paintArena } from './arena.js';
 
 const styles = [...earlyStyles, ...lateStyles];
-export const encounters = [...magicEarly, ...magicLate].map((spell,i)=>({...spell,style:styles[i]}));
+const rites = [...earlyRites, ...lateRites];
+export const encounters = [...magicEarly, ...magicLate].map((spell,index)=>({
+  ...spell,index,style:styles[index],rite:rites[index],guardian:guardianNames[index]
+}));
 const numeral = ['I', 'II', 'III'];
 
-export function createBattleView(backdrop, motion, player) {
+export function createBattleView(backdrop, motion, player, cutscenes, fullEffects) {
   const get = id => document.getElementById(id);
   const stage = get('landscape');
   const bar = get('boss-hp');
@@ -25,12 +33,58 @@ export function createBattleView(backdrop, motion, player) {
 
   let combo, cooldown, furyUntil;
 
-  function gauge(value) {
+  const exchange = new Exchange();
+  const reply = get('reply');
+  let countdown, hideReply, release, stopStudy;
+
+  function cancel() {
+    stopStudy?.();
+    stopStudy=null;
+    if (!exchange.active) return;
+    clearTimeout(hideReply);
+    clearTimeout(release);
+    countdown?.cancel();
+    exchange.reset();
+    furyUntil=-Infinity;
+    flashEffect?.cancel();
+    message.hidden=true;
+    reply.hidden=true;
+    delete stage.dataset.duel;
+  }
+
+  function reflect(duel) {
+    const take=exchange.active;
+    if (!take) return;
+    if (duel.take) {
+      clearTimeout(release);
+      clearTimeout(hideReply);
+      countdown?.cancel();
+      stage.dataset.duel='draw';
+      reply.hidden=false;
+      countdown=reply.lastElementChild.animate([{transform:'scaleX(1)'},{transform:'scaleX(0)'}],
+        {duration:take.span*impactAt,fill:'both'});
+      countdown.startTime=take.start;
+      countdown.onfinish=()=>{
+        if (exchange.active!==take) return;
+        const call=take.reversed ? 'Reflected' : take.fury ? 'Fury strike' : 'Guard';
+        reply.firstElementChild.textContent=call;
+        if (take.reversed) announce(take.start+take.span*impactAt,
+          player.hero.name+' · Reversal','parry',take.span*(1-impactAt));
+      };
+      release=setTimeout(()=>{stage.dataset.duel='release';},take.span*revealEnd);
+      hideReply=setTimeout(cancel,take.span);
+    }
+    if (countdown.playState==='finished') return;
+    reply.classList.toggle('ready',take.reversed);
+    reply.firstElementChild.textContent=take.reversed ? 'Reversal' : 'Reflect  '+take.keys+' / '+take.target;
+  }
+
+  function gauge(value,delay=furyMs) {
     clearTimeout(cooldown);
     fury.setAttribute('aria-valuenow',value);
     fury.setAttribute('aria-valuetext',value===furyLimit ? current.style.name + ' unleashed' :
       value + ' of ' + furyLimit + ' consecutive misses');
-    if (value===furyLimit) cooldown=setTimeout(()=>gauge(0),furyMs);
+    if (value===furyLimit) cooldown=setTimeout(()=>gauge(0),delay);
   }
 
   function announce(now, text, type, linger = 860) {
@@ -80,8 +134,18 @@ export function createBattleView(backdrop, motion, player) {
     // Party updates can break a ward without a local keystroke. Keep each
     // player's Fury and parries tied exclusively to their own input.
     const duel = result && combo.press(miss,run.correct,next.phase,phaseUp,final);
-    if (final) gauge(0);
-    else if (duel && (miss || duel.parry)) gauge(duel.missChain);
+    if (final) {
+      cancel();
+      gauge(0);
+    } else if (duel) {
+      const remaining=run.text.length-run.correct;
+      if (exchange.active && now>=exchange.active.start+exchange.active.span) cancel();
+      if (cutscenes() && motion() && remaining>0) {
+        exchange.key(duel,now,{correct:run.correct,remaining,phaseUp,interval:rhythm?.interval ?? 220,party:!!match});
+        reflect(duel);
+      } else cancel();
+      if (miss || duel.parry) gauge(duel.missChain,duel.take?.span);
+    }
     if (result) player.hit(miss,special || !!artName,run.end!==null,rhythm,{
       ...duel,phaseUp,space:result==='space',stageArt:!!artName,overdrive,streak:run.streak
     },now);
@@ -93,8 +157,13 @@ export function createBattleView(backdrop, motion, player) {
       announce(now, 'Boss defeated', 'victory',1000);
       backdrop.finish();
     } else if (duel?.bossSpecial) {
-      furyUntil = now + furyMs;
-      announce(now, current.style.name,'ultimate',furyMs);
+      const span=duel.take?.span ?? furyMs;
+      furyUntil = now + span;
+      announce(now, current.style.name,'ultimate',span);
+    } else if (duel?.take) {
+      announce(now,current.counter,'parry',duel.take.span);
+    } else if (exchange.active) {
+      return duel;
     } else if (now < furyUntil) {
       // Keep the name on screen while the ultimate crosses the arena.
       return duel;
@@ -115,6 +184,7 @@ export function createBattleView(backdrop, motion, player) {
   }
 
   function begin(index,run,match) {
+    cancel();
     current = encounters[index];
     level = index;
     combo = new BossCombo(current.style.pattern);
@@ -140,11 +210,17 @@ export function createBattleView(backdrop, motion, player) {
       '<p>Type each gold word cleanly to earn 5 XP. Collect every rune to fire twin shots for the rest of the passage.</p>' +
       '<p>With full particles, your ' + player.hero.spirit + ' joins you at 5 clean keys and every 20 after that. Overdrive calls it back for a stronger flight.</p>' +
       '<div><span>Stage spell</span><b>' + current.attack + '</b></div>' +
+      '<div><span>Guardian</span><b>' + current.guardian + '</b></div>' +
       '<div><span>Attack rhythm</span><b>' + current.style.pattern + '</b></div>' +
       '<div><span>Counterspell</span><b>' + current.counter + '</b></div>' +
       '<div><span>Fury special</span><b>' + current.style.name + '</b></div>' +
       '<p>' + current.style.lore + '</p>' +
-      '<p>Three wrong keys in a row unleash Fury. Type the highlighted key to clear the charge. Keep typing accurately to parry incoming attacks.</p></div>';
+      '<p>Three consecutive misses unleash Fury. A correct key clears the charge. During a challenge, type the next three passage keys cleanly before impact to reflect the spell.</p></div>';
   }
-  return { begin, update, guide };
+  function preview(panel) {
+    arena.portrait(panel.querySelector('.guide-portrait>div'));
+    stopStudy=showStudy(panel,current,player.hero,motion,fullEffects);
+  }
+  document.addEventListener('visibilitychange',()=>{ if (document.hidden) cancel(); });
+  return { begin, update, guide, cancel, preview };
 }
