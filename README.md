@@ -20,6 +20,7 @@ Pick a hero and start typing. The opening accepts your first key, so you can go 
 | --- | --- |
 | Health bar at the top | Cross the two brass markers to break the outer wards. Finish the passage to break the last ring. |
 | Meter below your hero | Charge a special as you type. It fires automatically. |
+| Two portraits below the passage | After five clean keys in solo play, tap an ally or press **←** or **→**. Type three more clean keys for a team attack. |
 | Colored words in the passage | Type each underlined word without a miss to collect its rune. Each diamond on the track marks the end of one word. |
 | Book below the opponent | Check the optional Stage Art. In Rome, a streak of 16 earns Laurel Crown and 500 points. |
 | Bottom left of the typing panel | Keep an even pace for eight keys to enter Flow. After a mistake, look here for the key you need. |
@@ -40,6 +41,17 @@ Select **Heroes** during solo play to change classes without losing your place. 
 | --- | --- |
 | [![Gale Volley cuts through the floating mountains toward the Mountain Dragon.](docs/gameplay/volley.webp)](docs/gameplay/volley.webp) | [![The Arcanist strikes the Astral Owl as Newton’s Gravity Well Stage Art activates.](docs/gameplay/starfall.webp)](docs/gameplay/starfall.webp) |
 | The third clean word releases Gale Volley. Look for green fletching at the edge of the ward. | Gravity Well and a fully charged Starfall land on the same key. The score popup combines their rewards. |
+
+## Team attacks
+
+Try **Eclipse Blade** in Rome. Pick Vanguard, type **The h** including the space, press **←** to call Arcanist, then type **app**. The heroes strike together for **250 bonus points**. Keep typing during the animation.
+
+| Eclipse Blade | Ember Volley | Moonbow |
+| --- | --- | --- |
+| [![Vanguard and Arcanist launch a two-tone blade against the Aurelian Griffin in Rome.](docs/gameplay/eclipse.webp)](docs/gameplay/eclipse.webp) | [![Ranger and Vanguard fire a fan of burning arrows in the Castle of Storms.](docs/gameplay/ember.webp)](docs/gameplay/ember.webp) | [![Arcanist and Ranger fire a crescent bow across Autumn Harbour.](docs/gameplay/moonbow.webp)](docs/gameplay/moonbow.webp) |
+| Vanguard + Arcanist | Vanguard + Ranger | Arcanist + Ranger |
+
+Five more clean keys let you call the other ally. Each pair can strike once per passage, with a limit of two team attacks. A miss cancels a pending call. Finish a passage to add your attacks to **Stats → Team attacks**.
 
 ## Turn a challenge around
 

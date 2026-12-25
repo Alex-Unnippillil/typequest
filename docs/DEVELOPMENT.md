@@ -10,6 +10,8 @@ For an optional browser check, install Playwright locally with `npm install --no
 
 Run `node tests/menu-polish.browser.cjs` to interrupt menu transitions, navigate the Chronicle and swap heroes by keyboard. The test types immediately after closing menus, checks focus and streak continuity, and repeats at 320 × 568 with reduced motion.
 
+Run `node tests/team.browser.cjs` to call both allies with each hero, interrupt a call with a mistake, rewind and replay a cast, and verify damage, points and saved discoveries. The small layouts use touch and reduced motion. The tests in `tests/team.test.mjs` cover both ally orders on all 64 passages.
+
 Run `node tests/clean-combat.browser.cjs` to check all five streak thresholds, partial fills, recovery after a miss, rewind, reduced motion and the saved Combat FPS preference. It also checks that old benchmark links leave the meter off.
 
 Run `node tests/backspace.browser.cjs` to exercise keyboard and mobile deletion, replay a passage without duplicating points, and check that the search field still edits normally.
@@ -32,13 +34,15 @@ Run `node tests/leaderboard.browser.cjs` with the same setup to check two indepe
 
 Run `node tests/gallery.browser.cjs` against the local server. Use `node tests/gallery.browser.cjs map settings` to refresh just the two menu screenshots. These capture the dialog bounds after the entrance animation. Chromium writes WebP screenshots directly to `docs/gameplay/`. The game loads none of these images during play.
 
-The script opens a clean browser context per shot, selects stages through a temporary save, types the real passage and checks HP against accepted input. It uses a 1600 × 980 viewport for desktop and a 430 × 932 portrait viewport at 2× density. It blocks sockets and never posts scores. Timing, particles and WPM vary. Review each frame before committing, especially short cut-ins and spell titles. Keep visible text intact and update the README captions if the scene changes.
+The script opens a clean browser context per shot, selects stages through a temporary save, types the real passage and checks HP against accepted input. It uses a 1600 × 980 viewport for desktop and a 430 × 932 portrait viewport at 2× density. It blocks sockets and never posts scores. Timing, particles and WPM vary. Use `node tests/gallery.browser.cjs eclipse ember moonbow` to capture the three joint attacks with Playwright’s clock paused during projectile flight. Review each frame before committing, especially short cut-ins and spell titles. Keep visible text intact and update the README captions if the scene changes.
 
 ## Measuring performance
 
 For a quick check, turn on **Settings → Effects → Combat FPS**. The game samples completed arena draws using their animation timestamps. It updates the meter once a second, discarding partial samples on idle, resize or pause. Only the saved browser preference enables the meter. The default is off. Timing data stays in the tab.
 
 With `npm start` running and other tests stopped, run `node tests/render-budget.browser.cjs`. The default headless run compares 1366 × 768, 3840 × 2160 and 390 × 844 at 1× density. Select one with `--viewport=laptop`, `--viewport=4k` or `--viewport=phone`. Use `--viewport=hidpi` for 1920 × 1080 at 2× density. Both 4K tests target 3840 × 2160 device pixels, with different CSS layouts. To test a deployment, set `TYPEQUEST_URL` to its public URL including the trailing slash. The capture script accepts the same variable.
+
+Add `--team` to the benchmark to call both allies during the timed passage. The test checks that both attacks completed and the arrow keys dealt no extra damage. Leave the flag off to compare against the original solo run.
 
 For a 60 FPS check, use a 4K monitor with hardware acceleration enabled, keep the browser in the foreground and run each command separately. Use `--channel=msedge` for installed Edge or omit the channel to use `CHROMIUM_PATH` or Playwright's Chromium.
 
@@ -65,6 +69,8 @@ For comparisons, repeat each run three times on the same machine with the same b
 | `controls.js`, `interface.css` | Reading preferences, keyboard controls, level search and Flow display |
 | `engine.js`, `profile.js`, `rhythm.js` | Typing rules, scoring, local records and cadence estimation |
 | `score.js`, `score-view.js`, `score.css` | Multipliers, per-hit awards, live feedback and score breakdown |
+| `team.js`, `team-view.js`, `team.css` | Solo partner choices, clean-key checks, HUD controls and discovery history |
+| `assist-stage.js`, `assist-action.js`, `assist-spell.js` | Shared clock for guest movement and weapon release, queued effects during cut-ins and hit timing |
 | `stage-arts.js`, `stage-cast.js` | 64 optional objectives and illustrated spell seals |
 | `library-view.js`, `library-view.css`, `chronicle.js` | Story, chapter navigation, page transitions, replay and discovery records |
 | `armaments.js`, `illustration.js` | Weapon attachments, costume lighting, platform engraving and crests |

@@ -22,6 +22,20 @@ Skills fire automatically and the last key always triggers a finishing move. You
 
 Each hero has twelve additional combat poses for rising strikes, aerial attacks, blocks and recoveries. With **Full** particles on, five clean keys call a companion. The Vanguard summons a phoenix, the Arcanist calls a celestial dragon and the Ranger releases a jade wolf. They can return every twenty clean keys, on a Stage Art or when Overdrive starts. A miss dismisses the companion. These animations leave scores and match timing unchanged.
 
+### Team attacks
+
+During any solo passage, land five clean keys to reveal two ally portraits below the text. Your hero stays equipped. Press **←** or **→** to choose the portrait on that side, or tap it. Then type the next three passage characters cleanly. Spaces count, and you can take your time. Choosing an ally adds no keystrokes to your run. The clock keeps running.
+
+| Lead hero | ← Left ally | → Right ally |
+| --- | --- | --- |
+| Vanguard | Arcanist · Eclipse Blade | Ranger · Ember Volley |
+| Arcanist | Vanguard · Eclipse Blade | Ranger · Moonbow |
+| Ranger | Vanguard · Ember Volley | Arcanist · Moonbow |
+
+Each successful attack adds **250 points**. Type five more clean characters to charge again. You can use each pair once and earn up to two attacks per passage. Swapping lead heroes cancels a pending call and preserves earned attacks. If you miss, correct the key and type five fresh clean characters to try again. Rewinding past a cast removes its points and restores the previous step when the same hero still has the streak.
+
+Team attacks are optional. Focus and reduced motion keep the points and controls available. **Results → Breakdown** lists each successful attack. **Stats → Team attacks** counts the times you used each pairing in completed solo passages on this browser.
+
 ### The Book of Voices
 
 A storm scatters a book across history. Follow a paper crane through the eight chapters to gather its 64 pages. A line of the traveller’s story plays as you approach each new passage. The story is original fiction, separate from the historical quotations.
@@ -114,6 +128,7 @@ The FPS meter is off by default. Turn on **Settings → Effects → Combat FPS**
 | **Backspace** | Clear the current mistake or undo one typed character. HP, progress, points, runes and Overdrive follow the remaining text. Undoing a character breaks Flow. Misses still count and the clock keeps running. A finished passage is locked. |
 | **F2** or the Focus button | Hide the arena and pause visual effects. Switch back without losing your place. |
 | **Ctrl + comma** | Open Settings during solo play. |
+| **←** or **→** in the passage | Choose an available ally for a solo team attack. |
 | **Enter** in the typing field | Ask your screen reader for the remaining word, next key and position. The first request leaves the timer at zero. |
 | **Esc** in a solo passage | Restart the current level. |
 | **Arrow keys**, then **Enter**, in Heroes | Browse and equip a hero. Keys **1**, **2** and **3** equip directly. |
@@ -187,6 +202,7 @@ Battle points reward accurate streaks. The multiplier changes immediately on the
 - A miss scores zero and returns you to 1×. You keep all points earned and any active Overdrive. Spaces and punctuation count.
 - A special adds its bonus to the key score. A rune, a full charge and a finisher on the same key count as a single special. Hero changes preserve the score.
 - Overdrive adds a flat 1,000 once. Double key points begin with the next key. A Stage Art adds a flat 500 once. These bonuses can stack on the same hit.
+- Each team attack adds a flat 250, up to 500 per solo run. Only the typed characters count toward boss damage and WPM.
 - For example, a special at a streak of 20 scores 30 + 300 = 330 points. If it also activates Overdrive and the Stage Art, the hit scores 1,830. The next correct key earns 60.
 - Expand **Breakdown** on Results to audit each award. Stats sums your best full-passage scores. Each replay can improve your points, speed and stage collection independently.
 

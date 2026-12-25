@@ -14,6 +14,9 @@ const shots = [
   {name:'cleave', hero:'vanguard', level:5, keys:10, wait:240, cutscenes:false},
   {name:'volley', hero:'ranger', level:2, keys:15, wait:260, cutscenes:false},
   {name:'starfall', hero:'arcanist', level:6, keys:12, wait:315, cutscenes:false},
+  {name:'eclipse', hero:'vanguard', level:1, keys:8, ally:'ArrowLeft', wait:672, cutscenes:false},
+  {name:'ember', hero:'ranger', level:5, keys:8, ally:'ArrowLeft', wait:684, cutscenes:false},
+  {name:'moonbow', hero:'arcanist', level:4, keys:8, ally:'ArrowRight', wait:677, cutscenes:false},
   {name:'challenge', hero:'vanguard', level:39, keys:4, wait:380},
   {name:'overdrive', hero:'arcanist', level:4, keys:42, wait:70},
   {name:'phone', hero:'ranger', level:12, keys:13, wait:540, phone:true, cutscenes:false},
@@ -26,6 +29,7 @@ async function capture(browser, shot) {
   const {name, hero, level, keys, wait, phone, finish, menu, cutscenes=true}=shot;
   const viewport = phone ? {width:430,height:932} : {width:1600,height:980};
   const page = await browser.newPage({viewport,deviceScaleFactor:phone ? 2 : 1});
+  if (shot.ally) await page.clock.install();
   const errors = [];
   page.on('pageerror',err=>errors.push(err.message));
   await page.routeWebSocket(/.*/,socket=>socket.close());
@@ -45,12 +49,28 @@ async function capture(browser, shot) {
       await page.waitForSelector('#panel[open]');
       await page.mouse.move(0,0);
       await page.waitForTimeout(680);
+    } else if (shot.ally) {
+      await page.keyboard.type(text.slice(0,keys-3),{delay:90});
+      await page.keyboard.press(shot.ally);
+      await page.waitForSelector('#team-call[data-phase=chosen]');
+      // The projectile crosses the arena in 358 ms. Hold a deterministic
+      // battle frame while Chromium encodes the whole viewport.
+      await page.waitForTimeout(360);
+      await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+300));
+      for (const key of text.slice(keys-3,keys)) {
+        await page.clock.fastForward(95);
+        await page.keyboard.type(key);
+      }
+      await page.clock.fastForward(80);
+      await page.clock.fastForward(wait-80);
+      await page.waitForSelector('#motes[data-team]');
+      await page.waitForTimeout(230);
     } else await page.keyboard.type(finish ? text : text.slice(0,keys),{delay:90});
     if (finish) {
       await page.waitForSelector('#panel.results[open]');
       await page.waitForTimeout(1450);
     } else if (!menu) {
-      await page.waitForTimeout(wait);
+      if (!shot.ally) await page.waitForTimeout(wait);
       assert.equal(await page.getAttribute('#count','aria-valuenow'),String(keys));
       assert.equal(await page.getAttribute('#boss-hp','aria-valuenow'),String(text.length-keys));
       if (name==='overdrive') await page.waitForSelector('#cut-in.ultimate');
