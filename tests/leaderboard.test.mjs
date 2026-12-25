@@ -2,13 +2,13 @@ import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { webcrypto } from 'node:crypto';
 import { generateSecretKey, finalizeEvent, verifyEvent } from '../vendor/nostr.min.js';
-import { eligible, loadScores, publishScore } from '../leaderboard.js';
+import { eligible, loadScores, publishScore, retryScores, sharedBest, watchScores } from '../leaderboard.js';
 import { Run } from '../engine.js';
 import { quotes } from '../quotes.js';
 
 // In-memory browser APIs only. No test may connect to a public relay.
 globalThis.crypto ??= webcrypto;
-const sockets = [], sent = [], storage = new Map();
+const sockets = [], sent = [], storage = new Map(), replicas = new Map();
 let respond;
 class MockSocket {
   constructor(url) {
@@ -26,9 +26,18 @@ class MockSocket {
   close() { this.readyState = 3; }
   emit(...frame) { this.onmessage({data: JSON.stringify(frame)}); }
 }
-function accept(ws, [type, event]) {
-  if (type === 'EVENT') ws.emit('OK', event.id, true, '');
-  else ws.emit('EOSE', event);
+function accept(ws, [type, event, filter]) {
+  if (!replicas.has(ws.url)) replicas.set(ws.url,new Map());
+  const replica = replicas.get(ws.url);
+  if (type === 'EVENT') {
+    replica.set(event.pubkey,event);
+    ws.emit('OK', event.id, true, '');
+  } else {
+    for (const [id,copy] of replica) {
+      if (!filter.authors || filter.authors.includes(id)) ws.emit('EVENT',event,copy);
+    }
+    ws.emit('EOSE',event);
+  }
 }
 beforeEach(() => {
   globalThis.WebSocket = MockSocket;
@@ -38,6 +47,7 @@ beforeEach(() => {
   });
   sockets.length = sent.length = 0;
   storage.clear();
+  replicas.clear();
   respond = accept;
 });
 
@@ -83,7 +93,8 @@ test('only explicitly submitted bests are signed and sent, never the secret or p
   assert.equal(mine[0].name, 'Zoë 19');
   assert.equal(mine[0].mine, true);
   const event = sent[0][1];
-  assert.ok(sent.every(([type, copy]) => type === 'EVENT' && copy.id === event.id));
+  assert.ok(sent.filter(([type])=>type==='EVENT').every(([,copy])=>copy.id===event.id));
+  assert.ok(sent.some(([type,,filter])=>type==='REQ' && filter.authors?.includes(event.pubkey)));
   assert.ok(verifyEvent(event));
   assert.equal(event.pubkey, mine[0].id);
   assert.deepEqual(JSON.parse(event.content), { name: 'Zoë 19', best: [[0, first.elapsed, 2]] });
@@ -91,11 +102,11 @@ test('only explicitly submitted bests are signed and sent, never the secret or p
   const count = sent.length;
   assert.deepEqual(await publishScore('New', 0, run(0, 120)), mine);
   assert.deepEqual(await publishScore('Zoë', 0, first), mine);
-  assert.equal(sent.length, count);
+  assert.ok(sent.slice(count).every(([type,copy])=>type==='REQ'||copy.id===event.id));
   const better = await publishScore('Zoë', 0, run(0, 100, 0));
   assert.equal(better[0].accuracy, 100);
   assert.equal(better[0].id, mine[0].id);
-  assert.ok(sent.at(-1)[1].created_at > event.created_at);
+  assert.ok(sent.findLast(([type])=>type==='EVENT')[1].created_at > event.created_at);
   await Promise.all([publishScore('Zoë', 1, run(1)), publishScore('Zoë', 2, run(2))]);
   const saved = await loadScores();
   assert.deepEqual(saved.map(s => s.level), [0, 1, 2]);
@@ -140,7 +151,10 @@ test('requires at least one explicit matching acknowledgement and allows retry a
   };
   await assert.rejects(publishScore('Bee', 0, run(0)), /No relay/);
   const id = sent[0][1].pubkey;
-  respond = (ws, [, event]) => ws.emit('OK', event.id, ws.index === 0);
+  respond = (ws, frame) => {
+    if (frame[0]==='EVENT' && ws.index!==0) return ws.emit('OK',frame[1].id,false);
+    accept(ws,frame);
+  };
   sockets.length = 0;
   assert.equal((await publishScore('Bee', 0, run(0)))[0].id, id);
   respond = ws => ws.onerror();
@@ -153,4 +167,55 @@ test('read access works with storage blocked and no secret is transmitted on fai
   assert.equal(sent.length, 0);
   localStorage.getItem = () => { throw new Error('blocked'); };
   assert.deepEqual(await loadScores(), []);
+});
+
+test('a write-only relay cannot make a local score public, and retry survives a reload', async () => {
+  respond=(ws,[type,arg])=>type==='EVENT' ? ws.emit('OK',arg.id,true) : ws.emit('EOSE',arg);
+  await assert.rejects(publishScore('Sky',0,run(0)),/Saved for retry/);
+  const original=sent[0][1];
+  assert.equal(sharedBest().pending,true);
+  assert.deepEqual(await loadScores(),[]);
+  respond=accept;
+  const reloaded=await import('../leaderboard.js?reloaded');
+  const [mine]=await reloaded.retryScores();
+  assert.equal(reloaded.sharedBest().pending,false);
+  assert.equal(replicas.get(sockets[0].url).get(mine.id).id,original.id);
+  storage.clear();
+  const [remote]=await loadScores();
+  assert.deepEqual(remote,{...mine,mine:false});
+  assert.equal(sharedBest(),null);
+  await assert.rejects(retryScores(),/No shared/);
+});
+
+test('another browser sees only signed, replicated scores even after one source goes away', async () => {
+  const a=await publishScore('Quill',1,run(1));
+  storage.clear();
+  const b=await publishScore('Sky',0,run(0));
+  const first=[...replicas.keys()][0];
+  respond=(ws,frame)=>ws.url===first ? ws.onerror() : accept(ws,frame);
+  const remote=await loadScores();
+  assert.deepEqual(remote,[{...a[0],mine:false},b[0]]);
+  replicas.clear();
+  assert.deepEqual(await loadScores(),[]);
+  await retryScores();
+  assert.deepEqual(await loadScores(),b);
+});
+
+test('live subscriptions accept updates after EOSE, deduplicate and close on dismissal',async t=>{
+  const source=new EventTarget();
+  globalThis.window=globalThis.document=source;
+  const updates=[];
+  const stop=watchScores((rows,state)=>updates.push({rows,state}));
+  t.after(()=>{stop(); delete globalThis.window; delete globalThis.document});
+  await new Promise(setImmediate);
+  const sources=sockets.slice();
+  const [me]=await publishScore('Sky',0,run(0));
+  const event=replicas.get(sources[0].url).get(me.id);
+  for(const socket of sources)socket.emit('EVENT','scores',event);
+  await new Promise(resolve=>setTimeout(resolve,90));
+  assert.ok(updates.at(-1).state.live>=2);
+  assert.deepEqual(updates.at(-1).rows,[{...me,mine:false}]);
+  sources[0].onclose();
+  stop();
+  assert.ok(sockets.every(s=>s.readyState===3));
 });

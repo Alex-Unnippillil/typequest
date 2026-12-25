@@ -3,12 +3,12 @@
 import { quotes } from './quotes.js';
 import { generateSecretKey, getPublicKey, finalizeEvent, verifyEvent } from './vendor/nostr.min.js';
 
-const relays = ['wss://relay.primal.net', 'wss://relay.nostr.net', 'wss://relay.damus.io', 'wss://nostr.oxtr.dev'];
+import { follow, limit, replicate, snapshot } from './score-relays.js';
 const kind = 39127;
 const board = 'io.github.alex-unnippillil.typequest/scores/v1';
 const storageKey = 'typequest-public-scores-v1';
 const now = () => Math.floor(Date.now() / 1000);
-const limit = 250;
+const filter = { kinds:[kind], '#d':[board], limit };
 
 function alias(value) {
   if (typeof value !== 'string') return '';
@@ -84,13 +84,15 @@ function identity(create) {
   try {
     const raw = localStorage.getItem(storageKey);
     if (raw) {
-      const { secret, event } = JSON.parse(raw);
+      const { secret, event, queued } = JSON.parse(raw);
       if (!Array.isArray(secret) || secret.length !== 32 ||
           secret.some(b => !Number.isInteger(b) || b < 0 || b > 255)) throw new Error();
       const id = getPublicKey(Uint8Array.from(secret));
       const previous = event?.pubkey === id ? decode(event) : undefined;
       if (event && !previous) throw new Error();
-      return { secret, id, previous };
+      const unsent = queued?.pubkey === id ? decode(queued) : undefined;
+      if (queued && !unsent) throw new Error();
+      return { secret, id, previous, unsent };
     }
   } catch {
     if (create) throw new Error('Your leaderboard identity is unavailable. Check browser storage.');
@@ -103,98 +105,115 @@ function identity(create) {
   return { ...data, id: getPublicKey(secret) };
 }
 
-function exchange(url, outgoing, receive) {
-  return new Promise((resolve, reject) => {
-    const ws = new WebSocket(url);
-    const sub = 'scores';
-    let count = 0, finished = false;
-    const timer = setTimeout(() => finish(false), 8500);
-    function finish(ok) {
-      if (finished) return;
-      finished = true;
-      clearTimeout(timer);
-      if (!outgoing && ws.readyState === 1) ws.send(JSON.stringify(['CLOSE', sub]));
-      ws.close();
-      if (ok) resolve();
-      else reject(new Error('Relay unavailable'));
-    }
-    ws.onopen = () => {
-      const frame = outgoing ? ['EVENT', outgoing] :
-        ['REQ', sub, { kinds: [kind], '#d': [board], limit }];
-      ws.send(JSON.stringify(frame));
-    };
-    ws.onerror = ws.onclose = () => finish(false);
-    ws.onmessage = ({ data }) => {
-      if (finished) return;
-      if (++count > limit + 10) return finish(false);
-      if (typeof data !== 'string' || data.length > 8192) return;
-      let frame;
-      try { frame = JSON.parse(data); } catch { return; }
-      if (!Array.isArray(frame)) return;
-      const [type, target, value] = frame;
-      if (outgoing) {
-        if (type === 'OK' && target === outgoing.id) finish(value === true);
-      } else if (target === sub) {
-        if (type === 'EVENT') receive(value);
-        if (type === 'EOSE' || type === 'CLOSED') finish(type === 'EOSE');
-      }
-    };
-  });
-}
-
 function entries(record, mine) {
   return record.scores.map(item => ({ ...item, mine: item.id === mine }));
 }
 
-export async function loadScores() {
+// Never mix the local identity or an unconfirmed outbox entry into the
+// global standings. A record must actually arrive on a read connection.
+function rankings() {
   const latest = new Map();
-  const collect = event => {
-    if (!event || !newer(event, latest.get(event.pubkey)?.event)) return;
-    const record = decode(event);
-    if (record) latest.set(event.pubkey, record);
+  const mine = identity(false)?.id;
+  let dirty = false, scores = [];
+  return {
+    collect(event) {
+      if (!event || !newer(event,latest.get(event.pubkey)?.event)) return;
+      const record = decode(event);
+      if (!record) return;
+      latest.set(event.pubkey,record);
+      dirty = true;
+    },
+    rows() {
+      if (dirty) {
+        scores = [...latest.values()].flatMap(record=>entries(record,mine));
+        dirty = false;
+      }
+      return scores;
+    },
   };
-  const results = await Promise.allSettled(relays.map(url => exchange(url, null, collect)));
-  if (!results.some(result => result.status === 'fulfilled')) {
-    throw new Error('The leaderboard is offline. Try again shortly.');
+}
+
+export async function loadScores() {
+  const list = rankings();
+  await snapshot(filter, list.collect);
+  return list.rows();
+}
+
+export function watchScores(notify) {
+  const list = rankings();
+  let state, timer;
+  function queue() {
+    timer ??= setTimeout(()=>{
+      timer = null;
+      notify(list.rows(),state);
+    },60);
   }
-  // Include our last acknowledged score while replicas catch up.
+  const close = follow(filter, event=>{ list.collect(event); queue(); }, status=>{
+    state = status;
+    queue();
+  });
+  return ()=>{ close(); clearTimeout(timer); };
+}
+
+// Only fields suitable for display leave the identity store.
+export function sharedBest() {
   const player = identity(false);
-  if (player?.previous) collect(player.previous.event);
-  return [...latest.values()].flatMap(record => entries(record, player?.id));
+  const saved = player?.unsent ?? player?.previous;
+  if (!saved) return null;
+  const last = saved.scores.at(-1);
+  return { pending:!!player.unsent, name:last.name, level:last.level, wpm:last.wpm, count:saved.scores.length };
+}
+
+async function deliver({secret, id, previous}, record) {
+  const event = record.event;
+  // Stage the exact signed record before any network I/O. Even a tab being
+  // closed between the ACK and the fresh read leaves a retryable submission.
+  save({secret, event:previous?.event, queued:event});
+  await replicate(event,filter,copy=>copy?.id===event.id && copy.pubkey===id && !!decode(copy));
+  // A second tab in a browser without Web Locks might have advanced the
+  // outbox. An older response must never clear that newer submission.
+  if (identity(false)?.unsent?.event.id===event.id) save({secret,event});
+  return entries(record,id);
 }
 
 async function publish(name, level, metrics) {
-  const { secret, id, previous } = identity(true);
-  const best = previous?.best ?? [];
-  const before = previous?.scores.find(item => item.level === level);
-  if (before && !beats(before, metrics)) return entries(previous, id);
-  const updated = best.filter(row => row[0] !== level);
-  updated.push([level, metrics.elapsed, metrics.errors]);
+  const player = identity(true);
+  const last = player.unsent ?? player.previous;
+  const before = last?.scores.find(item=>item.level===level);
+  if (before && !beats(before,metrics)) return deliver(player,last);
+  const updated = (last?.best ?? []).filter(row=>row[0]!==level);
+  updated.push([level,metrics.elapsed,metrics.errors]);
   const event = finalizeEvent({
-    kind, tags: [['d', board]], created_at: Math.max(now(), (previous?.event.created_at ?? 0) + 1),
-    content: JSON.stringify({ name, best: updated }),
-  }, Uint8Array.from(secret));
-  try {
-    // Return promptly on the first positive acknowledgement. Other relays get
-    // the identical signed event and finish independently within their timeout.
-    await Promise.any(relays.map(url => exchange(url, event)));
-  } catch {
-    throw new Error('No relay confirmed your score. Check your connection and try again.');
-  }
-  save({ secret, event });
-  return entries(decode(event), id);
+    kind, tags:[['d',board]], created_at:Math.max(now(),(last?.event.created_at ?? 0)+1),
+    content:JSON.stringify({name,best:updated}),
+  },Uint8Array.from(player.secret));
+  const record = decode(event);
+  if (!record) throw new Error('Check your device clock and try again.');
+  return deliver(player,record);
 }
 
 // Serialize updates so two submissions cannot overwrite one another's levels.
 let pending = Promise.resolve();
+function serialize(submit) {
+  if (globalThis.navigator?.locks?.request) return navigator.locks.request(storageKey,submit);
+  const next = pending.then(submit);
+  pending = next.catch(()=>{});
+  return next;
+}
+
+export function retryScores() {
+  return serialize(async()=>{
+    const player = identity(false);
+    const last = player?.unsent ?? player?.previous;
+    if (!last) throw new Error('No shared score was saved on this device.');
+    return deliver(player,last);
+  });
+}
+
 export async function publishScore(name, level, metrics) {
   const clean = alias(name);
   if (!clean) throw new Error('Use a nickname with at least one letter or number.');
   if (!eligible(level, metrics)) throw new Error('Finish a full quote at 90% accuracy or better and 1–300 WPM.');
-  const { elapsed, errors, wpm, accuracy } = metrics;
-  const submit = () => publish(clean, level, { elapsed, errors, wpm, accuracy });
-  if (globalThis.navigator?.locks?.request) return navigator.locks.request(storageKey, submit);
-  const next = pending.then(submit);
-  pending = next.catch(() => {});
-  return next;
+  const {elapsed,errors,wpm,accuracy} = metrics;
+  return serialize(()=>publish(clean,level,{elapsed,errors,wpm,accuracy}));
 }
