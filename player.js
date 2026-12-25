@@ -3,6 +3,7 @@ import { drawRunner } from './runner.js';
 import { drawArcanist } from './arcanist.js';
 import { drawRanger } from './ranger.js';
 import { combatMotion } from './combat.js';
+import { impactAt } from './boss-combat.js';
 import { actionCostume } from './flourish.js';
 import { arrivalEffects, weaponEffects } from './techniques.js';
 import { paintPose, warmPoses } from './poses.js';
@@ -48,6 +49,68 @@ function orbit(c,rig,hero,time,front) {
   c.restore();
 }
 
+// Draw behind the silhouette, on the trailing side of the gesture. Keep
+// the space in front of the weapon open for the incoming boss attack.
+function wake(c,rig,hero,{t,body,style,action}) {
+  const guard=action==='guard';
+  const power=style==='break' || style==='finale' ? 1 : style==='brace' ? .85 : .7;
+  const pulse=guard ? Math.max(0,1-Math.abs(t-impactAt)*4) : Math.sin(Math.PI*t);
+  const size=rig.height;
+  c.save();
+  c.translate(rig.x+body.dx*size,rig.y);
+  c.scale(size,size);
+  c.globalCompositeOperation='lighter';
+  c.globalAlpha=power*(.35*Math.sin(Math.PI*t)+.65*pulse);
+  c.fillStyle=hero.color;
+  c.strokeStyle=hero.color;
+  c.lineWidth=.009;
+  if (hero.id==='vanguard') {
+    // The phoenix plume fans out when the leading foot plants.
+    for (let i=0;i<5;i++) {
+      const reach=.29+.27*pulse;
+      const y=-.06-i*.12;
+      const x=-reach-i*.023;
+      c.beginPath();
+      c.moveTo(-.09,-.03);
+      c.quadraticCurveTo(x,y*.42,x,y);
+      c.quadraticCurveTo(x+.07,y*.64,-.09,-.03);
+      c.fillStyle=i%2 ? hero.deep : hero.color;
+      c.fill();
+    }
+  } else if (hero.id==='arcanist') {
+    // A tilted orbit widens as the caster rises off the platform.
+    const r=.35+.11*pulse;
+    c.translate(0,-.31-body.lift);
+    c.rotate(-.32-.42*pulse);
+    c.beginPath();
+    c.ellipse(0,0,r,.125,0,0,tau);
+    c.stroke();
+    for (let i=0;i<6;i++) {
+      const a=t*tau+i*tau/6;
+      const x=r*Math.cos(a),y=.125*Math.sin(a);
+      c.beginPath();
+      c.moveTo(x-.022,y); c.lineTo(x,y-.038);
+      c.lineTo(x+.022,y); c.lineTo(x,y+.038);
+      c.fillStyle=i%2 ? '#fff7dc' : hero.color;
+      c.fill();
+    }
+  } else {
+    // Wind follows the low foot on a retreat and reverses on release.
+    c.translate(0,-body.lift*.65);
+    if (guard) c.scale(-1,1);
+    for(let i=0;i<3;i++) {
+      const x=-.39-.22*pulse+.055*i, y=-.11-.115*i;
+      c.beginPath();
+      c.moveTo(x,y-.12*pulse);
+      c.quadraticCurveTo(-.4,y+.1,.06,y-.01);
+      c.quadraticCurveTo(-.31,y+.03,x,y-.12*pulse);
+      c.fillStyle=i===1 ? '#fffcd2' : hero.color;
+      c.fill();
+    }
+  }
+  c.restore();
+}
+
 export function createPlayer(ground, actor, motion, fullEffects = () => true) {
   const base = ground.getContext('2d');
   const c = actor.getContext('2d');
@@ -66,9 +129,13 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     }
     const state = combat.sample(hero.id,now);
     c.clearRect(0,0,width,height);
-    if (state.arrival!=null && fullEffects()) arrivalEffects(c,hero,rig,state);
+    const full = fullEffects();
+    if (state.arrival!=null && full) arrivalEffects(c,hero,rig,state);
     if (overdrive) orbit(c,rig,hero,now,false);
-    const extra = state.action && alternate?.(c,rig,state,combat,now,fullEffects());
+    if (full && (state.action==='guard' || state.action==='return' || state.pose==='special')) {
+      wake(c,rig,hero,state);
+    }
+    const extra = state.action && alternate?.(c,rig,state,combat,now,full);
     if (!extra && !costume?.(c,rig,state.body)) drawHero(c,hero.id,{...rig,...state});
     const action = extra ? state.action : state.pose;
     if (actor.dataset.action!==action) actor.dataset.action=action;
