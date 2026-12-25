@@ -50,13 +50,13 @@ Collect all three in one run to activate **Overdrive**. Activation awards **1,00
 
 ### Flow and streaks
 
-**Streak** counts consecutive correct keys. The five diamonds light at 5, 10, 20, 35 and 50. Each press sends sparks from the letter you typed. The Vanguard scatters embers, the Arcanist calls down stars and the Ranger sends shards along the arrow path. Word endings, ability casts and finishers get an extra burst. A miss shatters the trail and shows the key to press.
+**Streak** counts consecutive correct keys. Each key fills the line below the count. A diamond lights up at 5, 10, 20, 35 and 50 keys. Backspace rewinds the line with the passage. Each press sends sparks from the letter you typed. The Vanguard scatters embers, the Arcanist calls down stars and the Ranger sends shards along the arrow path. Word endings, ability casts and finishers get an extra burst. A miss shatters the trail and shows the key to press.
 
-After a mistake, the rhythm meter shows the required key. Type it to resume, including **Space** between words. In exact mode, **⇧** marks an uppercase letter. The next prompt appears even if you have a previous score to review. Bonus popups show the total gain for that hit, including simultaneous rewards.
+After a mistake, the rhythm meter shows the required key. Type it to resume, including **Space** between words. In exact mode, **⇧** marks an uppercase letter. The next prompt appears even if you have a previous score to review. Bonuses appear under your score. The number includes all rewards from that hit.
 
 **Flow** tracks how evenly you type. Set your own pace for eight correct keys to light the meter. Every fourth steady beat gives the weather an extra push. In Full mode, watch the particle trails cross like blades, curve into orbit or converge like arrows. A big change of tempo or a long rest resets Flow while preserving your streak. A mistake resets both. Opening a solo menu pauses the clock and the rhythm tracker together. Find your best Flow in Results and Stats.
 
-Flow changes the visuals only. You earn the same XP and deal the same damage at every tempo. The game keeps a running estimate of your pace in memory. It saves the longest count on this device without recording individual keystroke times.
+With sound on, the key clicks brighten as your streak grows. A space or a new multiplier gets a stronger tap. Once Flow starts, listen for an accent every fourth beat. You earn the same XP and deal the same damage at every tempo. The game keeps a running estimate of your pace in memory. It saves the longest count on this device without recording individual keystroke times.
 
 ## Boss battles
 
@@ -107,9 +107,7 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 
 Open **Settings** for a live text preview, three passage sizes, high contrast and separate controls for animations, particles and cutscenes. **Full** adds streak summons, layered weapon trails, flying sparks across the sky and milestone bursts at the edges. The sky particles leave the passage clear. **Soft** keeps smaller sparks around the typed letter. Switch off **Key particles** to keep only the arena effects. The device’s reduced motion preference takes priority.
 
-**Combat FPS** displays the rate of arena draws while you type. The meter appears after a second of sustained action and hides at rest. On wider screens, **P95** gives the time within which 95% of consecutive draws occurred over the sample. A high P95 can reveal stutters even when the average looks good. The dimensions are the browser viewport in device pixels. Use full screen to check a 4K display. The browser and display can drop a frame after the game draws it.
-
-[Open the game with the meter enabled](https://alex-unnippillil.github.io/typequest/?fps=1) for a temporary check. This link leaves your saved preference alone. Focus mode and reduced motion pause the meter with the arena.
+The FPS meter is off by default. Turn on **Settings → Effects → Combat FPS** to see the rate of arena draws while you type. This setting is saved in your browser. The meter appears after a second of sustained action and hides at rest. On wider screens, **P95** gives the time within which 95% of consecutive draws occurred over the sample. A high P95 can reveal stutters even when the average looks good. The dimensions are the browser viewport in device pixels. Use full screen to check a 4K display. The browser and display can drop a frame after the game draws it. Focus mode and reduced motion pause the meter with the arena.
 
 | Control | Action |
 | --- | --- |

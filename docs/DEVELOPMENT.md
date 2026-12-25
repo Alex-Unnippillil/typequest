@@ -8,6 +8,8 @@ Use Node.js 22 or later. Run `npm test` for the typing, campaign, record, server
 
 For an optional browser check, install Playwright locally with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. With the local server running, run `node tests/interface.browser.cjs`. This checks the map, menus, health bar and reading settings in an isolated browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
 
+Run `node tests/clean-combat.browser.cjs` to check all five streak thresholds, partial fills, recovery after a miss, rewind, reduced motion and the saved Combat FPS preference. It also checks that old benchmark links leave the meter off.
+
 Run `node tests/backspace.browser.cjs` to exercise keyboard and mobile deletion, replay a passage without duplicating points, and check that the search field still edits normally.
 
 Run `node tests/palette.browser.cjs` to check black fades on mobile and desktop, hero swaps, the reading preview, and typing colors through corrections, rune capture and Overdrive.
@@ -32,7 +34,7 @@ The script opens a clean browser context per shot, selects stages through a temp
 
 ## Measuring performance
 
-For a quick check, use [the FPS link](https://alex-unnippillil.github.io/typequest/?fps=1). The game samples completed arena draws using their animation timestamps. It updates the meter once a second, discarding partial samples on idle, resize or pause. The query switch is temporary. The checkbox in Settings writes a preference. Timing data stays in the tab.
+For a quick check, turn on **Settings → Effects → Combat FPS**. The game samples completed arena draws using their animation timestamps. It updates the meter once a second, discarding partial samples on idle, resize or pause. Only the saved browser preference enables the meter. The default is off. Timing data stays in the tab.
 
 With `npm start` running and other tests stopped, run `node tests/render-budget.browser.cjs`. The default headless run compares 1366 × 768, 3840 × 2160 and 390 × 844 at 1× density. Select one with `--viewport=laptop`, `--viewport=4k` or `--viewport=phone`. Use `--viewport=hidpi` for 1920 × 1080 at 2× density. Both 4K tests target 3840 × 2160 device pixels, with different CSS layouts. To test a deployment, set `TYPEQUEST_URL` to its public URL including the trailing slash. The capture script accepts the same variable.
 
@@ -56,7 +58,7 @@ For comparisons, repeat each run three times on the same machine with the same b
 | Code | Responsibility |
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | Layout, keyboard and touch input, menus and game state |
-| `atlas.css`, `assets/binding.svg`, `assets/northstar.svg`, `assets/meridian.svg`, `assets/weave.svg` | Shared colours, scalable brass frames, compass, rules and cloth texture |
+| `atlas.css`, `assets/binding.svg`, `assets/northstar.svg` | Shared HUD colours, reading surface, menu styling, brass trim and compass |
 | `opening.js`, `folio.js`, `assets/grimoire.webp` | The compass cover, page projection, illustrated map and hero arrival |
 | `controls.js`, `interface.css` | Reading preferences, keyboard controls, level search and Flow display |
 | `engine.js`, `profile.js`, `rhythm.js` | Typing rules, scoring, local records and cadence estimation |
