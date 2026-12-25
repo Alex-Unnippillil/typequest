@@ -46,7 +46,7 @@ function readScore(data, limit, previous) {
 }
 
 export class Match {
-  constructor({ id, name, mode = 'versus', level = 0, maxPlayers = 4, countdown = 3, continuous = false, peer = false, ui }) {
+  constructor({ id, name, mode = 'versus', level = 0, maxPlayers = 4, countdown = 3, continuous = false, peer = false, backup, ui }) {
     this.host = !id;
     this.peer = peer;
     this.ui = ui;
@@ -62,7 +62,7 @@ export class Match {
     this.pending = new Map();
     this.players = this.host ? [player('host', this.name)] : [];
     this.room = openRoom({
-      id, peer,
+      id, peer, backup,
       onMessage: (message, from) => this.receive(message, from),
       onStatus: (status, reason) => this.status(status, reason),
       onNetwork: retrying => {
@@ -74,7 +74,10 @@ export class Match {
     });
   }
   get title() { return this.mode === 'coop' ? 'Co-op' : 'Versus'; }
-  get invite() { return this.room.inviteBase + '#room=' + this.room.id + (this.peer ? '&direct=1' : ''); }
+  get invite() {
+    const {inviteBase,id,backup}=this.room;
+    return inviteBase+'#room='+id+(backup ? '&backup='+backup : '')+(this.peer ? '&direct=1' : '');
+  }
   get index() { return this.players.findIndex(p => p.id === this.room.self); }
   passage(index) { return splitPassage(quotes[this.level].text, this.mode, index, this.players.length); }
   get text() { return this.passage(this.index); }

@@ -122,7 +122,7 @@ Turn off **Cutscenes** in Settings for immediate transitions. Turn off **Auto-ad
 ## Host a party
 
 1. Open [the game](https://alex-unnippillil.github.io/typequest/) and select **Multiplayer**.
-2. Choose a mode, nickname and passage. Leave **Direct connection** off for the default online room.
+2. Choose a mode, nickname and passage. Leave **Prefer direct connection** off for the default encrypted room.
 3. Select **Create room**. Choose the party size limit from one to four and the countdown from off, three, five or ten seconds.
 4. Use **Copy invite** or the device share button to send a private link. Keep the host tab open. Guests open the link, enter a nickname and choose **Join room**.
 5. The host can start with any number of connected players, including just the host. A lobby can have open seats at the start.
@@ -205,7 +205,7 @@ The client uses addressable event kind `39127` with the original game-specific `
 
 - The host browser manages the match. GitHub Pages serves static files. Room invitations use a random value in the URL fragment. Anyone with the link can try to join, so keep it private.
 - The default hosted mode uses the public [Metapage WebSocket Router](https://router.metapage.io/). The game derives a channel name from the invite and uses the browser’s Web Crypto API to encrypt game messages with AES-GCM. The relay can observe connection metadata, frame sizes and timing. Its availability depends on a third party.
-- The optional direct mode uses [PeerJS](https://peerjs.com/) and its public discovery and WebRTC infrastructure. A direct connection may reveal your IP address to your friend. Some networks restrict WebRTC.
+- **Prefer direct connection** uses [PeerJS](https://peerjs.com/) and its public discovery and WebRTC infrastructure. A direct connection may reveal your IP address to your friend. New direct invites also carry a separate random key for an encrypted relay room. If WebRTC fails to connect within 6.5 seconds, the guest joins that room automatically. The host can play with both kinds of guest at the same table. This fallback applies when joining. A failed direct channel during a round still requires a rejoin.
 - The built-in LAN server bypasses both online services. Rooms are held in memory. Rooms exchange display names, match controls and aggregate progress, timing metrics and final battle points. Raw typed characters and local profiles stay in the browser.
 
 ## Development
@@ -245,6 +245,7 @@ Run `node tests/leaderboard.browser.cjs` with the same setup to check two indepe
 | `living-world.js`, `weather-front.js`, `backdrop.js` | Animated landmarks, ambient creatures, weather and spells |
 | `leaderboard.js`, `score-relays.js` | Opt-in signed scores, saved retries, readback confirmation and live rankings |
 | `delivery.js` | Per-seat delivery windows, progress coalescing and ordered replay |
+| `routes.js` | Direct connection setup, encrypted fallback and shared seat admission |
 | `sounds.js`, `audio/` | Decoded keyboard and reward sound effects |
 
 The opening two scenes each use a 2,172 × 724 WebP. From level 3 onward, each 1,774 × 887 file contains two full-width scenes. The renderer crops inside the shared seam, follows device pixel density up to a six-megapixel plate and moves the camera in whole display pixels. On larger displays the game enlarges these sources. When enlargement exceeds 12%, compatible browsers restore edge contrast once per crop in a worker. Weather and spells render on separate surfaces. The cache keeps the current and neighboring landscape sheets, and travel reuses the destination image. Older `assets/world-*.webp` sheets load only if the corresponding HD image fails.

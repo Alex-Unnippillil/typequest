@@ -870,7 +870,7 @@ function multiplayer() {
     choice('coop','Co-op','Split the passage and finish as a team.','users-duotone') +
     '</div><div class="roster-fields">' + playerField() + '<label class="level-select">Starting passage' + chooseLevel(level,'pick') +
     '</label></div>' + opponent(level) + (location.protocol === 'https:' ?
-    '<label class="setting"><span>Direct connection<small>Use WebRTC instead of the encrypted relay</small></span><input type="checkbox" id="direct"' +
+    '<label class="setting"><span>Prefer direct connection<small>Try WebRTC first, then use the encrypted relay</small></span><input type="checkbox" id="direct"' +
     (peer ? ' checked' : '') + '></label>' : '') + button('host','Create room','link-simple','primary full') +
     '<p class="footnote">Keep this tab open. Only invite people you trust. Direct connections may share your IP address.</p>');
   $('#nickname').value = profile.nickname || '';
@@ -903,6 +903,7 @@ function lobby(reason = '') {
   const scroll = modal === 'lobby' ? panel.scrollTop : 0;
   show('lobby',match.title + ' room', invite + '<div class="online"><i></i> Party · ' + count + ' / ' + maxPlayers +
     (count === maxPlayers ? ' · Full' : '') + '</div><div class="seats">' + seats + '</div>' + options +
+    (match.room.via==='relay' ? '<p class="dim">Connected via encrypted relay</p>' : '') +
     '<div id="roomNetwork" role="status"></div>' +
     (reason ? '<p id="roomReason"></p>' : '') +
     '<div class="opponent">' + portrait(match.level) + '<div>' + encounters[match.level].title + '<small>' +
@@ -929,13 +930,13 @@ function networkStatus(retrying) {
     if (start && !match.peer) start.disabled = retrying;
   } else notify(message);
 }
-function connect(id, i, usePeer = peer) {
+function connect(id, i, usePeer = peer, backup) {
   if (match) return;
   if ($('#nickname')) profile.nickname = $('#nickname').value.trim().slice(0,20);
   saveProfile(profile);
   if (run.start !== null && run.end === null) pauseAt ??= performance.now();
   show('joining',id ? 'Joining room' : 'Creating room','<p class="dim">Connecting…</p>' + button('leave','Cancel',null,'secondary full'));
-  match = new Match({id, name:profile.nickname, mode:selection, level:i, peer:usePeer, ui:{
+  match = new Match({id, name:profile.nickname, mode:selection, level:i, peer:usePeer, backup, ui:{
     error(reason) {
       cinema.cancel();
       const completed = modal === 'results';
@@ -954,6 +955,7 @@ function connect(id, i, usePeer = peer) {
         const retry=panel.querySelector('[data-action=rejoin]');
         retry.dataset.id=id;
         retry.dataset.direct=usePeer?'1':'0';
+        if(backup) retry.dataset.backup=backup;
       }
     },
     network: networkStatus, lobby, start: begin, progress: paintRace, finish, notice: notify,
@@ -1080,7 +1082,7 @@ function act(action, el) {
     case 'copy': copyLink(el); break;
     case 'leave': leave(); break;
     case 'another': leave(); multiplayer(); break;
-    case 'join': case 'rejoin': connect(el.dataset.id, undefined, el.dataset.direct === '1'); break;
+    case 'join': case 'rejoin': connect(el.dataset.id, undefined, el.dataset.direct === '1', el.dataset.backup); break;
   }
 }
 document.addEventListener('click', event => {
@@ -1255,11 +1257,17 @@ function checkInvite() {
   if (cinema.active) cinema.skip();
   history.replaceState(null,'',location.pathname + location.search);
   if (!/^[0-9a-f]{32}$/.test(id)) return notify('This invite is invalid.');
-  show('invitePrompt','Join a friend?', '<p>Join a private party of up to four players. Only accept invites from people you trust. A direct connection may share your IP address with the host.</p>' + playerField() +
+  const direct = params.get('direct')==='1';
+  const backup = direct && /^[0-9a-f]{32}$/.test(params.get('backup')) ? params.get('backup') : null;
+  const description = direct ? 'WebRTC may share your IP address with the host.' +
+    (backup ? ' If it cannot connect, the party will use an encrypted relay.' : '') :
+    'Join a private party of up to four players.';
+  show('invitePrompt','Join a friend?', '<p>'+description+' Only accept invites from people you trust.</p>' + playerField() +
     '<div class="buttons">' + button('close','Cancel',null,'secondary') + button('join','Join room','users','primary') + '</div>');
   $('#nickname').value = profile.nickname || '';
   $('[data-action="join"]').dataset.id = id;
-  $('[data-action="join"]').dataset.direct = params.get('direct') === '1' ? '1' : '0';
+  $('[data-action="join"]').dataset.direct = direct ? '1' : '0';
+  if (backup) $('[data-action="join"]').dataset.backup = backup;
 }
 window.addEventListener('hashchange',checkInvite);
 let publicRuns = [], boardStatus = '', stopBoard;

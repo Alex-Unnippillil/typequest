@@ -10,7 +10,7 @@ const full = 'This room is full. Ask the host for a free seat.';
 const unavailable = 'Could not connect. Check your network or try a new room.';
 const isObject = obj => obj && typeof obj === 'object' && !Array.isArray(obj);
 
-export function openRoom({ id, onStatus, onMessage, onLeave, onEnter, onNetwork, peer = false }) {
+export function openRoom({ id, onStatus, onMessage, onLeave, onEnter, onNetwork, peer = false, backup }) {
   const host = !id;
   if (host) id = randomId();
   const self = host ? 'host' : randomId();
@@ -19,7 +19,7 @@ export function openRoom({ id, onStatus, onMessage, onLeave, onEnter, onNetwork,
   base.search = '';
   const lifetime = new AbortController();
   const { signal } = lifetime;
-  let transport, timeout;
+  let transport, timeout, fallback;
 
   function close() {
     clearTimeout(timeout);
@@ -67,6 +67,12 @@ export function openRoom({ id, onStatus, onMessage, onLeave, onEnter, onNetwork,
         return relay(session);
       }
     }
+    if (peer && crypto.subtle && (host || /^[0-9a-f]{32}$/.test(backup))) {
+      const [{preferDirect},{socketRoom}]=await Promise.all([import('./routes.js'),import('./socket.js')]);
+      if(signal.aborted) return;
+      fallback=host ? randomId() : backup;
+      return preferDirect(session,fallback,direct,socketRoom);
+    }
     if (peer || !crypto.subtle) return direct(session);
     const { socketRoom } = await import('./socket.js');
     return socketRoom(session);
@@ -74,11 +80,12 @@ export function openRoom({ id, onStatus, onMessage, onLeave, onEnter, onNetwork,
   timeout = setTimeout(() => fail('Connection timed out. Try a new room or another network.'), 30_000);
   globalThis.addEventListener?.('pagehide', close, { once: true, signal });
   queueMicrotask(() => start().catch(() => fail()));
-  return { id, self, get inviteBase() { return base.href; }, send, close, drop };
+  return { id, self, get inviteBase() { return base.href; },
+    get backup() { return fallback; }, get via() { return transport?.via; }, send, close, drop };
 }
 
 // PeerJS handles signaling and ICE. Each seat gets a separate data channel.
-async function direct({ host, self, id, signal, fail, ready, receive, enter, leave, network }) {
+async function direct({ host, self, id, signal, fail, ready, receive, enter, leave, network, reject:denied=fail }) {
   await import('./vendor/peerjs.min.js');
   if (signal.aborted) return;
   const room = 'typequest-' + id;
@@ -116,7 +123,7 @@ async function direct({ host, self, id, signal, fail, ready, receive, enter, lea
     });
     channel.on('data', packet => {
       if (!isObject(packet)) return;
-      if (!host && packet.status === 'reject') return fail(packet.reason);
+      if (!host && packet.status === 'reject') return denied(packet.reason);
       if (!host && packet.status === 'ready') {
         links.set(player,channel);
         ready({ send: message => channel.send({ message }) });
