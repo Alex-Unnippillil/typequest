@@ -1,3 +1,4 @@
+import {battleClock, contactAt} from './combat.js';
 import { heroPlacement } from './heroes.js';
 import { projectile, signature } from './techniques.js';
 import { spellTrails } from './spell-trails.js';
@@ -75,6 +76,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   let pending = 0;
   let last = 0;
   let time = 0;
+  let clock = battleClock(performance.now());
   let blockTime = -Infinity;
   let wardPhase = 0, cleared = false;
   let gust = 0, driftX = 0, lift = 0;
@@ -363,7 +365,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
   }
 
-  function burst(x, y, power, blocked = false, spell = null) {
+  function burst(x, y, power, blocked = false, spell = null, shot = null) {
+    const duration = [.26, .5, .77, 1.35][power];
+    const contact = shot && contactAt(shot,time,duration);
+    if (shot && !contact) return;
     const sparks = [];
     for (let i = 0; i < [3, 7, 16, 35][power]; i++) {
       const angle = rand() * tau;
@@ -371,10 +376,12 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       sparks.push({ vx: v * cos(angle), vy: v * sin(angle) - 62 * unit,
         width: (.85 + rand()) * unit, hot: i % 3 === 0 });
     }
-    effects.push({ x, y, power, blocked, sparks, spell, phase: rand() * tau,
+    const effect = { x, y, power, blocked, sparks, spell, phase: rand() * tau,
       color: blocked ? '#ff6472' : power >= 2 ? theme.secondary : theme.color,
       texture: blocked ? danger : power >= 2 ? accent : light,
-      start: time, duration: [.26, .5, .77, 1.35][power] });
+      start: contact?.start ?? time, duration };
+    effects.push(effect);
+    if (contact) impact(effect,contact.age);
   }
 
   // An orbit on the outside of the remaining wards shows the boss's
@@ -443,8 +450,9 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     pending = requestAnimationFrame(frame);
     // Idle drift needs fewer samples. During a run use native display timing.
     if (!stageCast && !spirits.active && !effects.length && last && now - last < 31) return;
-    const dt = last ? min(.07, (now - last) / 1000) : 0;
-    time += dt;
+    // Only the numerical weather integration needs a bounded step.
+    const dt = last ? min(.07, max(0,now-last)*.001) : 0;
+    time = clock(now);
     // Every cast nudges the nearby weather up and forward. A block blows
     // it back. Integrate velocity so a new press never teleports a particle.
     driftX += gust * dt * .065;
@@ -461,9 +469,9 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
       const t = (time - e.start) / e.duration;
-      if (t >= 1) {
+      if (time >= e.start+e.duration) {
         effects.splice(i, 1);
-        if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e.echo ? null : e);
+        if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e.echo ? null : e, e);
       } else if (e.signature) signature(ctx,e,t,w,h);
       else if (e.ward) shards(e,t);
       else if (e.shot) bolt(e, t);
@@ -474,7 +482,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       if (age>=1) stageCast=null;
       else drawStageCast(ctx,stageCast,age,w,h);
     }
-    const spirit = spirits.advance(dt,inset && !inset.hidden);
+    const spirit = spirits.advance(dt,inset && !inset.hidden,time);
     if (spirit && spirit.hero!==player?.hero) spirits.reset();
     else if (spirit) drawSummon(ctx,spirit,w,h,accent);
   }
@@ -532,6 +540,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     const boltX = .52 + rand() * .4;
     strike = Array.from({ length: 22 }, (_, i) => boltX - i * .003 + rand() * .017);
+    clock = battleClock(performance.now());
     time = 0;
     reset();
     refresh();
@@ -552,14 +561,15 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   // Every hero combines their weapon with this encounter's spell. A miss
   // sends the boss's own counterspell back to the player's guard.
-  function hit({ correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false }) {
+  function hit({ now = performance.now(), correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false }) {
     if (!running()) return;
+    time = clock(now);
     const miss = !correct;
     const hero = player?.hero;
     const rig = heroPlacement(w,h,hero?.id);
     const power = final ? 3 : special || stageArt || phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
     if (fullEffects() && hero && !assist && theme.magic) {
-      spirits.hit(hero,theme.magic,streak,ignition,stageArt,overdrive,miss);
+      spirits.hit(hero,theme.magic,streak,ignition,stageArt,overdrive,miss,time);
     }
     if (!assist) theme.vista?.front?.hit(time,correct,rhythm,power>0);
     const boundary = w * .8 - min(.21*h, .121*w);
@@ -618,11 +628,16 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       refresh();
     }).observe(container);
   }
-  function ward(phase, defeated) {
+  function ward(phase, defeated, now) {
+    time = clock(now);
     if (defeated && !cleared) fracture(.86);
     else if (phase>wardPhase && !cleared) fracture(wardPhase===0?1:.945);
     wardPhase = phase;
     cleared = defeated;
   }
-  return { level, hit, finish, reset, refresh, ward, enter:() => fracture(1,true) };
+  function enter(now) {
+    time = clock(now);
+    fracture(1,true);
+  }
+  return { level, hit, finish, reset, refresh, ward, enter };
 }

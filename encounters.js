@@ -23,20 +23,22 @@ export function createBattleView(backdrop, motion, player) {
     message.textContent = text;
     message.className = type;
     message.hidden = false;
+    flashEffect?.cancel();
     if (motion()) {
-      flashEffect?.cancel();
       flashEffect = message.animate([
         { opacity:0, transform:'translateY(5px) scale(.94)' },
         { opacity:1, transform:'none', offset:.14 },
         { opacity:1, transform:'none', offset:.76 },
         { opacity:0, transform:'translateY(-5px)' },
       ], {duration:linger, easing:'ease-out'});
-    }
-    hideLabel = setTimeout(() => { message.hidden = true; }, linger);
+      flashEffect.onfinish = event=>{
+        if(event.target===flashEffect) message.hidden=true;
+      };
+    } else hideLabel=setTimeout(()=>{ message.hidden=true; },linger);
     lastShown = performance.now();
   }
 
-  function update(run, match, result, special = false, overdrive = false, rhythm, artName = '', ignition = false) {
+  function update(run, match, result, special = false, overdrive = false, rhythm, artName = '', ignition = false, now = performance.now()) {
     const next = match ? partyBattle(match, run) : battleState(run.text.length, run.correct, run.errors, run.streak);
     const before = status;
     status = next;
@@ -53,7 +55,7 @@ export function createBattleView(backdrop, motion, player) {
       stage.dataset.phase = next.defeated ? 'clear' : next.phase;
       bar.setAttribute('aria-label', current.title + ' · ' + (next.defeated ? 'Boss defeated' : 'Phase ' + (next.phase+1)));
       arena.phase(next.phase,next.defeated);
-      backdrop.ward?.(next.phase, next.defeated);
+      backdrop.ward(next.phase, next.defeated, now);
     }
     if (!before || (!result && !more)) return;
     const milestone = result && next.streak > 0 && next.streak % 10 === 0;
@@ -61,8 +63,8 @@ export function createBattleView(backdrop, motion, player) {
     const assist = !result && more;
     if (result) player.hit(miss,special || !!artName,run.end!==null,rhythm,{
       phaseUp,space:result==='space',stageArt:!!artName,overdrive,streak:run.streak
-    });
-    backdrop.hit({
+    },now);
+    backdrop.hit({now,
       correct:!miss, streak:assist ? 0 : next.streak, phase:next.phase, space:result === 'space',
       phaseUp, assist, final, special, overdrive, ignition, rhythm, stageArt:!!artName,
     });
@@ -77,7 +79,7 @@ export function createBattleView(backdrop, motion, player) {
       announce(player.hero.ability,'signature',800);
     } else if (phaseUp) {
       announce('Phase ' + numeral[next.phase] + ' · ' + current.attack,'transition',1050);
-    } else if (performance.now() - lastShown > 1080 && (before.hp === before.max || milestone || result === 'space' || assist)) {
+    } else if (now - lastShown > 1080 && (before.hp === before.max || milestone || result === 'space' || assist)) {
       announce(assist ? 'Team strike' : current.attack,'cast');
     }
   }
@@ -87,6 +89,8 @@ export function createBattleView(backdrop, motion, player) {
     level = index;
     status = null;
     clearTimeout(hideLabel);
+    flashEffect?.cancel();
+    flashEffect=null;
     lastShown = -Infinity;
     message.hidden = true;
     label.textContent = current.title;

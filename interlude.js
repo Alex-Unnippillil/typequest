@@ -1,4 +1,4 @@
-import { cues, cutAt, drawJourney, duration } from './journey.js';
+import { cues, cutAt, drawJourney, duration, revealAt } from './journey.js';
 import { playSound, stopSceneSounds } from './sounds.js';
 
 // A single timeline owns the cut. Skipping before it loads the destination
@@ -8,7 +8,7 @@ export function createInterlude(root, draw = drawJourney) {
   const skipButton = root.querySelector('[data-action="skip"]');
   const lobby = root.querySelector('[data-action="lobby"]');
   const waiting = root.querySelector('.waiting');
-  let current, frame, start, last, cut;
+  let current, frame, start, last, cut, arrived;
 
   function clear() {
     cancelAnimationFrame(frame);
@@ -32,6 +32,14 @@ export function createInterlude(root, draw = drawJourney) {
     commit?.();
   }
 
+  // Start the leap underneath the trailing edge of the travel shot.
+  // Waiting for the last frame would briefly reveal an idle hero first.
+  function arrive() {
+    if (arrived || current.party) return;
+    arrived=true;
+    current.enter(start+revealAt);
+  }
+
   function end(skipped) {
     if (!current || canvas.hidden) return;
     cancelAnimationFrame(frame);
@@ -43,9 +51,8 @@ export function createInterlude(root, draw = drawJourney) {
       return;
     }
     prepare();
-    const enter = current.enter;
+    if (!skipped) arrive();
     clear();
-    if (!skipped) enter();
   }
 
   function paint(now) {
@@ -55,6 +62,7 @@ export function createInterlude(root, draw = drawJourney) {
       prepare();
       if (current.party && waiting.hidden) waiting.hidden = false;
     }
+    if (ms>=revealAt) arrive();
     for (const [time,sound] of cues) {
       if (last<time && time<=ms && ms-time<100) playSound(sound);
     }
@@ -73,6 +81,7 @@ export function createInterlude(root, draw = drawJourney) {
   function play(scene, animate, fromResults = false) {
     cancel();
     current = scene;
+    arrived=false;
     cut = scene.party ? null : scene.prepare;
     start = performance.now() - (fromResults ? 850 : 0);
     last = fromResults ? 850 : -1;

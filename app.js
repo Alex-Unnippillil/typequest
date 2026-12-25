@@ -78,14 +78,18 @@ function dismissEntrance() {
   opening.stop();
   $('#entrance').hidden = true;
 }
-function entrance() {
-  if (!scenesOn() || panel.open || run.correct || run.errors) return;
-  backdrop.enter?.();
-  player.entrance();
+function entrance(start = performance.now()) {
+  const now=performance.now();
+  if (!scenesOn() || panel.open || run.correct || run.errors || now-start>=950) return;
+  backdrop.enter(start);
+  player.entrance(start);
+  player.paint(now);
   const banner = $('#entrance');
   banner.hidden = false;
   // Follow the actual CSS animation, including interruption and hidden states.
-  const animation = banner.getAnimations().find(a=>a.animationName==='versus');
+  const layers=banner.getAnimations({subtree:true});
+  const animation=layers.find(a=>a.animationName==='versus');
+  for (const layer of layers) layer.currentTime=Math.max(0,now-start);
   if (!animation) banner.hidden = true;
   else animation.finished.then(()=>{banner.hidden=true},()=>{});
 }
@@ -107,6 +111,7 @@ function advance(saved, fromResults = false) {
 }
 
 function skip() {
+  dismissEntrance();
   cinema.skip();
   if (!match) focusGame();
 }
@@ -331,7 +336,7 @@ function heroMenu() {
     '<div class="roster">' + cards + '</div><p class="roster-tip">' +
     (launch ? 'Recover 64 lost pages, one passage at a time.' :
       'You keep your progress and streak when you switch.') + '</p>' +
-    (replay ? '<button data-action="replay" class="replay">'+icon('arrow-clockwise')+' Replay opening</button>' : ''));
+    (replay ? '<button data-action="replay-opening" class="replay">'+icon('arrow-clockwise')+' Replay opening</button>' : ''));
   if (launch) {
     panel.insertAdjacentHTML('afterbegin','<canvas class="library-lights" aria-hidden="true"></canvas>' +
       '<div class="masthead"><span>TypeQuest</span></div>');
@@ -555,7 +560,8 @@ function celebrate() {
 function press(key) {
   if (opening.active) {
     opening.stop();
-    if (key===' ') return;
+    // An unrelated key can dismiss the movie without starting the clock.
+    if (key!==run.text[0] && (profile.exact || key.toLowerCase()!==run.text[0].toLowerCase())) return;
   }
   if (cinema.active) {
     if (match) return;
@@ -590,14 +596,14 @@ function press(key) {
   if (motion() && profile.particles) {
     const page = measure();
     const box = page.boxes[index];
-    surge.hit({hero:player.hero.id, streak:run.streak, magic:encounters[level],
+    surge.hit({now, hero:player.hero.id, streak:run.streak, magic:encounters[level],
       x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
       final:run.end!==null, special:special || artHit, overdrive, rhythm:beat, space:result==='space', intensity:profile.intensity});
   }
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result);
-  battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition);
+  battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now);
   scoreView.reflect(score,award);
   reflectFlow(beat);
   showCharge(charge);
@@ -930,7 +936,7 @@ async function copyLink(btn) {
 function act(action, el) {
   opening.stop();
   if (action==='begin-now') return focusGame();
-  if (action==='replay' && state==='idle' && scenesOn() && !match) {
+  if (action==='replay-opening' && state==='idle' && scenesOn() && !match) {
     hide();
     return prologue();
   }

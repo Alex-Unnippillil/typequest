@@ -114,3 +114,18 @@ export function combatMotion() {
     begin(now,'entrance',535);
   }};
 }
+
+// rAF timestamps can be older than a key pressed in the same refresh.
+// Stage time is monotonic and does not depend on how often we can paint.
+export function battleClock(epoch) {
+  let time=0;
+  return now=>time=Math.max(time,(now-epoch)*.001);
+}
+
+// Promote an expired shot to a burst on the same paint, preserving any
+// elapsed time beyond contact. A long suspension cannot replay stale hits.
+export function contactAt(shot,now,lifetime) {
+  const start=shot.start+shot.duration;
+  if (now<start || now>=start+lifetime) return null;
+  return {start,age:(now-start)/lifetime};
+}

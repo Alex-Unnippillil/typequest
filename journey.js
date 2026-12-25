@@ -680,6 +680,7 @@ function travel(c,w,h,ms,scene) {
 }
 
 export const cutAt = 1190;
+export const revealAt = 2450;
 export const duration = 2780;
 export const cues = [[810,'slash'],[1085,'step'],[1285,'step'],[1485,'step'],[1685,'step'],
   [1900,'arrival'],[2320,'slash'],[2390,'break']];
@@ -698,7 +699,7 @@ export function drawJourney(canvas,ms,scene) {
   // The stage changes only while the travelling shot covers every pixel.
   const slice = min(w*.23,h*.65);
   const edge = (w+slice+8)*span(ms,860,cutAt)-3;
-  const exit = (w+slice+8)*span(ms,2450,duration)-slice-4;
+  const exit = (w+slice+8)*span(ms,revealAt,duration)-slice-4;
   c.save();
   c.beginPath();
   c.moveTo(exit+slice,0);
@@ -709,7 +710,7 @@ export function drawJourney(canvas,ms,scene) {
   c.clip();
   travel(c,w,h,ms,scene);
   c.restore();
-  if (ms<cutAt || ms>2450) {
+  if (ms<cutAt || ms>revealAt) {
     const x = ms<cutAt?edge:exit+slice;
     const d = w*.006;
     path(c,ivory,x-d,0,x+d,0,x-slice+d,h,x-slice-d,h);

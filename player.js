@@ -144,12 +144,12 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     resize();
   }
 
-  function entrance() {
-    if (motion()) combat.entrance(performance.now());
+  function entrance(now) {
+    if (motion()) combat.entrance(now);
   }
 
-  function hit(miss, special, final, rhythm, event) {
-    if (motion()) combat.hit(hero.id,performance.now(),miss,special,final,rhythm,event);
+  function hit(miss, special, final, rhythm, event, now) {
+    if (motion()) combat.hit(hero.id,now,miss,special,final,rhythm,event);
   }
 
   island.onload = resize;

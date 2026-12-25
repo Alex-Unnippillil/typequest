@@ -46,14 +46,14 @@ export function createScoreView(motion) {
     fade?.cancel();
     flash.hidden=false;
     const label=hit.ignition?'Overdrive':hit.art?'Stage art':hit.cast?'Special':'Streak';
-    flash.textContent=label+' +'+number(hit.ignition || hit.art || hit.cast || hit.gain);
+    flash.textContent=label+' +'+number(hit.gain);
     fade=flash.animate([
       {transform:'translateY(6px)',opacity:0},
       {transform:'translateY(0)',opacity:1,offset:.12},
       {transform:'translateY(-3px)',opacity:1,offset:.74},
       {transform:'translateY(-8px)',opacity:0},
     ],{duration:890,easing:'ease-out'});
-    fade.onfinish=()=>{flash.hidden=true;};
+    fade.onfinish=event=>{if (event.target===fade) flash.hidden=true;};
   }
   return {start,reflect,reset};
 }

@@ -30,14 +30,17 @@ export function spiritSprite(c,hero,seconds,x,y,size,alpha) {
 // hits immediately cancel flight, and a new ignition can replace it.
 export function summonTrack(){
   let active=null;
-  function hit(hero,magic,streak,ignition,stageArt,overdrive,miss) {
+  function hit(hero,magic,streak,ignition,stageArt,overdrive,miss,now) {
     if(miss) {active=null;return;}
     if(!ignition && (active || !stageArt && streak%20!==5)) return;
-    active={hero,magic,overdrive,elapsed:0,duration:overdrive ? 1.36 : 1.12};
+    active={hero,magic,overdrive,last:now,elapsed:0,duration:overdrive ? 1.36 : 1.12};
   }
-  function advance(dt,covered) {
-    if(!active || covered) return null;
-    active.elapsed+=dt;
+  function advance(dt,covered,now) {
+    if(!active) return null;
+    const elapsed=now==null || active.last==null ? dt : Math.max(0,now-active.last);
+    active.last=now;
+    if(covered) return null;
+    active.elapsed+=elapsed;
     if(active.elapsed>=active.duration) active=null;
     return active;
   }

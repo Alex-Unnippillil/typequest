@@ -415,12 +415,12 @@ export function createSurge(canvas, motion) {
     }
   }
 
-  function hit({hero:id='vanguard',streak=0,magic,x,y,miss=false,special=false,final=false,
+  function hit({now=performance.now(),hero:id='vanguard',streak=0,magic,x,y,miss=false,special=false,final=false,
     space=false,overdrive=false,intensity='full',rhythm}) {
     if (document.hidden || !motion()) return reset();
     if (!width) fit();
     if (!width || !height) return;
-    strike = performance.now()*.001;
+    strike = now*.001;
     if (soft !== (intensity==='soft')) {
       field.reset();
       count = 0;

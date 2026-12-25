@@ -8,11 +8,11 @@ export function createRuneView(player, scenesOn) {
   const strip = get('cut-in');
   const meter = get('rune-track');
   const power = get('power');
-  let chain, timer, marks;
+  let chain, marks, revision = 0;
   let art;
 
   function clear() {
-    clearTimeout(timer);
+    revision++;
     strip.hidden = true;
     strip.className = '';
   }
@@ -63,7 +63,18 @@ export function createRuneView(player, scenesOn) {
       (ultimate ? '  ·  +'+points.overdrive.toLocaleString('en-US')+' pts' : '');
     strip.querySelector('strong').textContent = ultimate ? 'Overdrive' : player.hero.ability;
     strip.hidden = false;
-    timer = setTimeout(clear,ultimate ? 1050 : 820);
+    // Consecutive captures can reuse the same CSS rule before the browser
+    // repaints. Rewind each layer and retire only this particular cut.
+    const take = revision;
+    const layers = strip.getAnimations({subtree:true});
+    if (!layers.length) return clear();
+    for (const layer of layers) {
+      layer.currentTime = 0;
+      layer.play();
+    }
+    Promise.allSettled(layers.map(layer=>layer.finished)).then(()=>{
+      if (take===revision) clear();
+    });
   }
 
   function update(run) {

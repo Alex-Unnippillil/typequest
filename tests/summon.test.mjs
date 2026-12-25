@@ -68,3 +68,13 @@ test('flight, glows and braided spells stay finite, balanced and inside the aren
     }
   }
 });
+
+test('a summon starts on the key, pauses behind cut-ins and expires after a long frame',()=>{
+  const s=summonTrack();
+  s.hit(heroes[0],{},5,false,false,false,false,2.625);
+  assert.equal(s.advance(.07,false,2.75).elapsed,.125);
+  assert.equal(s.advance(.07,true,3.5),null);
+  assert.equal(s.advance(.07,false,3.625).elapsed,.25);
+  assert.equal(s.advance(.07,false,7),null);
+  assert.equal(s.active,false);
+});

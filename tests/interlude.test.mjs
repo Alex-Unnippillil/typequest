@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createInterlude } from '../interlude.js';
-import { cutAt, duration, cues } from '../journey.js';
+import { cutAt, duration, cues, revealAt } from '../journey.js';
 import { loadProfile } from '../profile.js';
 import { Run } from '../engine.js';
 
@@ -119,4 +119,17 @@ test('travel uses the destination panoramas and sound cues stay inside the shot'
     assert.equal(image.readUInt16LE(28),i<2 ? 724 : 887);
   }
   for (const [ms] of cues) assert.ok(ms>0 && ms<duration);
+});
+
+test('the next leap starts behind the exit wipe and never restarts at the end', t=>{
+  const {player,scene,render,log}=theater(t);
+  const origin=performance.now();
+  player.play({...scene,enter:at=>log.push(at-origin)},true);
+  render(revealAt-1);
+  assert.deepEqual(log,['load']);
+  render(revealAt+107);
+  assert.deepEqual(log,['load',revealAt]);
+  render(duration-1);
+  render(duration);
+  assert.deepEqual(log,['load',revealAt]);
 });

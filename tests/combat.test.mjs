@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {combatMotion} from '../combat.js';
+import {combatMotion, battleClock, contactAt} from '../combat.js';
 import {heroes} from '../heroes.js';
 import {Rhythm} from '../rhythm.js';
 
@@ -48,4 +48,33 @@ test('double casts share one leap but release separate attacks and the finisher'
   m.reset();
   assert.equal(m.sample('arcanist',510).pose,'idle');
   assert.ok(m.contacts.every(c=>c.start===-Infinity));
+});
+
+test('stage time never regresses when a key lands inside the current display refresh',()=>{
+  const clock=battleClock(13000);
+  assert.equal(clock(12990),0);
+  assert.equal(clock(13375),.375);
+  assert.equal(clock(13363),.375);
+  assert.equal(clock(13750),.75);
+  assert.equal(clock(19000),6);
+});
+
+test('bolt contact carries the same elapsed time across missed frames and refresh rates',()=>{
+  const shot={start:1.25,duration:.375};
+  const lifetime=.5;
+  assert.equal(contactAt(shot,1.624,lifetime),null);
+  assert.deepEqual(contactAt(shot,1.625,lifetime),{start:1.625,age:0});
+  assert.deepEqual(contactAt(shot,1.75,lifetime),{start:1.625,age:.25});
+  for(const rate of [24,30,60,90,120,144,240]) {
+    const clock=battleClock(5000);
+    for(let i=0;i<=3*rate;i++){
+      const now=clock(5000+1000*i/rate);
+      const contact=contactAt(shot,now,lifetime);
+      if (contact) {
+        assert.ok(contact.age>=0 && contact.age<1);
+        assert.equal(contact.start+contact.age*lifetime,now);
+      } else assert.ok(now<1.625 || now>=2.125);
+    }
+  }
+  assert.equal(contactAt(shot,9,lifetime),null);
 });
