@@ -1,21 +1,26 @@
 // Streak effects are visual only. Each hit updates one small pool and schedules
 // the next paint. A pause, a hidden tab or inactivity stops the animation.
+import { sparkField } from './spark-field.js';
+import { heroes } from './heroes.js';
+import { streakTier } from './score.js';
+export { streakTier };
+
 const { min, max, sin, cos, PI, random } = Math;
 const tau = 2 * PI;
 const clamp = n => max(0,min(1,n));
-const palettes = {
-  vanguard: ['#ff3928','#ff8b26','#ffe776'],
-  arcanist: ['#883cff','#ec65ff','#a6cbff'],
-  ranger: ['#08ca9e','#2affd8','#dbff67'],
+// Keep the launch, the air and the two side lanes in the hero's spectrum.
+// The boss supplies the stage effects, never the ink on a correct key.
+const highlights = {
+  vanguard: ['#ffaaaa','#ff3544'],
+  arcanist: ['#e6caff','#b86cff'],
+  ranger: ['#afffc7','#37eb67'],
 };
-const shattered = ['#f22250','#ff525c','#ffd6b8'];
+const palettes = Object.fromEntries(heroes.map(({id,color,deep})=>
+  [id,[deep,color,...highlights[id]]]));
+const shattered = ['#f22250','#ff525c','#ffd6d8','#ff939b'];
 const capacity = 320;
 const ember = 0, star = 1, needle = 2, shard = 3;
 const slash = 4, spiral = 5, leaf = 6, firework = 7;
-
-import { sparkField } from './spark-field.js';
-import { streakTier } from './score.js';
-export { streakTier };
 
 export function createSurge(canvas, motion) {
   const c = canvas?.getContext('2d',{alpha:true});
@@ -32,7 +37,8 @@ export function createSurge(canvas, motion) {
   let width=0, height=0, left=0, top=0, unit, margin, lane;
   let pending=0, last=0, count=0, overwrite=0, slow=0;
   let tier=0, hero='', colors, light, edge;
-  let strike=0, wave=0, boss='', power=0, dirty=false;
+  let strike=0, wave=0, power=0, dirty=false;
+  let charged=false, chargeStart=0;
   let soft=false, energy=0, flow=0;
   let compact=false, late=0;
 
@@ -42,6 +48,7 @@ export function createSurge(canvas, motion) {
     pending = count = overwrite = tier = last = power = energy = flow = 0;
     if (dirty) c.clearRect(compact?0:left,compact?0:top,width,height);
     dirty = false;
+    charged=false;
     late=0;
     if (compact) {
       compact=false;
@@ -119,15 +126,15 @@ export function createSurge(canvas, motion) {
     if (glow) {
       glow.clearRect(0,0,40,40);
       const radial = glow.createRadialGradient(20,20,0,20,20,20);
-      radial.addColorStop(0,'#fff9e9');
-      radial.addColorStop(.16,colors[1]+'ad');
+      radial.addColorStop(0,light);
+      radial.addColorStop(.16,colors[3]+'c0');
       radial.addColorStop(.45,ink+'42');
       radial.addColorStop(1,ink+'00');
       glow.fillStyle = radial;
       glow.fillRect(0,0,40,40);
     }
     edge = c.createLinearGradient(0,0,margin,0);
-    edge.addColorStop(0,colors[1]+'c0');
+    edge.addColorStop(0,colors[3]+'c0');
     edge.addColorStop(.18,ink+'7b');
     edge.addColorStop(1,ink+'00');
   }
@@ -260,7 +267,9 @@ export function createSurge(canvas, motion) {
     c.globalAlpha = strength*(.21+tier*.095);
     c.fillStyle = edge;
     c.fillRect(0,0,margin,height);
-    const layers = 1+tier;
+    // In Overdrive replace up to three of the background trails on each
+    // edge with weapon silhouettes, keeping the peak draw budget unchanged.
+    const layers = charged ? 1+Math.floor(tier/2) : 1+tier;
     for (let j=0;j<layers;j++) {
       const f = now*(.58+j*.082)+j*1.381+side*.26;
       const tip = height*(1.22-1.73*(f%1));
@@ -279,7 +288,7 @@ export function createSurge(canvas, motion) {
       } else {
         c.quadraticCurveTo(span*(flame ? .26 : .42),tip+reach*.56,center,tip);
       }
-      c.strokeStyle = j%3===1 ? boss : colors[j%3];
+      c.strokeStyle = colors[j%4];
       c.globalAlpha = strength*(.4+.075*tier);
       c.lineWidth = unit*(j%2 ? 1 : 1.9);
       c.stroke();
@@ -296,11 +305,77 @@ export function createSurge(canvas, motion) {
         c.fill();
       }
     }
+    if (charged && slow<.8) overdriveTrail(now,side,strength);
     c.restore();
   }
 
-  // Each milestone sends two fans up the edges. The shape language mirrors
-  // the chosen weapon and the boss contributes its own colors to the flare.
+  // After ignition, a procession of spectral weapons climbs each edge.
+  // The clock is continuous between keys, so rapid input never pins a pose.
+  function overdriveTrail(now,side,strength) {
+    const r=min(31*unit,margin*.24);
+    const phase=(now-chargeStart)*.37+side*.11;
+    const n=width<760 ? 2 : 3;
+    const pace=clamp((now-chargeStart)*5)*strength;
+    for(let i=0;i<n;i++) {
+      const u=(phase+i/n)%1;
+      const x=margin*(.45+.17*sin(u*tau+i));
+      const y=height*(1.12-1.24*u);
+      c.save();
+      c.translate(x,y);
+      c.globalAlpha=pace*(.53+.42*sin(u*PI));
+      c.drawImage(bloom,-r*1.65,-r*1.65,r*3.3,r*3.3);
+      // Opaque tinted cores stay visible over the lit parts of the arena.
+      c.globalCompositeOperation='source-over';
+      c.fillStyle=colors[1];
+      c.strokeStyle=light;
+      c.lineWidth=unit;
+      c.beginPath();
+      if (hero==='ranger') {
+        c.rotate(.18*cos(u*tau+i));
+        c.moveTo(0,-r*1.9);
+        c.lineTo(r*.59,-r*.42);
+        c.lineTo(r*.09,-r*.82);
+        c.lineTo(r*.06,r*.74);
+        c.lineTo(r*.39,r*.26);
+        c.lineTo(r*.33,r*1.02);
+        c.lineTo(0,r*1.53);
+        c.lineTo(-r*.33,r*1.02);
+        c.lineTo(-r*.39,r*.26);
+        c.lineTo(-r*.06,r*.74);
+        c.lineTo(-r*.09,-r*.82);
+        c.lineTo(-r*.59,-r*.42);
+      } else if (hero==='arcanist') {
+        c.rotate(phase*3+i);
+        c.arc(0,0,r,0,tau);
+        c.stroke();
+        c.beginPath();
+        for (let j=0;j<8;j++) {
+          const a=j*PI/4, d=r*(j%2 ? .25 : j%4 ? .82 : 1.38);
+          c.lineTo(d*cos(a),d*sin(a));
+        }
+      } else {
+        c.rotate(.54*cos(u*PI*3+i));
+        c.moveTo(0,-r*1.95);
+        c.lineTo(r*.27,-r*1.3);
+        c.lineTo(r*.18,r*.56);
+        c.lineTo(r*.76,r*.34);
+        c.lineTo(r*.51,r*.79);
+        c.lineTo(r*.09,r*.85);
+        c.lineTo(0,r*1.64);
+        c.lineTo(-r*.09,r*.85);
+        c.lineTo(-r*.51,r*.79);
+        c.lineTo(-r*.76,r*.34);
+        c.lineTo(-r*.18,r*.56);
+        c.lineTo(-r*.27,-r*1.3);
+      }
+      c.closePath();
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+  }
+
+  // Each milestone sends two weapon-shaped fans up the edges.
   function fan(side,t) {
     c.save();
     if (side) { c.translate(width,0); c.scale(-1,1); }
@@ -323,7 +398,7 @@ export function createSurge(canvas, motion) {
       c.drawImage(bloom,-r,-r,r*2,r*2);
       for (let i=0;i<10;i++) {
         c.rotate(tau/10);
-        c.strokeStyle = i%2 ? colors[1] : boss;
+        c.strokeStyle = i%2 ? colors[1] : colors[3];
         c.beginPath();
         c.moveTo(r*.64,0);
         c.lineTo(r*.94,-r*.18);
@@ -342,7 +417,7 @@ export function createSurge(canvas, motion) {
         const sign = i===2 ? -1 : 1;
         const base = sign*v*.56;
         c.globalAlpha = .94*sin(PI*q);
-        c.fillStyle = [light,boss,colors[1]][i];
+        c.fillStyle = colors[(i+2)%4];
         c.beginPath();
         c.moveTo(-2,base);
         c.quadraticCurveTo(d*.78,v*.11,d,-v);
@@ -358,7 +433,7 @@ export function createSurge(canvas, motion) {
         const wide = span*(.7+.45*t)*(1-.78*f);
         const reach = radius*(.35+.8*t)*(.5+f);
         c.globalAlpha = flare*(.72-.42*f);
-        c.fillStyle = j%3 ? colors[j%3] : boss;
+        c.fillStyle = colors[j%4];
         c.beginPath();
         c.moveTo(-2,reach*.29);
         c.quadraticCurveTo(wide*.63,-reach*.24,wide,-reach);
@@ -395,7 +470,7 @@ export function createSurge(canvas, motion) {
     const pulse = power && clamp((now-wave)/(.55+power*.048));
     const strength = soft ? 0 : clamp((1.35-age)*1.3)*(.69+.17*energy+.14*clamp(1-age*5));
     const airborne = !soft && field.paint(c,now);
-    if (tier && strength) {
+    if ((tier || charged) && strength) {
       trails(now,0,strength);
       trails(now,1,strength);
     }
@@ -406,31 +481,32 @@ export function createSurge(canvas, motion) {
     sparks(now);
     c.restore();
     dirty = true;
-    if (airborne || count || tier && strength || power && pulse<1) pending = requestAnimationFrame(frame);
+    if (airborne || count || (tier || charged) && strength || power && pulse<1) pending = requestAnimationFrame(frame);
     else reset();
   }
 
   // Give every key a distinct rising stroke. The life and spread follow
   // typing cadence, while only a few lead sparks carry a long curved tail.
-  function launch(px,py,beat,interval,boost,rare,density) {
+  function launch(px,py,beat,interval,boost,density) {
     const kind = hero==='arcanist' ? spiral : hero==='ranger' ? leaf : slash;
-    const count = soft ? 1 : slow>.7 ? 2 : 3 + Number(boost);
-    const gain = unit*(soft ? .59 : 1+.17*energy);
+    const count = soft ? (charged ? 2 : 1) : slow>.7 ? 2 : charged ? 6 : 3 + Number(boost);
+    const gain = unit*(soft ? .59 : 1+.17*energy+(charged ? .12 : 0));
     const life = .21 + min(.15,interval*.00038) + .06*flow;
     for (let i=0;i<count;i++) {
       const turn = (beat+i)%2 ? 1 : -1;
-      const depth = (i+.5)/count;
+      // Pair the heads into crossing cuts, star orbits and leaf arcs.
+      const depth = charged ? (i-i%2+1)/count : (i+.5)/count;
       const reach = gain*(boost ? 50 : 36)*(.96+.35*depth);
       const sweep = kind===slash ? 38 : kind===spiral ? 9 : 17;
       emit(px,py,-reach*(.05+.89*depth),-reach*(1.22-depth*.54),
         gain*(kind===slash ? 4 : 5.2),life*(1+.14*i),
-        i===0 ? light : i%2 ? colors[1] : rare,kind,turn*sweep*gain,false,turn*PI*.5);
+        i===0 ? light : i%2 ? colors[1] : colors[3],kind,turn*sweep*gain,false,kind===spiral ? PI*.5 : turn*PI*.5);
     }
     const amount = (7+tier*1.4+(boost ? 6 : 0)+energy*3)*density;
     for (let i=0;i<amount;i++) {
       const angle = random()*1.58-.18;
       const v = gain*(78+random()*(132+tier*15));
-      const color = i%5===0 ? rare : i%5===1 ? boss : colors[i%3];
+      const color = colors[i%4];
       emit(px,py,-v*sin(angle),-v*cos(angle),gain*(1.7+random()*2.3),
         .21+random()*.21,color,i%4===0 ? star : i%3 ? ember : needle,gain*71,false);
     }
@@ -444,13 +520,13 @@ export function createSurge(canvas, motion) {
       const a = i*tau/n+beat*.53;
       const reach = min(margin*.47,unit*64)*(i%2 ? 1 : .61);
       emit(side ? width-center : center,y,cos(a)*reach,sin(a)*reach*.94,
-        unit*(i%2 ? 3.3 : 2.7),.5+random()*.27,i%4===0 ? boss : colors[i%3],
+        unit*(i%2 ? 3.3 : 2.7),.5+random()*.27,colors[i%4],
         firework,unit*93,true);
     }
   }
 
-  function hit({now=performance.now(),hero:id='vanguard',streak=0,magic,x,y,miss=false,special=false,final=false,
-    space=false,overdrive=false,intensity='full',rhythm}) {
+  function hit({now=performance.now(),hero:id='vanguard',streak=0,x,y,miss=false,special=false,final=false,
+    space=false,overdrive=false,ignition=false,intensity='full',rhythm}) {
     if (document.hidden || !motion()) return reset();
     if (!width) fit();
     if (!width || !height) return;
@@ -470,22 +546,26 @@ export function createSurge(canvas, motion) {
     const next = miss ? 0 : streakTier(streak);
     const rise = next>tier;
     const broken = miss ? tier : 0;
+    if (hero!==(miss ? 'break' : id)) {
+      count=power=0;
+      charged=false;
+      palette(id,miss);
+    }
     if (miss) count = 0;
     if (miss || soft) power = 0;
-    if (hero!==(miss ? 'break' : id)) palette(id,miss);
+    if (!charged && overdrive) chargeStart=strike;
+    charged=overdrive && !miss;
     tier = next;
-    boss = magic?.color || light;
-    const rare = magic?.accent || light;
-    const burst = !miss && (rise || special || final);
+    const burst = !miss && (rise || special || final || ignition);
     if (burst && !soft) {
-      power = final ? 7 : tier + (special ? 1 : 0);
+      power = final ? 7 : ignition ? 6 : tier + (special ? 1 : 0);
       wave = strike;
     }
     const px = x>=left && x<=left+width ? x-left : width*.5;
     const py = y>=top && y<=top+height ? y-top : height*.67;
     const density = (1-slow*.54)*(width<760 ? .78 : 1)*(soft ? .48 : 1);
     const boost = burst || space || downbeat;
-    if(!soft) field.hit(strike,id,colors,rare,tier,beat,energy,boost,miss,density,overdrive);
+    if(!soft) field.hit(strike,id,colors,tier,beat,energy,boost,miss,density,charged);
     if (miss) {
       for(let i=0;i<12*density;i++) {
         const a=(random()-.5)*2.85;
@@ -494,12 +574,12 @@ export function createSurge(canvas, motion) {
           .22+random()*.19,shattered[i%3],shard,unit*148,false);
       }
     } else {
-      launch(px,py-unit*6,beat,interval,boost,rare,density);
+      launch(px,py-unit*6,beat,interval,boost,density);
     }
     const amount = miss ? 4+broken*3 : 5+2*tier+3*energy+(boost ? 4+power : 0);
     for (let side=0;side<2;side++) {
       if (soft) break;
-      if (!miss && (rise || final || (tier===5 && special))) fireworks(side,beat,density);
+      if (!miss && (rise || final || ignition || (tier===5 && special))) fireworks(side,beat,density);
       // Two mirrored jets take off at the active baseline. Spaces and
       // regular fourth strokes add a second stream from a higher ledge.
       const jetY = min(height*.94,max(height*.26,py))+margin*.15*sin(beat*1.72);
@@ -512,7 +592,7 @@ export function createSurge(canvas, motion) {
         const signature = hero==='arcanist' ? star : hero==='ranger' ? shard : ember;
         const shape = miss ? shard : i%5===0 ? star : i%3 ? needle : signature;
         emit(side ? width-offset : offset,y0,vx,vy,unit*(3.1+random()*4.9),
-          .29+random()*.42,miss ? shattered[i%3] : i%3 ? colors[i%3] : boss,
+          .29+random()*.42,colors[i%4],
           shape,miss ? unit*117 : unit*55,true);
       }
     }

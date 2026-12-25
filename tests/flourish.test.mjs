@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { heroes } from '../heroes.js';
 import { combatMotion } from '../combat.js';
 import { actionCels } from '../flourish.js';
+import { signature, weaponEffects } from '../techniques.js';
 
 test('all 36 new cels, foot pivots and tips stay within the transparent action sheets',()=>{
   for(const {id} of heroes){
@@ -55,5 +56,64 @@ test('each action set reaches all its drawings, lands and can be interrupted wit
     }
     assert.equal(used.size,12);
     assert.deepEqual([...moves],['vault','launch']);
+  }
+});
+
+test('each three-key chain changes footwork without breaking contact at 115 WPM',()=>{
+  const interval=12000/115;
+  for (const {id} of heroes) {
+    const motion=combatMotion();
+    for(let n=0;n<12;n++) {
+      const now=n*interval;
+      const previous=motion.sample(id,now).body;
+      motion.hit(id,now,false,false,false,{interval},{streak:n+1});
+      const {body,action}=motion.sample(id,now);
+      assert.equal(body.dx,previous.dx);
+      assert.equal(body.lift,previous.lift);
+      assert.equal(action,[undefined,'rise','drive'][n%3]);
+      assert.equal(motion.contacts[n%4].variant,n%3);
+      for(let i=0;i<interval;i+=5) {
+        const s=motion.sample(id,now+i);
+        assert.ok(s.body.lift>=0 && s.body.lift<.2 && Math.abs(s.body.dx)<.2);
+        if(s.action) assert.ok(actionCels[id][s.cel]);
+      }
+    }
+    assert.equal(motion.contacts.length,4);
+    assert.equal(motion.sample(id,12*interval+300).pose,'idle');
+  }
+});
+
+test('hero strokes and signature paths vary, use the equipped palette and balance canvas state',()=>{
+  let depth=0;
+  const path=[];
+  const gradient={addColorStop(){}};
+  const c=new Proxy({save(){depth++;},restore(){assert.ok(--depth>=0);},createLinearGradient(){return gradient;}},{
+    get:(o,key)=>o[key]??((...args)=>{
+      if(key==='translate' || key==='lineTo') path.push(...args);
+      for (const arg of args) if(typeof arg==='number') assert.ok(Number.isFinite(arg),key);
+    })
+  });
+  for(const hero of heroes) {
+    const strokes=new Set(), casts=new Set();
+    const motion=combatMotion();
+    const magic={draw(ctx,t,blocked,phase,palette){
+      assert.equal(palette,hero);
+      assert.equal(ctx.strokeStyle,hero.color);
+    }};
+    for(let variant=0;variant<3;variant++) {
+      const start=variant*600;
+      motion.hit(hero.id,start,false,false,false,{},{streak:variant+1,overdrive:true});
+      path.length=0;
+      weaponEffects(c,hero,{x:130,y:270,height:160},motion.sample(hero.id,start+75),motion.contacts,start+75);
+      strokes.add(path.join(','));
+      path.length=0;
+      for(const t of [0,.17,.45,.75,1]) {
+        signature(c,{hero,magic,x:147,y:90,endX:640,endY:110,phase:1,variant,overdrive:true},t,840,320);
+        assert.equal(depth,0);
+      }
+      casts.add(path.join(','));
+    }
+    assert.equal(strokes.size,3);
+    assert.equal(casts.size,3);
   }
 });

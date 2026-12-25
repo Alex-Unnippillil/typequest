@@ -80,59 +80,69 @@ function streak(c,x0,y0,x,y,r,color) {
 }
 
 export function signature(c,e,t,w,h) {
-  const {hero,magic,x,y,endX:target,endY:ground,phase} = e;
-  const s = min(h*.31,w*.113);
+  const {hero,magic,x,y,endX:target,endY:ground,phase,variant=0,overdrive} = e;
+  const s = min(h*.31,w*.113)*(overdrive ? 1.13 : 1);
   const fade = clamp((1-t)*4);
   c.save();
   c.lineCap = 'round';
   c.globalAlpha = fade;
   if (hero.id==='vanguard') {
-    for (let i=0;i<2;i++) {
-      const u = clamp((t-.13*i)*1.52);
+    // Twin crescents, a converging crosscut, then a rising three-cut wave.
+    const wave=variant===2;
+    for (let i=0;i<(wave ? 3 : 2);i++) {
+      const u = clamp((t-(wave ? .085 : .13)*i)*1.52);
       const v = max(0,u-.52);
       const at = a => x+(target-x)*a;
-      const lift = a => y+(ground-y)*a+(i===0?1:-1)*s*.54*sin(a*PI);
+      const sign=i===0 ? 1 : -1;
+      const lift = a => y+(ground-y)*a+s*(wave ? .38*(i-1)*a-.39*sin(a*PI)
+        : variant===1 ? sign*.51*sin(a*tau) : sign*.54*sin(a*PI));
       c.globalAlpha = sin(PI*u);
-      const color = i===0 ? hero.color : magic.accent;
-      streak(c,at(v),lift(v),at(u),lift(u),s*.27,color);
+      streak(c,at(v),lift(v),at(u),lift(u),s*.27,i===0 ? hero.color : hero.deep);
       c.save();
       c.translate(at(u),lift(u));
-      c.rotate((i===0?1:-1)*(.65-u*1.45));
+      c.rotate(wave ? -.72+u*.93 : sign*(.65-u*1.45));
+      if (wave) c.scale(.67,.58);
       crescent(c,s*(.44+u*.49),hero.deep);
-      crescent(c,s*(.4+u*.44),color);
+      crescent(c,s*(.4+u*.44),hero.color);
       crescent(c,s*(.38+u*.38),white);
       c.restore();
     }
   } else if (hero.id==='arcanist') {
+    // Meteor shower, an expanding spiral, then a pair of braided orbits.
     const count = 5+phase;
     for (let i=0;i<count;i++) {
       const a = i*tau/count+t*1.7;
       const u = clamp((t-i*.041)*1.54);
-      const at = v => x+(target-x)*v+sin(a)*s*min(v*5,1)*.56;
-      const lift = v => y+(ground-y)*v-4*v*(1-v)*(y-h*.125+s*.25*sin(a));
+      const at = v => x+(target-x)*v+s*(variant===1 ? .49*sin(a+v*tau)*sin(PI*v)
+        : variant===2 ? .21*cos(a)*sin(PI*v) : sin(a)*min(v*5,1)*.56);
+      const lift = v => y+(ground-y)*v+(variant===1 ? s*.79*cos(a+v*tau)*sin(PI*v)
+        : variant===2 ? s*(i%2 ? 1 : -1)*.53*sin(v*tau)
+          : -4*v*(1-v)*(y-h*.125+s*.25*sin(a)));
       const tail = max(0,u-.15);
       c.globalAlpha = sin(u*PI);
-      streak(c,at(tail),lift(tail),at(u),lift(u),s*.19,i%2?hero.deep:magic.color);
+      streak(c,at(tail),lift(tail),at(u),lift(u),s*.19,i%2?hero.deep:hero.color);
       c.save();
       c.translate(at(u),lift(u));
       c.rotate(a+t*4);
-      crystal(c,s*.16,i%2?hero.color:magic.accent);
+      crystal(c,s*.16,hero.color);
       c.restore();
     }
   } else {
+    // Open fan, plunging rain, then a horizontal spread closing on one point.
     const half = 2+phase;
     for (let i=-half;i<=half;i++) {
       const u = clamp((t-Math.abs(i)*.043)*1.56);
       const depth = i/half;
       const at = v => x+(target-x)*v;
-      const lift = v => y+(ground-y+depth*s*.48)*v+s*(depth*.85-.21)*sin(v*PI);
+      const lift = v => y+(ground-y)*v+s*(variant===1 ? depth*.37*v-(.86+.34*depth)*sin(PI*v)
+        : variant===2 ? depth*.82*sin(v*PI) : depth*.48*v+(depth*.85-.21)*sin(v*PI));
       const tail = max(0,u-.12);
       c.globalAlpha = sin(u*PI)**.5;
       streak(c,at(tail),lift(tail),at(u),lift(u),s*.14,hero.color);
       c.save();
       c.translate(at(u),lift(u));
       c.rotate(Math.atan2(lift(u)-lift(tail),at(u)-at(tail)));
-      arrow(c,s*.145,i%2 ? hero.color : magic.accent);
+      arrow(c,s*.145,i%2 ? hero.color : hero.deep);
       c.restore();
     }
   }
@@ -148,9 +158,9 @@ export function signature(c,e,t,w,h) {
     c.arc(0,0,d*.75,0,tau);
     c.stroke();
     c.scale(d/100,d/100);
-    c.strokeStyle = c.fillStyle = magic.color;
+    c.strokeStyle = c.fillStyle = hero.color;
     c.lineJoin = 'round';
-    magic.draw(c,hit,false,phase);
+    magic.draw(c,hit,false,phase,hero);
   }
   c.restore();
 }
@@ -214,21 +224,63 @@ function ribbon(c,x,y,r,start,end,width,color) {
   c.fill();
 }
 
-function edge(c,hero,t,reverse,weight) {
+function edge(c,hero,t,reverse,weight,variant) {
+  if (variant===2) {
+    // A thrust narrows to a point just above the platform.
+    const reach=.68*(1-(1-t)**3);
+    c.translate(.15,-.56);
+    c.rotate(.79);
+    for (let i=0;i<3;i++) {
+      const width=(.078-i*.029)*weight;
+      shape(c,i===0 ? hero.deep : i===1 ? hero.color : white,-.05,0,reach*.61,-width,reach+.12-i*.023,0,reach*.61,width);
+    }
+    glint(c,reach,0,.094*weight,hero.color);
+    return;
+  }
   c.translate(.2,-.528);
-  if (reverse) c.scale(1,-.77);
-  const pivot=-1.43+2.46*(1-(1-t)**2);
+  if (variant===1 || reverse) c.scale(1,-.77);
+  const pivot=-1.43+2.46*(1-(1-t)**(variant===1 ? 3.6 : 2));
   const tail=max(-1.675,pivot-.4-1.83*sin(PI*t));
   const r=.58+.067*weight;
   ribbon(c,0,0,r,tail,pivot,.122*weight,hero.deep);
   ribbon(c,0,0,r-.012,tail,pivot,.074*weight,hero.color);
   ribbon(c,0,0,r-.023,tail,pivot,.046*weight,white);
-  ribbon(c,0,0,r+.018,tail-.09,pivot-.42,.015,hero.color);
+  if(pivot-tail>.33) ribbon(c,0,0,r+.018,tail-.09,pivot-.42,.015,hero.color);
   glint(c,r*cos(pivot),r*sin(pivot),.063,hero.color);
 }
 
-function vortex(c,hero,t,reverse,weight) {
+function vortex(c,hero,t,reverse,weight,variant) {
   const r=(.085+.125*t)*weight;
+  if (variant===1) {
+    // The crystal lifts out of its socket and opens a five-point star.
+    c.translate(.28+.19*t,-.56-.54*(1-(1-t)**3));
+    c.rotate(t*1.45);
+    c.strokeStyle=hero.color;
+    c.lineWidth=.018;
+    c.beginPath();
+    for(let i=0;i<5;i++) {
+      const angle=i*tau*2/5;
+      c.lineTo(r*cos(angle),r*sin(angle));
+    }
+    c.closePath();
+    c.stroke();
+    crystal(c,r*.64,hero.color);
+    return;
+  }
+  if (variant===2) {
+    // An eclipse ring leaves the staff with a pair of orbiting satellites.
+    c.translate(.32+.42*t,-.57);
+    c.scale(.6,1);
+    c.rotate(t*3.8);
+    crystal(c,r*.34,hero.color);
+    for(let i=0;i<2;i++) {
+      c.rotate(PI);
+      ribbon(c,0,0,r,-2.78,0,r*.41,hero.deep);
+      ribbon(c,0,0,r,-2.09,0,r*.19,hero.color);
+      glint(c,r,0,.053*weight,hero.color);
+    }
+    return;
+  }
   c.translate(.32+.41*t,-.726-.08*sin(t*PI));
   c.rotate((reverse ? -1 : 1)*t*3.5);
   for (let i=0;i<3;i++) {
@@ -240,7 +292,32 @@ function vortex(c,hero,t,reverse,weight) {
   glint(c,0,0,.125*weight*(1-t),hero.color);
 }
 
-function volley(c,hero,t,reverse,weight) {
+function volley(c,hero,t,reverse,weight,variant) {
+  if (variant) {
+    const rising=variant===1;
+    c.translate(.26,rising ? -.55 : -.72);
+    c.rotate(rising ? -.29 : .23);
+    c.translate(.13+.45*t,0);
+    // A green wind vane unrolls on the rising shot. The retreat releases
+    // two fletched points that peel apart just past the bow.
+    if (rising) {
+      const spread=.17*weight*sin(t*PI);
+      for(const side of [-1,1]) {
+        shape(c,hero.deep,-.32,side*spread,-.14,0,.035,0,-.15,side*spread*.31);
+        shape(c,hero.color,-.29,side*spread*.92,-.11,0,.035,0);
+      }
+      arrow(c,.105*weight,hero.color);
+    } else {
+      for (const side of [-1,1]) {
+        c.save();
+        c.translate(0,side*.14*t);
+        c.rotate(side*.23);
+        arrow(c,.084*weight,hero.color);
+        c.restore();
+      }
+    }
+    return;
+  }
   c.translate(.35+t*.415,-.732);
   const r=(.092+.149*t)*weight;
   // Wind coils from the string, then tightens behind each arrow.
@@ -283,15 +360,15 @@ export function weaponEffects(c,hero,rig,state,contacts,now) {
   for (const contact of contacts) {
     const age=max(0,now-contact.start);
     if (contact.start===-Infinity || age>=contact.duration) continue;
-    const {energy,flow,special,miss,reverse} = contact;
-    const weight=.85+.13*energy+.1*flow+(special ? .16 : 0);
+    const {energy,flow,special,miss,reverse,variant,hot} = contact;
+    const weight=.85+.13*energy+.1*flow+(special ? .16 : 0)+(hot ? .12 : 0);
     const t=age/contact.duration;
     c.save();
     c.globalAlpha=clamp((1-t)*1.5)*(.74+flow*.16);
     if (miss) block(c,t);
-    else if (hero.id==='vanguard') edge(c,hero,t,reverse,weight);
-    else if (hero.id==='arcanist') vortex(c,hero,t,reverse,weight);
-    else volley(c,hero,t,reverse,weight);
+    else if (hero.id==='vanguard') edge(c,hero,t,reverse,weight,variant);
+    else if (hero.id==='arcanist') vortex(c,hero,t,reverse,weight,variant);
+    else volley(c,hero,t,reverse,weight,variant);
     c.restore();
 
     // Dust fans back along the platform at impact. No glow filter or

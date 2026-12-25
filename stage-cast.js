@@ -170,7 +170,7 @@ export function drawStageCast(c,fx,t,w,h) {
     const X=a=>cast ? fx.x+(x-fx.x)*a : x+(fx.endX-x)*a;
     const Y=a=>cast ? fx.y+(y-fx.y)*a+i*size*.61*sin(a*PI) :
       y+(fx.endY-y)*a+i*size*.92*sin(a*PI*spread)-size*.23*sin(a*PI);
-    const color=i===0 ? magic.accent:hero.color;
+    const color=i===0 ? hero.color:hero.deep;
     const sx=X(head), sy=Y(head);
     c.globalAlpha=alpha*(cast?clamp((.3-t)*11):clamp((1-u)*6));
     const tail=max(0,head-.51);
@@ -196,22 +196,22 @@ export function drawStageCast(c,fx,t,w,h) {
     c.globalAlpha=.76;
     c.drawImage(texture,-2,-2,4,4);
     c.globalAlpha=.94;
-    filigree(c,pattern,t,hero.deep,magic.accent);
+    filigree(c,pattern,t,hero.deep,hero.color);
     c.fillStyle='#080808';
     c.beginPath();
     c.arc(0,0,.78,0,tau);
     c.fill();
     shine(c,hero.color,.039);
-    c.strokeStyle=magic.accent;
+    c.strokeStyle=hero.color;
     c.lineWidth=.016;
     c.beginPath();
     c.arc(0,0,.683,0,tau);
     c.stroke();
     c.scale(.0128,.0128);
-    magic.draw(c,clamp(t*1.3),false,phase);
+    magic.draw(c,clamp(t*1.3),false,phase,hero);
     c.restore();
   }
-  // Hand the palette from the stage back to the hero as the ward erupts.
+  // Leave a bright edge on the ward as the hero's seal erupts.
   const impact=clamp((t-.69)/.31);
   if (impact>0) {
     const radius=(1-(1-impact)**3)*size*1.7;
@@ -219,7 +219,7 @@ export function drawStageCast(c,fx,t,w,h) {
     c.globalAlpha=sin(impact*PI);
     c.beginPath();
     c.ellipse(0,0,radius*.42,radius,.18,0,tau);
-    shine(c,magic.color,max(1,size*.043)*(1-.88*impact));
+    shine(c,hero.deep,max(1,size*.043)*(1-.88*impact));
     for(let i=0;i<16;i++) {
       c.rotate(tau/16);
       jewel(c,0,radius*(i%2 ? .66 : 1.12),size*.16,i%2?white:hero.color);

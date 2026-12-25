@@ -57,13 +57,16 @@ function gleam(c, x, y, r, color = white) {
 }
 
 function encounter(title, attack, counter, color, accent, hit, miss) {
-  return { title, attack, counter, color, accent, draw(c, t, blocked, phase = 0) {
+  return { title, attack, counter, color, accent, draw(c, t, blocked, phase = 0, hero) {
     const beat = sin(PI * t);
     const size = .9 + .035 * phase + .03 * beat;
     c.save();
     c.lineCap = c.lineJoin = 'round';
     c.scale(size, size);
-    (blocked ? miss : hit)(c, tau * t, beat, color, accent);
+    // Keep the stage's line work on hero shots. Boss marks and counters
+    // always retain the encounter palette, even during Overdrive.
+    if (blocked) miss(c, tau * t, beat, color, accent);
+    else hit(c, tau * t, beat, hero?.deep ?? color, hero?.color ?? accent);
     c.restore();
   } };
 }

@@ -16,7 +16,7 @@ export function createFront() {
     count=cursor=0;
     blocked=false;
   }
-  function hit(time,correct,rhythm={},accent=false) {
+  function hit(time,correct,rhythm={},accent=false,hero,light) {
     const energy=clamp(rhythm.energy ?? .2);
     const flow=clamp(rhythm.flow ?? 0);
     const pace=clamp((800-(rhythm.interval ?? 350))/730);
@@ -30,7 +30,8 @@ export function createFront() {
     wave.start=time;
     wave.duration=correct ? .94-.32*pace-.09*energy : .63;
     wave.direction=correct ? 1 : -1;
-    wave.recovery=recovery;
+    wave.color=hero?.color;
+    wave.light=light;
     wave.strength=clamp(.41+.21*flow+.23*energy+(strong || recovery || blocked ? .27:0));
     wave.width=.098+.048*flow+(strong ? .033:0);
     wave.offset=cursor*2.4;
@@ -86,13 +87,13 @@ export function createFront() {
 // the same path, with settling ash, forked cloud light, or airborne petals.
 function stratus(s,wave,level) {
   const {c,w,h,ink,index,u,weather,glow,warning}=s;
-  const {x,age,offset,direction,fork,recovery}=wave;
+  const {x,age,offset,direction,fork}=wave;
   const storm=weather==='rain' || weather==='lightning';
   const orbit=weather==='stars' || weather==='aurora' || weather==='fireflies';
   const fire=weather==='embers' || weather==='dust';
   const miss=direction<0;
-  const hue=miss ? '#ff829b' : recovery ? '#92ffdc' : ink;
-  const bloom=(miss && warning) || glow;
+  const hue=miss ? '#ff829b' : wave.color ?? ink;
+  const bloom=(miss ? warning : wave.light) ?? glow;
   const n=fork ? 13:9;
   const k=index*.83+offset;
   const altitude=.3+.153*sin(k);

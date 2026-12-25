@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sparkField } from '../spark-field.js';
 
-const palette=['#fea808','#ffeedd','#ffffbc'];
+const palette=['#e31432','#ff6464','#ffaaaa','#ff3544'];
 test('keystrokes sweep across both sides and the upper arena, leaving the typing card clear',()=>{
   const field=sparkField(), sample={};
   field.fit(1440,900,145,362,234,1);
-  field.hit(0,'vanguard',palette,'#ffffff',0,1,.1,false,false,1,false);
+  field.hit(0,'vanguard',palette,0,1,.1,false,false,1,false);
   const first=field.count;
-  for(let i=0;i<240;i++) field.hit(i*.015,'vanguard',palette,'#ffffff',5,i,1,true,false,1,true);
+  for(let i=0;i<240;i++) field.hit(i*.015,'vanguard',palette,5,i,1,true,false,1,true);
   assert.equal(field.count,240);
   assert.ok(field.count>first*2);
   for(let t=3.59;t<4.4;t+=.044){
@@ -29,7 +29,7 @@ test('a mistake reverses motion, and all particles batch into four paths that go
   const field=sparkField(), p={};
   field.fit(390,420,126,199,8,.62);
   for (const broken of [false,true]) {
-    field.hit(1,'arcanist',palette,'#ffffff',3,12,.6,true,broken,.65,false);
+    field.hit(1,'arcanist',palette,3,12,.6,true,broken,.65,false);
     field.sample(2,1.05,p);
     assert.equal(Math.sign(p.vx),broken ? -1 : 1);
     let fills=0;
@@ -40,4 +40,22 @@ test('a mistake reverses motion, and all particles batch into four paths that go
     field.reset();
     assert.equal(field.count,0);
   }
+});
+
+test('Overdrive draws three different crests without extra batches or unrelated colors',()=>{
+  const patterns=new Set();
+  for (const hero of ['ranger','arcanist','vanguard']) {
+    const field=sparkField();
+    field.fit(1440,900,145,362,234,1);
+    field.hit(1,hero,palette,5,20,1,true,false,1,true);
+    const inks=[];
+    let segments=0,shapes=0;
+    const canvas={save(){},restore(){},beginPath(){},moveTo(){},
+      lineTo(){segments++;},closePath(){shapes++;},fill(){inks.push(this.fillStyle);}};
+    field.paint(canvas,1.3);
+    assert.deepEqual(inks,palette);
+    assert.ok(shapes>field.count);
+    patterns.add(segments);
+  }
+  assert.equal(patterns.size,3);
 });

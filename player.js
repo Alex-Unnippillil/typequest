@@ -26,10 +26,17 @@ const tau = Math.PI*2;
 function orbit(c,rig,hero,time,front) {
   const {x,y,height:h} = rig;
   const turn = time/280;
+  const arrow = hero.id==='ranger', blade=hero.id==='vanguard';
   c.save();
   c.translate(x,y-h*.05);
   c.scale(h,h);
-  c.lineWidth=.007;
+  // Split the inner ring at the feet so the far arc passes behind them.
+  c.lineWidth=.013;
+  c.strokeStyle=hero.deep;
+  c.beginPath();
+  c.ellipse(0,0,.39,.078,0,front ? 0 : Math.PI,front ? Math.PI : tau);
+  c.stroke();
+  c.lineWidth=.008;
   c.strokeStyle=hero.color;
   for (let i=0;i<7;i++) {
     const a=turn+i*tau/7;
@@ -38,13 +45,34 @@ function orbit(c,rig,hero,time,front) {
     c.ellipse(0,0,.44,.088,0,a-.65,a);
     c.stroke();
     const dx=.44*Math.cos(a), dy=.088*Math.sin(a);
+    c.save();
+    c.translate(dx,dy);
+    c.fillStyle=hero.color;
     c.beginPath();
-    c.moveTo(dx-.019,dy);
-    c.lineTo(dx,dy-.042);
-    c.lineTo(dx+.019,dy);
-    c.lineTo(dx,dy+.042);
-    c.fillStyle=i%2 ? hero.color : '#fff8cf';
+    if (blade) {
+      c.scale(front ? -1 : 1,1);
+      c.moveTo(-.029,0);
+      c.lineTo(.052,-.084);
+      c.lineTo(.019,.003);
+      c.lineTo(-.026,.018);
+    } else if (arrow) {
+      c.rotate(Math.atan2(.2*Math.cos(a),-Math.sin(a)));
+      c.moveTo(.05,0);
+      c.lineTo(-.035,-.033);
+      c.lineTo(-.01,0);
+      c.lineTo(-.035,.033);
+    } else {
+      c.rotate(turn+i);
+      for(let j=0;j<4;j++) {
+        c.rotate(Math.PI/2);
+        c.lineTo(0,-.055);
+        c.lineTo(.013,-.013);
+      }
+    }
     c.fill();
+    c.fillStyle='#fffdf4';
+    c.fillRect(-.006,-.006,.012,.012);
+    c.restore();
   }
   c.restore();
 }

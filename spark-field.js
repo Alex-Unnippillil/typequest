@@ -15,7 +15,7 @@ export function sparkField() {
     edge:i%5<2, right:(i%5===1), band:i%3,
   }));
   let width,height,high,low,side,unit,limit=0,end=0,next=0;
-  let ink,miss,hero,power=0;
+  let ink,miss,hero,charged,power=0;
   function reset(){
     limit=end=next=power=0;
     for(const wave of waves) wave.time=-Infinity;
@@ -27,10 +27,11 @@ export function sparkField() {
     side=min(w*.158,lane*.84);
     unit=scale;
   }
-  function hit(time,id,colors,accent,tier,beat,energy,burst,broken,density,overdrive) {
+  function hit(time,id,colors,tier,beat,energy,burst,broken,density,overdrive) {
     if(miss!==broken || id!==hero || time>=end) reset();
     hero=id; miss=broken;
-    ink=[colors[1],colors[2],broken ? colors[0] : accent,'#fff9d9'];
+    ink=colors;
+    charged=overdrive && !broken;
     const wave=waves[next];
     next=(next+1)%waves.length;
     wave.time=time;
@@ -115,13 +116,37 @@ export function sparkField() {
         c.lineTo(x-vx*length,y-vy*length);
         c.lineTo(x-dx,y-dy);
         c.closePath();
-        if(p.glint) {
+        if(p.glint && charged && hero==='ranger') {
+          // A swept arrowhead leads each green streak.
+          c.moveTo(x+vx*2,y+vy*2);
+          c.lineTo(x-vx+dx*4,y-vy+dy*4);
+          c.lineTo(x,y);
+          c.lineTo(x-vx-dx*4,y-vy-dy*4);
+          c.closePath();
+        } else if(p.glint && charged && hero==='vanguard') {
+          // Flame cuts travel in pairs on the same trajectory.
+          c.moveTo(x+dx*3,y+dy*3);
+          c.lineTo(x+dx*5-vx*1.65,y+dy*5-vy*1.65);
+          c.lineTo(x+dx*3-vx*3,y+dy*3-vy*3);
+          c.closePath();
+        } else if(p.glint) {
           const scale=hero==='arcanist' ? 5.6 : 3.3;
           c.moveTo(x+dx*scale,y+dy*scale);
           c.lineTo(x+vx*.36,y+vy*.36);
           c.lineTo(x-dx*scale,y-dy*scale);
           c.lineTo(x-vx*.36,y-vy*.36);
           c.closePath();
+          if (charged) {
+            // Two smaller diagonals make an eight-point violet star.
+            for (let j=-1;j<=1;j+=2) {
+              const ax=vx*1.1+dx*2.5*j, ay=vy*1.1+dy*2.5*j;
+              c.moveTo(x+ax,y+ay);
+              c.lineTo(x-ay*.15,y+ax*.15);
+              c.lineTo(x-ax,y-ay);
+              c.lineTo(x+ay*.15,y-ax*.15);
+              c.closePath();
+            }
+          }
         }
       }
       c.fill();

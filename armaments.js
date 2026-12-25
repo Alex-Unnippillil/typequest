@@ -58,7 +58,7 @@ function fittings(c,hero,frame) {
     // The drawn bow already includes both angled halves of the string.
     c.globalCompositeOperation='destination-over';
     if(frame!==5 && frame!==10) {
-      c.strokeStyle='#adfff1ce';
+      c.strokeStyle=tint+'ce';
       c.lineWidth=1.35;
       c.beginPath();
       c.moveTo(x,y);

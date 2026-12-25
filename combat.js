@@ -13,6 +13,9 @@ const rest = [100];
 const impact = 100*impactAt;
 const footwork = {
   vanguard: {
+    // A cut from the floor into high guard, then a low diving thrust.
+    rise: [[0,0],[18,1,-3],[34,2,8],[54,3,13],[76,10,5],[95,11]],
+    drive: [[0,9],[16,5,-3,4],[31,6,9,6],[53,7,16],[79,0,9],[95,8]],
     // Catch the strike on the flat, brace on one knee, then skid on steel.
     guard: [[0,11],[9,10,1],[41,10,-2],[impact-9,10,2],[impact,10,-4],[83,8,-5],[95,11]],
     brace: [[0,10],[13,8,-4],[36,8,-2],[impact-9,10,1],[impact,0,-8],[81,0,-9],[90,8,-4],[97,11]],
@@ -21,6 +24,9 @@ const footwork = {
     draw: [[0,0],[18,1,-4],[36,10,9],[54,2,13],[72,3,9],[91,11]]
   },
   arcanist: {
+    // Raise the staff in an arc, then cast with a two-handed sweep.
+    rise: [[0,0],[16,1,-1],[32,2,1,6],[51,3,3,11],[72,4,1,7],[93,11]],
+    drive: [[0,10],[16,5,-3,6],[30,6,4,8],[54,7,11,3],[73,8,6],[94,9]],
     // Palm ward, staff ward and a suspended retreat. Reverse by lifting
     // the crystal overhead and driving it forward on the descent.
     guard: [[0,2],[12,10,-2,3],[41,10,-3,6],[impact-8,2,1,4],[impact,10,-5,7],[84,2,-4,5],[96,11]],
@@ -30,6 +36,9 @@ const footwork = {
     draw: [[0,1],[17,9,-2,3],[39,3,2,10],[61,2,7,8],[80,10,4,3],[96,11]]
   },
   ranger: {
+    // Elevate from a kneeling draw, then loose again while backstepping.
+    rise: [[0,0],[14,1,-2],[31,2,1],[48,3,6],[78,10,-2],[96,11]],
+    drive: [[0,9],[16,4,3,6],[33,5,0,10],[51,6,-6,7],[73,7,-11],[94,8]],
     // Slip below the attack, bound clear on a heavy blow, and nock
     // during the landing to loose a low arrow out of the crouch.
     guard: [[0,9],[14,8,-3],[40,8,-4],[impact-10,9,-3],[impact,7,-10],[83,8,-7],[93,9,-1],[98,11]],
@@ -145,7 +154,10 @@ export function combatMotion() {
     last = now;
     const contact = contacts[cursor];
     cursor = (cursor+1)%contacts.length;
-    Object.assign(contact,{start:now,miss,special,reverse,energy,flow,
+    // Distinct weapon contacts still fire while the body holds an earlier
+    // special. Take the step from the actual streak, never the render rate.
+    const variant = Math.max(0,(event?.streak ?? 1)-1)%3;
+    Object.assign(contact,{start:now,miss,special,reverse,energy,flow,variant,hot:!!event?.overdrive,
       duration:miss ? 210 : special ? 335 : 169+flow*24});
     // One airborne motion can release several bolts. A miss is an
     // immediate interrupt and the final keystroke always wins.
@@ -167,9 +179,11 @@ export function combatMotion() {
           event.overdrive || casts%2===0 ? 'vault' : 'launch';
       } else if (recover) action='return';
       else if (event.space || event.overdrive && event.streak%4===0) action='draw';
+      else if (variant) action=variant===1 ? 'rise' : 'drive';
     }
     const duration = action==='finale' ? 566 : action==='vault' ? 504-energy*34 :
-      heavy ? (event.take?.span ?? furyMs) : miss ? strikeMs : special ? 457-energy*56 : action ? 258-energy*24 :
+      heavy ? (event.take?.span ?? furyMs) : miss ? strikeMs : special ? 457-energy*56 :
+      action==='draw' || action==='return' ? 258-energy*24 :
       142+Math.min(91,(interval-70)*.56);
     begin(now,miss ? 'hurt' : special ? 'special' : 'attack',
       duration,body.dx,body.lift,final);

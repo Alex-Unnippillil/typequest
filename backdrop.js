@@ -1,7 +1,7 @@
 import {battleClock, contactAt} from './combat.js';
 import { bossTrack } from './boss-effects.js';
 import { createGuardianStage } from './guardian-stage.js';
-import { heroPlacement } from './heroes.js';
+import { heroPlacement, heroes } from './heroes.js';
 import { projectile, signature } from './techniques.js';
 import { spellTrails } from './spell-trails.js';
 import { summonTrack, drawSummon } from './summon.js';
@@ -52,6 +52,63 @@ function halo(color) {
   return texture;
 }
 
+// A wind arrow climbs over the first arrow. A falling star has a low
+// orbiting twin. The blade crosses its echo on alternate sword strokes.
+// The parabolic offset peaks at lift / 4. Leave clear space at the top
+// and bottom of the panorama for the health bar and the level title.
+export function echoArc(id,hand,y,endY,h) {
+  const lift = id==='ranger' ? .69 : id==='arcanist' ? -.54 : hand>0 ? .81 : -.4;
+  return lift>0 ? min(lift*h,4*max(0,min(y,endY)-.18*h)) :
+    max(lift*h,-4*max(0,.594*h-max(y,endY)));
+}
+
+// One path for the twin's marks, with a saturated silhouette and a bright
+// leading edge. These are attached to the bolt, never extra timed effects.
+function echoWake(c,{hero,hand},t,d,angle) {
+  c.save();
+  c.rotate(angle);
+  c.scale(d,d);
+  c.globalAlpha=.85*sin(Math.PI*t);
+  c.fillStyle=hero.deep;
+  c.strokeStyle=hero.color;
+  c.lineWidth=.034;
+  c.beginPath();
+  if (hero.id==='ranger') {
+    // Feather barbs unfurl from either side of the shaft.
+    for (let i=0;i<3;i++) {
+      const x=-.36-i*.33, y=.43+.1*cos(12*t-i);
+      for (const sign of [-1,1]) {
+        c.moveTo(x,0);
+        c.lineTo(x-.83,y*sign);
+        c.lineTo(x-.25,.035*sign);
+        c.closePath();
+      }
+    }
+  } else if (hero.id==='arcanist') {
+    // Satellites retain the same orbital phase through the flight.
+    for (let i=0;i<4;i++) {
+      const a=i*tau/4+t*tau*hand, x=.78*cos(a), y=.48*sin(a);
+      c.moveTo(x-.105,y);
+      c.lineTo(x,y-.19);
+      c.lineTo(x+.105,y);
+      c.lineTo(x,y+.19);
+      c.closePath();
+    }
+  } else {
+    c.rotate(hand*(t-.5)*1.5);
+    for (let i=0;i<2;i++) {
+      const x=-.7-i*.34, r=.94-i*.15;
+      c.moveTo(x,-r);
+      c.quadraticCurveTo(x+1.17,0,x,r);
+      c.quadraticCurveTo(x+.81,0,x,-r);
+      c.closePath();
+    }
+  }
+  c.fill();
+  c.stroke();
+  c.restore();
+}
+
 export function createBackdrop(container, motion = () => true, covered = () => false, player, fullEffects = () => true, particles = () => true) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
@@ -65,6 +122,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const danger = halo('#ff3f69');
+  // Three tiny cached textures, independent of stage weather and boss light.
+  const heroLights = new Map(heroes.map(hero=>[hero.id,halo(hero.color)]));
   const weather = [];
   const effects = [];
   const spirits = summonTrack();
@@ -75,7 +134,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   let feather,pressure=0,paintedSky=-Infinity;
   // Keep the single stage art alive through high-speed Overdrive volleys,
   // which can recycle every regular projectile before the seal opens.
-  let stageCast;
+  let stageCast, signatureCount = 0;
   let w, h, unit, theme, rand, wind, offset, light, accent, counterLight, speed, strike;
   let visible = true;
   let pending = 0;
@@ -260,10 +319,11 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const xAt = a => e.x + (e.endX - e.x) * a;
     const x = xAt(t), y = yAt(t), x0 = xAt(u), y0 = yAt(u);
     const mid = (u + t) * .5;
-    const radius = (2.8 + strength * .85) * unit;
+    const radius = (2.8 + strength * .85) * unit * (e.hot ? 1.24 : 1);
     const trail = ctx.createLinearGradient(x0, y0, x, y);
     trail.addColorStop(0, clear(e.color));
-    trail.addColorStop(.6, e.color);
+    if (e.hot) trail.addColorStop(.34, e.hero.deep);
+    trail.addColorStop(.68, e.color);
     trail.addColorStop(1, '#fffceb');
     ctx.beginPath();
     ctx.moveTo(x0, y0);
@@ -278,14 +338,16 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     glow(e.texture, x, y, radius * 10, radius * 8, .85);
     const diameter = (34 + 8 * e.power + (e.miss ? 8 : 0)) * unit;
     glow(e.texture, x, y, diameter * 1.6,diameter * 1.5,.35);
+    if (!e.echo) glyph(x,y,t,e.miss,e.phase,diameter,1,e.assist ? null : e.hero);
     if (e.hero && !e.miss && !e.assist) {
       ctx.save();
       ctx.translate(x,y);
+      const angle=Math.atan2(y-y0,x-x0);
+      if (e.echo && intricate && pressure<.68) echoWake(ctx,e,t,diameter,angle);
       ctx.globalAlpha = .9;
-      projectile(ctx,e.hero.id,e.hero.color,t,diameter*.55,Math.atan2(y-y0,x-x0));
+      projectile(ctx,e.hero.id,e.hero.color,t,diameter*.55,angle);
       ctx.restore();
     }
-    if (!e.echo) glyph(x,y,t,e.miss,e.phase,diameter,1);
     if (strength >= 2) {
       for (let i = 1; i <= 6; i++) {
         const a = max(0, t - i * .042);
@@ -353,7 +415,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     if (e.spell) {
       const size = (40 + power * 19 + 17 * Math.sin(Math.PI * t)) * unit;
-      glyph(x, y - size * .25 * t, t, blocked, e.spell.phase, size, (1-t)**1.25);
+      glyph(x, y - size * .25 * t, t, blocked, e.spell.phase, size, (1-t)**1.25,
+        e.spell.assist ? null : e.spell.hero);
     }
     for (const p of e.sparks) {
       const age = t * e.duration;
@@ -370,20 +433,21 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
   }
 
-  function burst(x, y, power, blocked = false, spell = null, shot = null) {
+  function burst(x, y, power, blocked = false, shot = null, hero = player?.hero) {
     const duration = [.26, .5, .77, 1.35][power];
     const contact = shot && contactAt(shot,time,duration);
     if (shot && !contact) return;
     const sparks = [];
-    for (let i = 0; i < [3, 7, 16, 35][power]; i++) {
+    const count = particles() ? [3, 7, 16, 35][power] : 0;
+    for (let i = 0; i < count; i++) {
       const angle = rand() * tau;
       const v = (48 + 102 * rand() + power * 20) * unit;
       sparks.push({ vx: v * cos(angle), vy: v * sin(angle) - 62 * unit,
         width: (.85 + rand()) * unit, hot: i % 3 === 0 });
     }
-    const effect = { x, y, power, blocked, sparks, spell, phase: rand() * tau,
-      color: blocked ? '#ff6472' : power >= 2 ? theme.secondary : theme.color,
-      texture: blocked ? danger : power >= 2 ? accent : light,
+    const effect = { x, y, power, blocked, sparks, spell:shot?.echo ? null : shot, phase: rand() * tau,
+      color: blocked ? '#ff6472' : hero?.color ?? theme.secondary,
+      texture: blocked ? danger : heroLights.get(hero?.id) ?? accent,
       start: contact?.start ?? time, duration };
     effects.push(effect);
     if (contact) impact(effect,contact.age);
@@ -494,7 +558,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       const t = (time - e.start) / e.duration;
       if (time >= e.start+e.duration) {
         effects.splice(i, 1);
-        if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e.echo ? null : e, e);
+        if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e, e.assist ? null : e.hero);
       } else if (e.signature) signature(ctx,e,t,w,h);
       else if (e.ward) shards(e,t);
       else if (e.shot) bolt(e, t);
@@ -507,7 +571,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     const spirit = spirits.advance(dt,inset && !inset.hidden,time);
     if (spirit && spirit.hero!==player?.hero) spirits.reset();
-    else if (spirit) drawSummon(ctx,spirit,w,h,accent);
+    else if (spirit) drawSummon(ctx,spirit,w,h,heroLights.get(spirit.hero.id),pressure<.68);
     guardian.particlesAt(ctx,time,w,h,intricate && pressure<.88);
     if (counters.active) counters.paint(ctx,time,w,h,heroPlacement(w,h,player.hero.id),intricate,guardian.anchor);
     // Keep the folding limbs readable over the last explosion.
@@ -529,6 +593,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     guardian.reset(theme.magic,cleared);
     spirits.reset();
     stageCast = null;
+    signatureCount = 0;
     effects.length = 0;
     theme.vista?.reset();
     blockTime = skyAt = paintedSky = -Infinity;
@@ -591,7 +656,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     refresh();
   }
 
-  function glyph(x,y,t,miss,phase,diameter,alpha) {
+  function glyph(x,y,t,miss,phase,diameter,alpha,hero) {
     const magic = theme.magic;
     if (!magic) return;
     ctx.save();
@@ -599,8 +664,9 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     ctx.scale(diameter / 100, diameter / 100);
     ctx.lineCap = ctx.lineJoin = 'round';
     ctx.globalAlpha = clamp(alpha);
-    ctx.strokeStyle = ctx.fillStyle = miss ? magic.accent : magic.color;
-    magic.draw(ctx, t, miss, phase);
+    ctx.strokeStyle = miss ? magic.accent : hero?.color ?? magic.color;
+    ctx.fillStyle = miss ? magic.accent : hero?.deep ?? magic.color;
+    magic.draw(ctx, t, miss, phase, hero);
     ctx.restore();
   }
 
@@ -616,7 +682,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (fullEffects() && hero && !assist && theme.magic) {
       spirits.hit(hero,theme.magic,streak,ignition,stageArt,overdrive,miss,time);
     }
-    if (!assist) theme.vista?.front?.hit(time,correct,rhythm,power>0);
+    if (!assist) theme.vista?.front?.hit(time,correct,rhythm,power>0,hero,heroLights.get(hero?.id));
     if (final) counters.reset();
     else if (hero && theme.magic?.style) counters.hit(time,duel,theme.magic,phase,hero,counterLight);
     if (final || miss) guardian.hit(time,{magic:theme.magic,phase,hero,streak,
@@ -635,31 +701,33 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const x = rig.originX, y = rig.originY;
     const endX = boundary + .085 * target.size * sin(rand() * Math.PI);
     const endY = target.y + (rand()-.5)*.28*target.size;
-    const secondary = assist || power || streak % 4 === 0;
-    const color = secondary ? theme.magic.accent : hero?.color ?? theme.magic.color;
-    const texture = secondary ? accent : light;
-    burst(x, y, 0);
+    const caster = assist ? null : hero;
+    const color = caster?.color ?? theme.secondary;
+    const texture = heroLights.get(caster?.id) ?? accent;
+    burst(x, y, 0, false, null, caster);
     if (stageArt && hero && !assist && theme.magic) {
       stageCast = {x,y,endX:boundary,endY:h*.44,hero,phase,index:theme.index,
-        magic:theme.magic,texture:accent,start:time,duration:final ? .56 : 1.08};
+        magic:theme.magic,texture,start:time,duration:final ? .56 : 1.08};
     }
-    if (special && hero) {
-      effects.push({signature:true,x,y,endX,endY,phase,hero,magic:theme.magic,start:time,duration:final ? .46 : .79});
+    if (special && caster) {
+      effects.push({signature:true,x,y,endX,endY,phase,hero,magic:theme.magic,start:time,duration:final ? .46 : .79,
+        overdrive,variant:signatureCount++%3});
     }
     const arc = assist ? 1 : hero?.id==='arcanist' ? 1.28 : hero?.id==='ranger' ? .33 : .72;
+    const hand=streak%2 ? 1 : -1;
     effects.push({ shot:true, hero, x, y, endX, endY, start:time, power, phase, color, texture, assist,
       magic:theme.magic, streak, phaseUp, special:special || stageArt, overdrive, reversal:duel?.reversal, full:fullEffects(),
-      hand:streak%2 ? 1 : -1, turn:theme.index*.87+streak*1.97, hot:overdrive,
-      lift:h * arc * (.22 + .46 * rand() + .075 * power),
+      hand, turn:theme.index*.87+streak*1.97, hot:overdrive && !!caster,
+      lift:min(h * arc * (.22 + .46 * rand() + .075 * power),4*max(0,min(y,endY)-.18*h)),
       duration:final ? .231 : .38 + .075 * rand() });
-    if (overdrive && hero && !assist) {
+    if (overdrive && caster) {
       // One secondary bolt per keystroke, sharing the 44-effect limit.
-      // Keep its trajectory out of the title and above the main cast.
-      effects.push({shot:true, hero, x, y, endX:endX-.016*w, endY:endY-.085*h,
-        start:time, power:1, phase, color:hero.deep, texture:accent, echo:true,
-        lift:h*(.91+.28*sin(2.7*streak)), duration:final ? .22 : .32});
+      const targetY=endY+hand*.127*target.size;
+      effects.push({shot:true, hero, x, y, endX:endX-.016*w, endY:targetY,
+        start:time, power:1, phase, color, texture, echo:true, hot:true, hand,
+        lift:echoArc(hero.id,hand,y,targetY,h), duration:final ? .22 : .32});
     }
-    if (phaseUp) burst(endX, endY, 2);
+    if (phaseUp) burst(endX, endY, 2, false, null, caster);
     if (effects.length > 44) effects.splice(0,effects.length - 44);
   }
 

@@ -1,5 +1,7 @@
 // A 100-unit archer rig. The bow grip, arrow nock and two boot soles drive
 // the joints, so the string stays in the fingers even through the crouch.
+import { heroFor } from './heroes.js';
+
 const { sin, cos, atan2, max, min, hypot, sqrt, PI } = Math;
 const tau = PI * 2;
 const mix = (a,b,w) => a + (b-a)*w;
@@ -12,7 +14,8 @@ const ink = '#101127', shadow = '#22203b', blue = '#394361', slate = '#667893';
 const pine = '#073340', green = '#075950', teal = '#079274', leaf = '#32c598', mint = '#9bfed2';
 const bark = '#3a1b25', hide = '#77402b', boot = '#a86132', sun = '#df8d50', tan = '#ffbb73';
 const brass = '#bd7024', gold = '#ffc34b', light = '#fff29a';
-const ice = '#0acac7', cyan = '#61fff1', white = '#f3ffff';
+const {deep:emerald, color:glow} = heroFor('ranger');
+const white = '#f3ffff';
 
 function art(...layers) {
   let shapes;
@@ -53,7 +56,7 @@ const hood = art(
   hide,'M4-9L8-12L14-13L13-9L15-6L12-4L6-5Z',
   tan,'M6-10L13-12V-9L14-6L10-5L6-7Z',
   ink,'M5-11L10-10L14-12L13-8L9-7L5-9Z',
-  ice,'M6-10L10-9L13-11L12-8L9-7Z',
+  emerald,'M6-10L10-9L13-11L12-8L9-7Z',
   white,'M8-9L12-10L11-8H9Z',
   ink,'M3-7L8-6L13-8L15-6L12 1L7 3L1-1Z',
   green,'M3-6L8-5L14-7L13-4L9-2L5-3Z',
@@ -174,13 +177,13 @@ const limb = art(
   gold,'M-3-6L-4-13L1-7L4-17L3-24L-1-31L-13-40L-13-44L-9-39L0-32L4-26L6-19L5-13L3-7ZM7-15L9-18L7-13Z',
   light,'M-12-42L-7-37L0-33L5-25L6-17L3-25L-1-32L-11-39ZM5-12L3-7L0-6Z',
   ink,'M0-29L-3-33L3-28L5-18L2-23Z',
-  cyan,'M2-27L4-21L1-25L-1-30ZM-5-15L-3-14L0-8L-4-11Z',
+  glow,'M2-27L4-21L1-25L-1-30ZM-5-15L-3-14L0-8L-4-11Z',
   white,'M-4-13L-3-11H-4Z'
 );
 const crystal = art(
   ink,'M0-3L5-7L9-3L6 2L2 3Z',
   gold,'M1-3L5-6L8-3L6 1L3 1Z',
-  ice,'M3-3L5-5L7-3L5 0Z',
+  emerald,'M3-3L5-5L7-3L5 0Z',
   white,'M4-3L5-4L6-3L5-2Z'
 );
 function bow(c, grip, angle, tension, length, arrow, charge, flash, phase) {
@@ -196,7 +199,7 @@ function bow(c, grip, angle, tension, length, arrow, charge, flash, phase) {
   c.strokeStyle=ink;
   c.stroke();
   c.lineWidth=1.1;
-  c.strokeStyle=cyan;
+  c.strokeStyle=glow;
   c.stroke();
   c.fillStyle=bark;
   c.fillRect(-3,-8,6,16);
@@ -219,9 +222,9 @@ function bow(c, grip, angle, tension, length, arrow, charge, flash, phase) {
     c.strokeStyle=pine;
     c.stroke();
     c.lineWidth=1.9;
-    c.strokeStyle=cyan;
+    c.strokeStyle=glow;
     c.stroke();
-    c.fillStyle=ice;
+    c.fillStyle=emerald;
     c.fillRect(tail, -2, 7, 4);
     c.fillStyle=white;
     c.fillRect(tail,-.6,length+point,1.2);
@@ -231,7 +234,7 @@ function bow(c, grip, angle, tension, length, arrow, charge, flash, phase) {
     c.lineTo(point-7,0);
     c.lineTo(point-9,4);
     c.closePath();
-    c.fillStyle=cyan;
+    c.fillStyle=glow;
     c.fill();
     c.fillStyle=white;
     c.fillRect(point-7,-1,6,2);
@@ -323,9 +326,9 @@ function prepare() {
   const c=flare.getContext('2d');
   const g=c.createRadialGradient(24,24,0,24,24,24);
   g.addColorStop(0,white);
-  g.addColorStop(.2,cyan);
-  g.addColorStop(.44,'#00ece384');
-  g.addColorStop(1,'#0acac700');
+  g.addColorStop(.2,glow);
+  g.addColorStop(.44,glow+'84');
+  g.addColorStop(1,emerald+'00');
   c.fillStyle=g;
   c.fillRect(0,0,48,48);
 }

@@ -256,8 +256,8 @@ export function createGuardianFX() {
     e.full=full;
     e.weapon=hero?.id;
     e.hero=miss ? '#ff545d' : hero?.color ?? ivory;
-    e.tint=miss ? '#ff8368' : reversal ? '#76ffda' : magic.color;
-    e.light=miss ? '#ffd1a3' : magic.accent;
+    e.tint=miss ? '#ff8368' : reversal ? '#76ffda' : hero?.deep ?? magic.color;
+    e.light=miss ? '#ffd1a3' : hero?.color ?? magic.accent;
     e.current=currents[magic.style?.pattern] ?? currents.March;
     e.mark=fragment(id);
     e.spin=(id*.73+serial++*2.4)%tau;

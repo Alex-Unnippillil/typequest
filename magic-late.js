@@ -80,13 +80,13 @@ function glint(c, x, y, r, color = ivory) {
 function seal(title, attack, counter, color, accent, render) {
   return {
     title, attack, counter, color, accent,
-    draw(ctx, t, miss, phase = 0) {
+    draw(ctx, t, miss, phase = 0, hero) {
       const a = turn * t;
       ctx.lineJoin = ctx.lineCap = 'round';
       // The outer renderer supplies opacity and placement. Later phases add
       // a diamond and then an opposing pair of sparks to each signature.
-      const tint = miss ? '#ff697a' : color;
-      const light = miss ? '#ffc186' : accent;
+      const tint = miss ? '#ff697a' : hero?.deep ?? color;
+      const light = miss ? '#ffc186' : hero?.color ?? accent;
       if (phase) {
         for (let i=0; i<phase; i++) {
           const r = a + PI * i;

@@ -109,12 +109,54 @@ function stream(c,a,w,h,t,size,side) {
   c.stroke();
   c.globalAlpha*=2.2;
   c.lineWidth=size*.006;
-  c.strokeStyle=side>0 ? hero.color : a.magic.accent;
+  c.strokeStyle=hero.color;
   c.stroke();
 }
 
-export function drawSummon(c,a,w,h,halo) {
-  const {hero,magic,elapsed,overdrive, duration}=a;
+// Echo the spirit's silhouette behind the painted cel. The open centre
+// keeps its face and gestures visible against a bright sky.
+function mantle(c,hero,x,y,size,t,envelope) {
+  c.save();
+  c.translate(x,y);
+  c.scale(size,size);
+  c.globalAlpha=.78*envelope;
+  c.fillStyle=hero.deep;
+  c.strokeStyle=hero.color;
+  c.lineWidth=.009;
+  c.beginPath();
+  if(hero.id==='arcanist') {
+    // A pair of interlocking orbits spin behind the dragon.
+    for(let i=0;i<2;i++) {
+      const tilt=(i===0 ? 1:-1)*(.52+.18*sin(t*tau));
+      const r=.43+.045*cos(t*tau*2);
+      c.moveTo(r*cos(tilt),r*sin(tilt));
+      c.ellipse(0,0,r,.115,tilt,0,tau);
+    }
+  } else if(hero.id==='ranger') {
+    // Leap-synchronised blades of grass peel away under the wolf.
+    for(let i=0;i<5;i++) {
+      const px=.14-.092*i, dy=.21+.046*sin(t*tau*2.28-i);
+      c.moveTo(px,.073);
+      c.quadraticCurveTo(px-.12,dy,px-.417,dy+.036);
+      c.quadraticCurveTo(px-.16,dy-.08,px,.073);
+    }
+    c.fill();
+  } else {
+    // The phoenix fans a second set of flame feathers mid-flight.
+    for(let i=0;i<7;i++) {
+      const px=-.08-i*.075, py=-.4+.054*i+.058*sin(t*tau*1.61-i*.57);
+      c.moveTo(-.03,.03);
+      c.quadraticCurveTo(px+.08,-.15,px,py);
+      c.quadraticCurveTo(px-.03,-.08,-.03,.03);
+    }
+    c.fill();
+  }
+  c.stroke();
+  c.restore();
+}
+
+export function drawSummon(c,a,w,h,halo,detail=true) {
+  const {hero,elapsed,overdrive,duration}=a;
   const t=elapsed/duration;
   const {x,y,size,envelope}=flight(hero.id,t,w,h,overdrive);
   c.save();
@@ -122,7 +164,7 @@ export function drawSummon(c,a,w,h,halo) {
   const tail=clamp(1-t*2.4);
   if(tail>0){
     c.globalAlpha=.72*sin(tail*PI);
-    ring(c,w*.274,h*.463,size*(.39-.23*tail),t,hero.color,magic.accent);
+    ring(c,w*.274,h*.463,size*(.39-.23*tail),t,hero.color,hero.deep);
   }
   c.globalAlpha=envelope*.7;
   stream(c,a,w,h,t,size,-1);
@@ -131,19 +173,18 @@ export function drawSummon(c,a,w,h,halo) {
   c.globalAlpha=.43*envelope;
   c.drawImage(halo,x-size*.75,y-size*.44,size*1.5,size*.88);
   c.globalCompositeOperation='source-over';
+  if(overdrive && detail && envelope>0) mantle(c,hero,x,y,size,t,envelope);
   spiritSprite(c,hero,elapsed,x,y,size,envelope*.98);
 
-  // Discharge in the direction of the ward. Burst colours come from the
-  // stage, even when the same companion crosses several encounters.
-  c.globalCompositeOperation='lighter';
+  // Composite solid colour first so the impact stays legible in daylight.
   const crash=clamp((t-.7)/.30);
   const impact=sin(crash*PI);
   if(crash>0){
     const px=w*.704,py=h*.444;
     c.globalAlpha=impact*.76;
-    ring(c,px,py,size*(.13+.41*crash),-t,magic.color,hero.color);
+    ring(c,px,py,size*(.13+.41*crash),-t,hero.deep,hero.color);
     c.drawImage(halo,px-size*.94,py-size*.094,size*1.88,size*.188);
-    c.fillStyle=magic.accent;
+    c.fillStyle=hero.color;
     c.beginPath();
     for(let i=0;i<24;i++){
       const angle=tau*i/24+crash*.53;

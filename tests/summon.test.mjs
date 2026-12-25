@@ -4,6 +4,49 @@ import {readFileSync} from 'node:fs';
 import {heroes} from '../heroes.js';
 import {drawSummon,flight,spiritCel,summonTrack} from '../summon.js';
 import {spellTrails} from '../spell-trails.js';
+import {echoArc} from '../backdrop.js';
+import {encounters} from '../encounters.js';
+
+test('hero glyphs change inks on all stages without recoloring counters',t=>{
+  globalThis.Path2D=class {};
+  t.after(()=>{delete globalThis.Path2D;});
+  const paint=(spell,blocked,hero)=>{
+    const colors=[];
+    const c=new Proxy({},{
+      get:()=>()=>{},
+      set(_,key,value){
+        if(key==='strokeStyle'||key==='fillStyle') colors.push(value);
+        return true;
+      },
+    });
+    spell.draw(c,.5,blocked,0,hero);
+    return colors;
+  };
+  for(const spell of encounters) {
+    const original=paint(spell,true);
+    for(const hero of heroes) {
+      const colors=paint(spell,false,hero);
+      assert.ok(colors.includes(hero.deep)||colors.includes(hero.color),spell.title+' · '+hero.id);
+      assert.deepEqual(paint(spell,true,hero),original);
+    }
+  }
+});
+
+test('Overdrive twins use different paths with room for the HUD and title',()=>{
+  const arcs = new Set();
+  for (const hero of heroes) for(const hand of [-1,1]) {
+    for(const h of [184,480,990]) {
+      const y=.42*h, end=.446*h;
+      const lift=echoArc(hero.id,hand,y,end,h);
+      if(h===480) arcs.add(lift);
+      for(let i=0;i<=60;i++) {
+        const t=i/60, py=y+(end-y)*t-lift*t*(1-t);
+        assert.ok(py>=.18*h && py<=.594*h);
+      }
+    }
+  }
+  assert.equal(arcs.size,4);
+});
 
 test('three spirit cycles use all 24 alpha drawings without crossing sheet bounds',()=>{
   for(const hero of heroes){

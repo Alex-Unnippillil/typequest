@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createSurge, streakTier } from '../surge.js';
+import { heroes } from '../heroes.js';
 
 test('streak thresholds reward the exact triggering key and have a ceiling', () => {
   assert.equal(streakTier(0),0);
@@ -24,8 +25,14 @@ function setup(t, trace) {
   let now=1000, motion=true, next=null, serial=0;
   const calls = [];
   const context = new Proxy({}, {
+    set(_target,key,value) {
+      if (typeof value==='string') trace?.push([key,value]);
+      return true;
+    },
     get(_target,key) {
-      if (key==='createLinearGradient'||key==='createRadialGradient') return () => ({addColorStop(){}});
+      if (key==='createLinearGradient'||key==='createRadialGradient') return () => ({
+        addColorStop(stop,color){ trace?.push(['stop',color,stop]); }
+      });
       return (...args)=>{
         for (const n of args) if (typeof n==='number') assert.ok(Number.isFinite(n),key);
         trace?.push([key,...args]);
@@ -99,12 +106,29 @@ test('spaces and regular fourth beats get an accent, soft mode clears both margi
   const accent = stroke({rhythm:{...rhythm,beat:4}});
   assert.ok(accent>regular && regular>normal);
   trace.length=0;
-  fx.hit({hero:'ranger',streak:5,intensity:'soft',special:true});
+  fx.hit({hero:'ranger',streak:5,intensity:'soft',special:true,overdrive:true,ignition:true});
   const soft = frame();
   assert.ok(soft.includes('quadraticCurveTo'));
   assert.ok(soft.filter(key=>key==='fill'||key==='fillRect').length<normal);
   for (const [key,image,x] of trace) {
     if (key==='drawImage') assert.ok(x>500&&x<3300);
+  }
+});
+
+test('the equipped hero owns stroke, bloom and Overdrive inks even on a mid-chain swap',t=>{
+  const trace=[];
+  const {fx,frame}=setup(t,trace);
+  const magic={color:'#00dfff',accent:'#ffcc00'};
+  for(const hero of heroes) {
+    trace.length=0;
+    fx.hit({hero:hero.id,streak:25,overdrive:true,ignition:true,magic});
+    frame(220);
+    const inks=new Set(trace.filter(([name])=>['fillStyle','strokeStyle','stop'].includes(name))
+      .map(([,color])=>color.slice(0,7)));
+    assert.ok(inks.has(hero.color) && inks.has(hero.deep));
+    assert.ok(!inks.has(magic.color) && !inks.has(magic.accent));
+    for(const other of heroes) if(other!==hero) assert.ok(!inks.has(other.color));
+    assert.ok(trace.some(([name,value])=>name==='globalCompositeOperation' && value==='source-over'));
   }
 });
 
@@ -130,10 +154,11 @@ test('all archetypes escalate their particles, then a miss breaks the edge effec
 
 test('burst input coalesces, stays bounded at 4K and lets the final frame sleep', t => {
   const {fx,frame,canvas,active}=setup(t);
-  for (let i=1;i<=500;i++) fx.hit({hero:'ranger',streak:i,special:i%10===0,final:i===500});
+  for (let i=1;i<=500;i++) fx.hit({hero:'ranger',streak:i,special:i%10===0,final:i===500,
+    overdrive:i>=300,ignition:i===300});
   const commands=frame();
   assert.ok(canvas.width*canvas.height<=2_002_000);
-  // 320 live particles plus two gradients, wakes and two 11-feather fans.
+  // 320 live particles plus two gradients, wakes, two 11-feather fans and six arrows.
   assert.ok(commands.filter(c=>c==='fill'||c==='fillRect').length<=360);
   frame(2000);
   assert.equal(active(),false);
