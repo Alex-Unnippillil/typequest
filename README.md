@@ -64,7 +64,7 @@ Flow changes the visuals only. You earn the same XP and deal the same damage at 
 
 ![Roman amphitheatre at sunset, the first battle panorama](assets/scenes/01.webp)
 
-Each character you type correctly, including spaces and punctuation, removes **1 HP**. The HP bar has three phases. Cross each threshold to break a ring around the boss. Complete the passage to break the last ward and defeat the boss. A mistake triggers the encounter’s counterspell and resets your streak. You keep all the damage you have dealt.
+Each character you type correctly, including spaces and punctuation, removes **1 HP**. The two brass diamonds on the HP bar divide each fight into thirds. Cross a diamond to break a ring around the boss. A check mark replaces the diamond when the ring breaks. Complete the passage to break the last ward and defeat the boss. A mistake triggers the encounter’s counterspell and resets your streak. You keep all the damage you have dealt.
 
 Correct keys send waves across the scenery. Faster typing moves them faster. Watch for rain tilting, lanterns lifting and distant flocks changing course as each wave passes. A mistake sends a pink wave back toward your hero. Recover with the right key to launch a forked mint trail.
 
@@ -206,9 +206,13 @@ The client uses addressable event kind `39127` with a game-specific `d` tag. It 
 
 Run `npm test` for the typing, campaign, record, server and match tests. Run `npm start` to test locally. All imports and assets are relative so GitHub Pages can serve this project under `/typequest/`.
 
+For an optional browser check, install Playwright locally with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. With the local server running, run `node tests/interface.browser.cjs`. This checks the map, menus, health bar and reading settings in an isolated browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
+
 | Code | Responsibility |
 | --- | --- |
 | `index.html`, `style.css`, `app.js` | Layout, keyboard and touch input, menus and game state |
+| `atlas.css`, `assets/binding.svg`, `assets/northstar.svg`, `assets/meridian.svg`, `assets/weave.svg` | Shared colours, scalable brass frames, compass, rules and cloth texture |
+| `opening.js`, `folio.js`, `assets/grimoire.webp` | The compass cover, page projection, illustrated map and hero arrival |
 | `controls.js`, `interface.css` | Reading preferences, keyboard controls, level search and Flow display |
 | `engine.js`, `profile.js`, `rhythm.js` | Typing rules, scoring, local records and cadence estimation |
 | `score.js`, `score-view.js`, `score.css` | Multipliers, per-hit awards, live feedback and score breakdown |
@@ -246,4 +250,4 @@ The passage collection is a curated selection. Historical dates may be approxima
 - Outfit, JetBrains Mono, Pixelify Sans and Vollkorn via [Fontsource](https://fontsource.org/), with license files under `assets/`.
 - [nostr-tools](https://github.com/nbd-wtf/nostr-tools) 2.26.1 with Noble Curves and Hashes 2.0.1. Bundled notices are in [vendor/nostr.LICENSE](vendor/nostr.LICENSE).
 - PeerJS 1.5.5, MIT, bundled in `vendor/` for direct mode.
-- Original painted panoramas, pixel-art islands, portraits, chapter books, combat and running sprites, magical companions and close-up illustrations generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into three audio sprites. See [audio credits](audio/credits.txt).
+- Original painted panoramas, the archive and endpaper map, pixel-art islands, portraits, chapter books, combat and running sprites, magical companions and close-up illustrations generated for TypeQuest using OpenAI image generation. Original sound effects generated with OpenAI Sound and edited into three audio sprites. See [audio credits](audio/credits.txt).

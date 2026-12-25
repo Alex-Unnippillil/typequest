@@ -776,7 +776,7 @@ function dailyCard() {
   const { day, level:i } = dailyQuest(quotes.length);
   const done = profile.daily?.day === day;
   return '<button data-action="daily" class="daily-card">' + icon(done ? 'check-circle-fill' : 'compass') +
-    '<span>Daily quest · ' + quotes[i].author + '<small>' + worldName(i) + ' · ' + quotes[i].text.length + ' keys</small></span>' +
+    '<span>Daily quest<span class="quest-author"> · ' + quotes[i].author + '</span><small>' + worldName(i) + ' · ' + quotes[i].text.length + ' keys</small></span>' +
     '<b>' + (done ? profile.daily.streak + ' day streak' : '+100 XP') + '</b>' + icon('caret-right') + '</button>';
 }
 // Crop head-and-shoulders previews from the same artwork as the arena.
@@ -802,7 +802,7 @@ function levelMap() {
     const c = Math.floor(i/8);
     const band = i % 8 === 0 ? '<div class="chapter">' + icon('shield-star') + (c+1) + ' · ' + chapterNames[c] +
       '<span>' + chapterStars(c) + ' / 24 ' + icon('star-fill') + '</span></div>' : '';
-    return band + '<button class="level-row ' + (level === i ? 'selected' : '') + '" data-action="choose" data-level="' + i +
+    return band + '<button class="level-row ' + (level === i ? 'selected' : '') + '" data-action="choose" ' + (level===i?'aria-current="step" ':'') + 'data-level="' + i +
       '" ' + (locked ? 'disabled' : '') + '><span>' + pad(i+1) + '</span>' + portrait(i) + '<div>' + item.author +
       '<small>' + worldName(i) + ' · ' + item.text.length + ' HP</small></div>' +
       (best ? '<div class="map-best">' + goldStars(best.stars) + '<small>' + best.wpm + ' WPM' +
@@ -821,7 +821,8 @@ function levelMap() {
   if (!touch) $('#find-level').focus({preventScroll:true});
   const list = $('.levels-list');
   const row = list.querySelector('.selected');
-  list.scrollTop = Math.max(0, row.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight * .35);
+  const space = Math.max(0,list.clientHeight - row.offsetHeight);
+  list.scrollTop = Math.max(0,row.offsetTop - Math.min(space/2,list.clientHeight*.35));
 }
 function statistics() {
   const best = Object.values(profile.best);

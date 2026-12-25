@@ -25,6 +25,7 @@
   --rule:linear-gradient(90deg,transparent,#ba985ecc,transparent);
   --frame:url(assets/binding.svg) 40;
 }
+html {background-color:var(--wall)}
 body {background-color:var(--wall);background-image:radial-gradient(ellipse 70% 38% at 50% 84%,#17264270,transparent)}
 ::selection {background:#ecc37b;color:#101729}
 :where(button,input,select,a,summary):focus-visible {outline:2px solid var(--bright);outline-offset:3px}
@@ -36,6 +37,12 @@ kbd,#panel .hero-choice kbd {
 }
 
 /* Header and primary navigation */
+#boot {background:radial-gradient(ellipse at 50% 35%,#1b314e,var(--wall) 66%)}
+#boot:before {
+  content:"";width:clamp(56px,8vw,104px);aspect-ratio:1;
+  background:url(assets/northstar.svg) center/contain no-repeat;
+}
+#boot span {color:var(--muted)}
 header {
   background:var(--cloth),linear-gradient(#131f34,#0b1527);
   box-shadow:0 1px 0 var(--bronze),0 4px 16px #050c1c8a;
@@ -122,9 +129,6 @@ nav .active:before {
   content:"";position:absolute;left:50%;top:50%;translate:-50% -50%;width:5px;height:5px;
   rotate:45deg;border:1px solid var(--gold);background:#6c2331;
 }
-#landscape[data-phase="1"] .ward-mark:last-child:after,
-#landscape[data-phase="2"] .ward-mark:after,
-#landscape[data-phase="clear"] .ward-mark:after {background:var(--gold)}
 #boss-phase,.bar-cap {background:#141b2c;border-color:var(--bright);box-shadow:0 0 0 2px var(--ink),0 0 0 3px var(--brass)}
 #boss-phase {width:21px;height:21px}
 .bar-cap {background:var(--red);box-shadow:inset 0 0 0 2px #321821,0 0 0 2px var(--ink),0 0 0 3px var(--brass)}
@@ -297,8 +301,9 @@ nav .active:before {
   margin-bottom:18px;padding-bottom:16px;
 }
 #panel:not(.launch) .modal-head:after {
-  content:"";position:absolute;left:0;right:0;bottom:0;height:1px;
-  background:linear-gradient(90deg,#d7af70a6,#d7af704d 75%,transparent);
+  content:"";position:absolute;left:0;right:0;height:12px;bottom:-3px;
+  background:url(assets/meridian.svg) center / min(62%,240px) 12px no-repeat,
+    linear-gradient(90deg,#af945980,transparent 44% 56%,#af945980) center / 100% 1px no-repeat;
 }
 #panel:not(.launch) #panel-title {
   display:flex;align-items:center;gap:14px;color:var(--paper);letter-spacing:-.035em;
@@ -359,7 +364,7 @@ nav .active:before {
 #panel .scores small {font-size:13px;font-weight:500;line-height:1.25}
 #panel .setting {gap:12px}
 #panel .setting input {
-  appearance:none;border-radius:4px;padding:3px;border:1px solid #65748d;
+  position:relative;appearance:none;border-radius:4px;padding:3px;border:1px solid #65748d;
   width:45px;height:24px;flex-shrink:0;background:#0c1729;
 }
 #panel .setting input:before {
@@ -372,7 +377,6 @@ nav .active:before {
   content:"";position:absolute;width:5px;height:9px;margin:0 0 3px 5px;
   border:solid var(--bright);border-width:0 2px 2px 0;rotate:45deg;
 }
-#panel .setting input {position:relative}
 #panel .setting:hover input,#panel .setting:focus-within input {box-shadow:0 0 0 2px #0e1b2d,0 0 0 3px var(--gold)}
 #panel .segments span {border-radius:3px;border:1px solid transparent}
 #panel .segments>div {border-color:var(--faint);gap:5px}
@@ -518,26 +522,46 @@ nav .active:before {
   #panel .level-row>span:first-child {font-size:12px}
 }
 
-/* Give the level list its own viewport. On short landscape screens let
-   the entire sheet scroll instead of trapping a second scroll region. */
-@media(min-height:554px) {
+/* The current level and search field stay in view, even in landscape.
+   At keyboard height, let the entire dialog scroll as a single sheet. */
+#panel.levels .levels-list {position:relative;max-height:none;scroll-padding-top:42px}
+@media(min-height:310px) {
   #panel.levels[open] {display:flex;flex-direction:column;overflow:hidden;height:min(90dvh,925px)}
   #panel.levels > * {flex:none}
-  #panel.levels .levels-list {min-height:0;flex:1;max-height:none;position:relative;overscroll-behavior:contain}
+  #panel.levels .levels-list {min-height:0;flex:1;overscroll-behavior:contain}
   #panel.levels p.dim {margin-top:0;margin-bottom:12px}
   #panel.levels .map-search {margin-block:12px}
-  #panel.levels .levels-list .chapter {position:sticky;top:-5px;z-index:1;background:#132138;padding:8px}
 }
-@media(max-height:635px) {
-  #panel.levels .read-book,#panel.levels .daily-card {padding:6px 9px;margin-block:4px}
-  #panel.levels p.dim {font-size:14px}
+@media(min-height:621px) {
+  #panel.levels .chapter {position:sticky;top:-5px;z-index:1;background:#132138;padding:8px}
+}
+@media(min-height:310px) and (max-height:620px) {
+  #panel.levels[open] {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:9px;
+    grid-template-rows:auto auto auto auto minmax(0,1fr);height:94dvh;max-height:94dvh;
+    padding:16px 18px;
+  }
+  #panel.levels :is(.modal-head,.dim,.map-search,.levels-list) {grid-column:1/-1;min-width:0}
+  #panel.levels .modal-head {margin-bottom:8px;padding-bottom:8px}
+  #panel.levels p.dim {font-size:14px;margin:0 0 8px}
+  #panel.levels :is(.read-book,.daily-card) {
+    min-height:42px;justify-content:center;font-size:15px;gap:6px;padding:4px 5px;margin:0;
+  }
+  #panel.levels :is(.read-book,.daily-card) :is(small,b,.quest-author,.icon:last-child) {display:none}
+  #panel.levels :is(.read-book,.daily-card)>:first-child {width:23px;height:25px}
   #panel.levels .map-search {margin-block:8px}
-  #panel.levels .modal-head {margin-bottom:8px}
+  #panel.levels .levels-list {grid-row:5;scroll-padding-top:2px}
+  #panel.levels .level-row {padding-block:6px}
+  #panel.levels #find-level {height:38px}
 }
-@media(max-height:553px) {
-  #panel.levels .levels-list {max-height:none}
+@media(max-height:440px) {
+  #panel.levels[open] {padding-block:10px}
+  #panel.levels p.dim {display:none}
+  #panel.levels .map-search {margin-block:6px}
+  #panel.levels .modal-head {padding:0}
+  #panel.levels .modal-head:after {display:none}
+  #panel.levels #panel-title {font-size:25px}
 }
-#panel.levels .levels-list {scroll-padding-top:42px}
 @media(min-width:1001px) and (max-height:960px) {
   #type-area {padding-block:calc(var(--unit)*1.08)}
   .actions {margin-top:14px}
@@ -579,7 +603,7 @@ nav .active:before {
 #panel.heroes .hero-card-body b {font-weight:500}
 #panel.heroes:not(.launch) .modal-head .tool {top:0}
 #panel.heroes:not(.launch) .modal-head {padding-bottom:14px}
-#panel.heroes:not(.launch) .modal-head:after {background:var(--rule)}
+#panel.heroes:not(.launch) .modal-head:after {background:url(assets/meridian.svg) center/240px 12px no-repeat}
 #panel.heroes:not(.launch) h2:before,#panel.heroes:not(.launch) h2:after {margin:0}
 #panel.heroes:not(.launch) .roster-tip {margin-top:14px;color:var(--muted)}
 #panel.launch .roster-tip {color:var(--paper);font-size:clamp(14px,1.2vw,18px)}
@@ -635,24 +659,15 @@ body.focus-mode {background:var(--wall)}
 .contrast #panel :is(.secondary,.post,.read-book,.daily-card,.choice,.setting input,
   .segments>div,.scores,.level-select input,.map-search,select) {border-color:var(--paper)}
 @media(forced-colors:active) {
+  :root {--cloth:none}
+  html,body,body.focus-mode,body.focus-mode main,#game,#boss-hud,#panel[open]:not(.launch),
+  #panel .pref-footer,#panel .hero-card-body,header {background:Canvas;color:CanvasText}
   #panel[open]:not(.launch),#game,#boss-hud,#boss-hp,.metrics,
   #panel .primary,#panel .segments span,.actions button {border:1px solid CanvasText}
-  #game:before,.hero-choice:after,#panel .setting input:before,#panel .setting input:after {display:none}
+  #game:before,.hero-choice:after,#panel:not(.launch) .modal-head:after,#panel .setting input:before,#panel .setting input:after {display:none}
   #panel .setting input {appearance:auto;width:22px;height:22px}
   #panel .segments input:checked+span,#panel .choice.selected {outline:2px solid Highlight;outline-offset:-3px}
   #panel button:focus-visible,#panel .segments input:focus-visible+span {outline-color:Highlight}
   .masthead span {-webkit-text-fill-color:CanvasText}
   #boss-hp b,.meter>div {background:Highlight;forced-color-adjust:none}
-}
-
-#panel:not(.launch) .modal-head:after {
-  height:12px;bottom:-3px;
-  background:url(assets/meridian.svg) center/ min(62%,240px) 12px no-repeat,
-    linear-gradient(90deg,#af945980,transparent 44% 56%,#af945980) center/100% 1px no-repeat;
-}
-#panel.heroes:not(.launch) .modal-head:after {background:url(assets/meridian.svg) center/240px 12px no-repeat}
-@media(max-height:620px) {
-  #panel.levels[open] {height:auto;overflow:auto}
-  #panel.levels .levels-list {flex:none;max-height:none;overflow:visible}
-  #panel.levels .chapter {position:static}
 }
