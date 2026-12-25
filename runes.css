@@ -12,13 +12,13 @@
 }
 .word.rune[data-result=won] {--ink:#67e2b7}
 .word.rune[data-result=lost] {--ink:#f48a86}
-.word.rune[data-result=lost]:before {background:#301829;border:1px solid #ff9481;box-shadow:none}
+.word.rune[data-result=lost]:before {background:#401d22;border:1px solid #ff9481;box-shadow:none}
 .actions .hint span {text-wrap:balance}
-.finale {display:block;width:100%;aspect-ratio:2.36;height:auto;object-fit:cover;border:1px solid #eacc7a77;border-radius:12px;background:#17142c;margin-bottom:14px}
+.finale {display:block;width:100%;aspect-ratio:2.36;height:auto;object-fit:cover;border:1px solid #eacc7a77;border-radius:12px;background:var(--panel);margin-bottom:14px}
 #rune-track {position:absolute;inset:0;pointer-events:none}
 #rune-track i {
   position:absolute;width:11px;height:11px;top:50%;transform:translate(-50%,-50%) rotate(45deg);
-  border:1.5px solid #ffd67e;box-shadow:0 0 0 2px #181324;background:#3a2e35
+  border:1.5px solid #ffd67e;box-shadow:0 0 0 2px var(--panel);background:#332a22
 }
 #rune-track i[data-result=won] {background:#a6ffdc;border-color:#e0fff5;box-shadow:0 0 0 2px #163534,0 0 10px #6ef1ce}
 #rune-track i[data-result=lost] {background:#311c28;border-color:#fa857d}
@@ -33,7 +33,7 @@
 #power.charged:after {
   content:"Overdrive";position:absolute;top:calc(100% + 4px);left:0;width:100%;text-align:center;
   text-transform:uppercase;letter-spacing:.17em;font-weight:800;color:var(--tint);font-size:11px;
-  text-shadow:0 1px 3px #070416,0 0 8px #0a061c
+  text-shadow:0 1px 3px #000000,0 0 8px #000000
 }
 .rune-score {margin:.5em auto .7em;text-align:center;color:var(--mint);font-size:.95em}
 .rune-best {font-size:.9em;white-space:nowrap;color:#72ebd0}
@@ -50,7 +50,7 @@
 #cut-in .inset:before {
   content:"";position:absolute;inset:0;z-index:1;
   clip-path:polygon(0 14.4%,99% 1.5%,93% 19%,97% 18%,88% 84%,68% 86%,70% 89%,0 98.5%);
-  background:linear-gradient(90deg,transparent 31%,#0b061743 51%,#0e081acf 65%,#100b1bc9 79%,transparent 94%)
+  background:linear-gradient(90deg,transparent 31%,#00000043 51%,#000000cf 65%,#060606c9 79%,transparent 94%)
 }
 .action-art {
   position:absolute;top:50%;width:100%;aspect-ratio:4.56;translate:0 -50%;
@@ -63,7 +63,7 @@
 }
 .rune-reward {
   position:absolute;left:48%;width:40%;top:48%;translate:0 -50%;text-align:center;
-  text-shadow:0 2px 2px #190f23,0 2px 8px #150d29,0 0 13px #0d081b;
+  text-shadow:0 2px 2px #0a0a0a,0 2px 8px #080808,0 0 13px #000000;
 }
 .rune-reward small {
   color:var(--tint);font-size:clamp(11px,min(1.25vw,calc(var(--scene)*.038)),30px);
@@ -75,7 +75,7 @@
 }
 #cut-in.quick-shot {top:30%;left:29%;width:42%;height:28%}
 .quick-shot .inset,.quick-shot .action-art {display:none}
-.quick-shot .rune-reward {left:0;width:100%;padding:.5em 0;background:linear-gradient(90deg,transparent,#0c091ddb 26% 74%,transparent)}
+.quick-shot .rune-reward {left:0;width:100%;padding:.5em 0;background:linear-gradient(90deg,transparent,#000000db 26% 74%,transparent)}
 .quick-shot .rune-reward strong {font-size:clamp(17px,2.65vw,38px)}
 @media (prefers-reduced-motion:no-preference) {
   body:not(.still) #rune-track i[data-result=won] {animation:claim .42s both}

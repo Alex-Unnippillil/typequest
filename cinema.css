@@ -5,19 +5,19 @@
 #interlude button {
   position:absolute;z-index:2;bottom:max(2.5dvh,env(safe-area-inset-bottom));right:3vw;
   min-height:40px;padding:6px 15px;font-weight:600;font-size:15px;
-  border:1px solid #fff0cd55;border-radius:99px;background:#100e25da;color:#fff4df
+  border:1px solid #fff0cd55;border-radius:99px;background:#090909da;color:#fff4df
 }
-#interlude button:hover {background:#3d2a52}
+#interlude button:hover {background:var(--raised)}
 #interlude button[data-action=lobby] {right:auto;left:3vw}
 #interlude button .icon {width:1.1em;height:1.1em}
 #interlude .waiting {
   display:flex;align-items:center;justify-content:center;gap:9px;flex-direction:column;
-  height:100%;background:linear-gradient(#120e28a6,#100f22f2 50%,#0a091be0);text-align:center
+  height:100%;background:linear-gradient(#090909a6,#0a0a0af2 50%,#000000e0);text-align:center
 }
 .waiting strong {font:italic 900 clamp(40px,7vw,106px)/1 Outfit,sans-serif;color:var(--gold)}
 .waiting>span {font-weight:600;font-size:clamp(16px,2vw,26px)}
-.waiting small {font-size:clamp(15px,1.6vw,24px);color:#ddd9fe;text-wrap:balance}
-#recap {grid-column:2;gap:10px;color:#e4e2f2;border-radius:10px;padding:0 13px}
+.waiting small {font-size:clamp(15px,1.6vw,24px);color:var(--label);text-wrap:balance}
+#recap {grid-column:2;gap:10px;color:var(--label);border-radius:10px;padding:0 13px}
 #recap:hover {background:#ffcf7212}
 #recap b {color:var(--gold);font-weight:600;display:inline-flex;align-items:center}
 #recap .stars {font-size:13px;gap:2px}
@@ -32,13 +32,13 @@ body.playing .actions #hint {display:inline-flex}
 }
 #entrance:before {
   content:"";position:absolute;inset:0;z-index:-1;rotate:-5deg;
-  background:linear-gradient(90deg,transparent,#201838ba 34%,#16112ce0 50%,#1a0e28ae 66%,transparent);
+  background:linear-gradient(90deg,transparent,#131313ba 34%,#0c0c0ce0 50%,#090909ae 66%,transparent);
   clip-path:polygon(0 26%,100% 0,86% 27%,100% 74%,0 100%,15% 80%)
 }
 #entrance b {
   font-weight:950;letter-spacing:-.08em;rotate:-6deg;padding:0 .22em .1em .08em;
-  background:linear-gradient(#fff 17%,#fff6c7 44%,#ffdf7a 46%,#ffa053 95%);
-  background-clip:text;color:transparent;filter:drop-shadow(0 .05em 0 #892638) drop-shadow(0 0 .09em #23152b);
+  background:linear-gradient(#fff 17%,#fff6c7 44%,#edce91 46%,#d09956 95%);
+  background-clip:text;color:transparent;filter:drop-shadow(0 .05em 0 #892638) drop-shadow(0 0 .09em var(--panel));
 }
 #entrance i {flex:1;height:8px;transform:skewY(-4deg);background:linear-gradient(90deg,transparent,var(--shine),#fff);clip-path:polygon(0 50%,85% 8%,100% 50%,85% 92%)}
 #entrance i:first-child {background:linear-gradient(90deg,transparent,var(--tint),white)}

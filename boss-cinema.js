@@ -9,7 +9,7 @@ function ease(n) {
   const t=clamp(n);
   return t*t*(3-2*t);
 }
-const ivory='#fff7ce', ink='#101329';
+const ivory='#fff7ce', ink='#120f0c';
 function path(c,points,fill,stroke,width=1) {
   c.beginPath();
   c.moveTo(...points[0]);
@@ -114,7 +114,7 @@ export function drawChallenge(c,e,t,w,h,full) {
   c.save();
   c.clip();
   const sky=c.createLinearGradient(0,0,w,0);
-  for (const [stop,col] of [[0,'#080e20'],[.18,color+'88'],[.38,'#15182d'],[.6,'#08132a'],[.81,color+'9f'],[1,'#101023']]) sky.addColorStop(stop,col);
+  for (const [stop,col] of [[0,'#060606'],[.18,color+'88'],[.38,'#1a1919'],[.6,'#080808'],[.81,color+'9f'],[1,'#101010']]) sky.addColorStop(stop,col);
   c.fillStyle=sky;
   c.fillRect(0,-size,w,size*2);
   c.save();
@@ -155,7 +155,7 @@ export function drawChallenge(c,e,t,w,h,full) {
   const title=bossSpecial ? magic.style.name : magic.counter;
   const width=w*(compact ? .43 : .325);
   const small=min(max(10,size*.094),w*.029);
-  c.shadowColor='#050615';
+  c.shadowColor='#050505';
   c.shadowBlur=4;
   if (size>=64) {
     const banner=compact ? (bossSpecial?'F U R Y':'D U E L') :

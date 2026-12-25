@@ -206,15 +206,15 @@ function victory(c, w, h, ms, scene) {
   const enter = ease(span(ms,0,235));
   const tilt = -.058;
   c.save();
-  c.fillStyle = 'rgba(7,5,21,' + .48*enter + ')';
+  c.fillStyle = 'rgba(0,0,0,' + .48*enter + ')';
   c.fillRect(0,0,w,h);
   c.translate(w*.5,h*.49);
   c.rotate(tilt);
   c.globalAlpha = enter;
   const ink = c.createLinearGradient(0,-s,0,s);
-  ink.addColorStop(0,'#25112aee');
-  ink.addColorStop(.54,'#100d26f7');
-  ink.addColorStop(1,'#25142aef');
+  ink.addColorStop(0,'#242220ee');
+  ink.addColorStop(.54,'#070707f7');
+  ink.addColorStop(1,'#242220ef');
   const length = w*.65*enter;
   path(c,ink,-length,-s*.74,length,-s*.94,length,s*.74,-length,s*.94);
   path(c,gold,-length,-s*.71,length,-s*.97,length,-s*.922,-length,-s*.745);
@@ -249,7 +249,7 @@ function victory(c, w, h, ms, scene) {
       const a = n*PI/5-PI/2, r = size*(n%2 ? .51 : 1);
       points.push(cos(a)*r,sin(a)*r);
     }
-    path(c, i < scene.rating ? gold : '#302746',...points);
+    path(c, i < scene.rating ? gold : '#282724',...points);
     c.strokeStyle = i < scene.rating ? ivory : '#b99977';
     c.lineWidth = max(size*.085,1);
     c.stroke();

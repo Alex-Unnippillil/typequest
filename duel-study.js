@@ -31,7 +31,7 @@ export function showStudy(panel,magic,hero,motion,fullEffects) {
   const island=document.getElementById('ground');
   let pending, start;
   function paint(t) {
-    c.fillStyle='#0b132a';
+    c.fillStyle='#090909';
     c.fillRect(0,0,w,h);
     c.globalAlpha=.65;
     if (sky.width && sky.height) c.drawImage(sky,0,0,w,h*1.18);

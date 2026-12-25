@@ -1,10 +1,10 @@
 /* The archive is the first hero choice. Returning players go straight to the stage. */
 #boot {
   position:fixed;inset:0;z-index:99;display:grid;place-content:center;justify-items:center;gap:12px;
-  color:#fff4d1;background:radial-gradient(ellipse at 50% 40%,#221f4b,#090817 65%);
+  color:var(--bright);background:radial-gradient(ellipse at 50% 40%,var(--raised),var(--wall) 65%);
 }
 #boot strong {font:700 clamp(48px,10vw,95px)/1 var(--hero);letter-spacing:-.05em}
-#boot span {color:#e6dcff}
+#boot span {color:var(--label)}
 #boot a {animation:retry 0s 8s backwards}
 @keyframes retry {from {visibility:hidden}}
 #panel.heroes.launch[open] {
@@ -12,43 +12,44 @@
   position:fixed;inset:0;max-width:none;max-height:none;width:100%;height:100dvh;
   margin:0;padding:max(16px,env(safe-area-inset-top)) 4vw max(16px,env(safe-area-inset-bottom));
   border:none;border-radius:0;box-shadow:none;animation:none;
-  background:linear-gradient(#03072630,#0c103334 42%,#08082242 70%,#050519b5),
-             url(assets/archive.webp) center/cover #0e1032;
+  background:radial-gradient(ellipse 43% 38% at 50% 6%,#050505dc,transparent),
+             linear-gradient(#0000004d,#07070734 42%,#00000042 70%,#000000b5),
+             url(assets/archive.webp) center/cover var(--wall);
 }
-#panel.heroes.launch::backdrop {background:#0e1032;backdrop-filter:none}
+#panel.heroes.launch::backdrop {background:var(--wall);backdrop-filter:none}
 #panel.launch>* {flex:none}
 .library-lights {pointer-events:none;position:fixed;inset:0;width:100%;height:100%;z-index:-1}
 .masthead {text-align:center;position:relative;letter-spacing:-.057em;font:700 clamp(56px,min(10vw,12dvh),118px)/1 var(--hero)}
 .masthead span {
-  display:block;padding:0 .12em;color:#ffeab3;
-  background:linear-gradient(#fff 8%,#fffaee 39%,#fff2c5 50%,#ffcc6c 79%,#fff2a3 84%);
+  display:block;padding:0 .12em;color:var(--bright);
+  background:linear-gradient(#fff 8%,#fffaee 39%,#fff2c5 50%,#efc87c 79%,#fff2a3 84%);
   background-clip:text;-webkit-text-fill-color:transparent;
-  filter:drop-shadow(0 3px 0 #71432b) drop-shadow(0 6px 8px #090627) drop-shadow(0 0 25px #0b0630);
+  filter:drop-shadow(0 3px 0 #71432b) drop-shadow(0 6px 8px #000000) drop-shadow(0 0 25px #000000);
 }
 #panel.launch .modal-head {width:min(95%,640px);margin:0 0 clamp(17px,3dvh,36px);padding:0;gap:16px}
 .launch h2 {
   white-space:nowrap;font:600 clamp(14px,1.65vw,21px)/1.5 Outfit,sans-serif;
-  text-transform:uppercase;letter-spacing:.18em;text-shadow:0 2px 6px #040229,0 0 14px #020314,0 0 22px #040327;
+  text-transform:uppercase;letter-spacing:.18em;text-shadow:0 2px 6px #000000,0 0 14px #000000,0 0 22px #000000;
 }
-.launch h2:before,.launch h2:after {display:inline-block;font-size:.8em;color:#ffe7a2;margin:0 .7em}
-.launch .modal-head:before,.launch .modal-head:after {content:"";width:100%;height:1px;background:linear-gradient(90deg,transparent,#ffe7a2)}
+.launch h2:before,.launch h2:after {display:inline-block;font-size:.8em;color:var(--gold);margin:0 .7em}
+.launch .modal-head:before,.launch .modal-head:after {content:"";width:100%;height:1px;background:linear-gradient(90deg,transparent,var(--gold))}
 .launch .modal-head:after {rotate:180deg}
 .launch .roster {width:min(100%,1050px);perspective:1000px}
 .launch .hero-choice {
   height:clamp(370px,min(53vw,59dvh),545px);
-  box-shadow:0 12px 32px #07031aa1,inset 0 0 0 3px #100d2955;
+  box-shadow:0 12px 32px #000000a1,inset 0 0 0 3px #08080855;
   border-color:color-mix(in srgb,var(--tint) 82%,#fff);
   animation:arriveCard .56s cubic-bezier(.17,.73,.22,1) backwards;
 }
 .launch .hero-choice:nth-child(2) {animation-delay:.07s}
 .launch .hero-choice:nth-child(3) {animation-delay:.14s}
-.launch .hero-choice:is(:hover,:focus-visible) {box-shadow:0 0 0 1px var(--tint),0 0 40px var(--fire),0 12px 45px #07031a}
+.launch .hero-choice:is(:hover,:focus-visible) {box-shadow:0 0 0 1px var(--tint),0 0 40px var(--fire),0 12px 45px #000000}
 .launch .hero-choice:focus-visible {outline-color:#fff7dc;outline-offset:5px}
 @keyframes arriveCard {from {opacity:0;transform:translateY(24px) rotateX(-6deg)}}
-.companion {position:absolute;right:1%;bottom:33%;width:34%;aspect-ratio:1;pointer-events:none;filter:drop-shadow(0 3px 6px #0b0524)}
+.companion {position:absolute;right:1%;bottom:33%;width:34%;aspect-ratio:1;pointer-events:none;filter:drop-shadow(0 3px 6px #000000)}
 #panel.launch .roster-tip {
-  background:linear-gradient(90deg,transparent,#040722d9 18% 82%,transparent);
-  color:#fff4db;margin:clamp(12px,2.6dvh,28px) 0 0;padding:6px 6vw;text-wrap:balance;
+  background:linear-gradient(90deg,transparent,#000000d9 18% 82%,transparent);
+  color:var(--paper);margin:clamp(12px,2.6dvh,28px) 0 0;padding:6px 6vw;text-wrap:balance;
   font-size:clamp(15px,1.26vw,19px);text-shadow:0 2px 5px #000;
 }
 .heroes .replay {display:flex;margin:6px auto 0;color:var(--gold);min-height:42px;padding:0 16px}
@@ -56,14 +57,14 @@ body.opening #actor {visibility:hidden}
 #prologue {position:fixed;inset:0;z-index:15;pointer-events:none;isolation:isolate}
 #prologue canvas {width:100%;height:100%;display:block;position:absolute;inset:0}
 .opening-story {position:absolute;top:77%;left:0;right:0;text-align:center;color:#fffaee;
-  padding:12px 16px;text-shadow:0 2px 7px #060217;background:linear-gradient(90deg,transparent,#080626e0 32% 68%,transparent)}
+  padding:12px 16px;text-shadow:0 2px 7px #000000;background:linear-gradient(90deg,transparent,#000000e0 32% 68%,transparent)}
 .opening-story small {display:block;color:var(--gold);text-transform:uppercase;font-weight:600;letter-spacing:.3em}
 .opening-story strong {display:block;font:700 clamp(21px,3vw,42px)/1.2 var(--hero);text-wrap:balance}
 #prologue button {
   position:absolute;pointer-events:auto;right:max(3vw,env(safe-area-inset-right));bottom:max(2.5dvh,env(safe-area-inset-bottom));
-  padding:7px 16px;min-height:44px;border-radius:30px;color:#fff4df;border:1px solid #fff0cd88;background:#100e25f2;
+  padding:7px 16px;min-height:44px;border-radius:30px;color:#fff4df;border:1px solid #fff0cd88;background:#090909f2;
 }
-#prologue button:hover {background:#3d2a52}
+#prologue button:hover {background:var(--raised)}
 #prologue.unveiled button {visibility:hidden}
 @media (min-width:701px) and (max-height:640px) {
   .launch .hero-choice {height:clamp(290px,62dvh,370px)}
@@ -73,6 +74,7 @@ body.opening #actor {visibility:hidden}
   #panel.launch .roster-tip {margin-top:8px;font-size:14px}
 }
 @media (max-width:700px) {
+  #panel.heroes.launch[open] {background-size:190% 100%,100% 100%,cover;background-position:center}
   .launch .roster {width:min(100%,470px)}
   .launch .hero-choice {height:clamp(130px,22dvh,190px)}
   .launch .hero-art {background-position:var(--portrait) 19%}
@@ -80,8 +82,8 @@ body.opening #actor {visibility:hidden}
   .masthead {font-size:clamp(46px,min(16vw,9.3dvh),70px)}
   .launch h2 {font-size:13px;letter-spacing:.13em}
   .companion {width:min(18%,78px);bottom:1%;left:19%;right:auto}
-  #panel.launch .roster-tip {font-size:14px;margin-top:12px;padding:5px;background:#060825ad;border-radius:12px}
-  .opening-story {top:70%;background:#0e092aad}
+  #panel.launch .roster-tip {font-size:14px;margin-top:12px;padding:5px;background:#000000ad;border-radius:12px}
+  .opening-story {top:70%;background:#000000ad}
   #prologue button kbd {display:none}
 }
 @media (max-height:570px) and (orientation:landscape) {
@@ -92,7 +94,7 @@ body.opening #actor {visibility:hidden}
   .launch .hero-choice {height:clamp(220px,66dvh,320px)}
   .launch .hero-card-body>span,#panel.launch .roster-tip {display:none}
   #panel.heroes.launch[open] {padding-top:8px;padding-bottom:8px}
-  .launch .hero-choice:before {background:linear-gradient(transparent 46%,#090925ef 78%)}
+  .launch .hero-choice:before {background:linear-gradient(transparent 46%,#000000ef 78%)}
   .launch .hero-choice kbd {top:6px;left:6px;padding:3px 6px}
 }
 @media (prefers-reduced-motion:reduce) {

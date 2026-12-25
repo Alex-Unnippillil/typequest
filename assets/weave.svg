@@ -1,8 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48" fill="none" stroke-width=".7">
   <defs>
     <pattern id="flax" width="6" height="6" patternUnits="userSpaceOnUse">
-      <path d="M0 1h3m0 3h3" stroke="#c4dbff" opacity=".05"/>
-      <path d="M1 3v3m3-6v3" stroke="#070917" opacity=".36"/>
+      <path d="M0 1h3m0 3h3" stroke="#fff6e0" opacity=".038"/>
+      <path d="M1 3v3m3-6v3" stroke="#000000" opacity=".36"/>
     </pattern>
   </defs>
   <path fill="url(#flax)" d="M0 0h48v48H0z"/>

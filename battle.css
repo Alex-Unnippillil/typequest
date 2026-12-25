@@ -3,57 +3,57 @@
 #landscape { isolation:isolate }
 #arena { position:absolute;top:0;right:0;width:40%;height:100%;pointer-events:none }
 #landscape:after {
-  background:linear-gradient(to bottom,#0b091d55,transparent 25%,transparent 49%,#0d0e1b2b 66%,#0d0e1bc2 85%,var(--wall) 99.5%),
-    radial-gradient(ellipse 39% 37% at 50% 84%,#0d0e1bf7 32%,#0d0e1bb3 62%,transparent);
+  background:linear-gradient(to bottom,#00000055,transparent 25%,transparent 49%,#0505052b 66%,#050505c2 85%,var(--wall) 99.5%),
+    radial-gradient(ellipse 39% 37% at 50% 84%,#050505f7 32%,#050505b3 62%,transparent);
 }
 body:has(#race:not([hidden])) #landscape:after {
-  background:linear-gradient(to bottom,#0b091d55,transparent 29%,transparent 40%,#0d0e1b5c 65%,var(--wall) 91%),
-    radial-gradient(ellipse 36% 38% at 50% 72%,#0d0e1bf7 33%,#0d0e1b99 67%,transparent);
+  background:linear-gradient(to bottom,#00000055,transparent 29%,transparent 40%,#0505055c 65%,var(--wall) 91%),
+    radial-gradient(ellipse 36% 38% at 50% 72%,#050505f7 33%,#05050599 67%,transparent);
 }
 #boss-hud {
   position:absolute;z-index:2;top:clamp(12px,4%,32px);left:50%;transform:translateX(-50%);
-  width:min(430px,44vw);text-shadow:0 1px 4px #000;filter:drop-shadow(0 2px 7px #130a1d8c);
-  background:linear-gradient(90deg,transparent 0%,#181020b0 14%,#110d1de6 42%,#171022bd 83%,transparent);
+  width:min(430px,44vw);text-shadow:0 1px 4px #000;filter:drop-shadow(0 2px 7px #0000008c);
+  background:linear-gradient(90deg,transparent 0%,#0b0b0bb0 14%,#080808e6 42%,#0b0b0bbd 83%,transparent);
   padding:6px 26px 11px;--red:#fe595d;
 }
 .boss-name {display:flex;gap:9px;align-items:center;line-height:1.3;color:#ffefc0}
-.boss-name .icon {color:#ffce65;font-size:17px}
+.boss-name .icon {color:var(--gold);font-size:17px}
 #boss-label {font:700 19px/1.2 var(--hero);text-wrap:balance;letter-spacing:.1px}
 #boss-remaining {margin-left:auto;font-size:13px;font-weight:600;white-space:nowrap;color:#ffeec8}
 #boss-points {font:13px var(--mono);color:white}
 #boss-hp {
-  height:10px;position:relative;margin:4px 0 0;background:#180f21;box-shadow:0 2px 5px #0b091dba,0 0 0 1px #352030;
-  border:1px solid #e3bd75;border-radius:2px;
+  height:10px;position:relative;margin:4px 0 0;background:var(--panel);box-shadow:0 2px 5px #000000ba,0 0 0 1px #352030;
+  border:1px solid var(--gold);border-radius:2px;
 }
 #boss-hp:before,#boss-hp b {content:"";position:absolute;inset:1px auto 1px 1px;width:max(0px,calc(var(--health,100%) - 2px))}
-#boss-hp:before {background:#fff2a5;transition:width .48s .11s ease-out}
+#boss-hp:before {background:var(--bright);transition:width .48s .11s ease-out}
 #boss-hp b {background:linear-gradient(180deg,#ff9690,var(--red) 38%,#c4274a 95%);transition:width 85ms linear}
 #boss-hp:after {
   position:absolute;content:"";height:100%;width:100%;top:0;left:0;
   background:linear-gradient(90deg,transparent 32.85%,#392033 32.85% 33.3%,#fbda8f 33.3% 33.65%,transparent 33.65% 66.2%,#392033 66.2% 66.6%,#fbda8f 66.6% 66.95%,transparent 66.95%)
 }
 #boss-phase,.bar-cap {
-  position:absolute;background:#24172b;top:50%;width:20px;height:20px;transform:translate(-50%,-50%) rotate(45deg);
-  border:1px solid #efc978;box-shadow:0 0 0 2px #211726,0 0 0 3px #c39c5b;z-index:1;
+  position:absolute;background:var(--surface);top:50%;width:20px;height:20px;transform:translate(-50%,-50%) rotate(45deg);
+  border:1px solid var(--gold);box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--brass);z-index:1;
   display:grid;place-items:center;line-height:1;
 }
 #boss-phase {left:0}
-#phase-text {display:block;transform:rotate(-45deg);font:700 12px/1 Georgia,serif;color:#fff0bc}
+#phase-text {display:block;transform:rotate(-45deg);font:700 12px/1 Georgia,serif;color:var(--bright)}
 .bar-cap {left:100%;width:9px;height:9px;background:var(--red)}
 #landscape[data-phase="2"] #boss-hud {--red:#ff3351}
 #landscape[data-phase="clear"] #boss-hud {--red:var(--mint)}
 #spell {
   position:absolute;left:50%;translate:-50% 0;top:46%;z-index:3;text-align:center;
   width:max-content;max-width:46%;font:700 clamp(16px,1.58vw,30px)/1.2 var(--hero);
-  color:#fff7d8;--glow:var(--magic);text-shadow:0 1px 3px #0b081d,0 2px 8px #14091f,0 0 14px var(--glow);
-  background:linear-gradient(90deg,transparent,#160f27b8 24% 76%,transparent);
+  color:#fff7d8;--glow:var(--magic);text-shadow:0 1px 3px #000000,0 2px 8px #000000,0 0 14px var(--glow);
+  background:linear-gradient(90deg,transparent,#0a0a0ab8 24% 76%,transparent);
   padding:6px 36px;letter-spacing:.3px;
 }
 #spell.counter {--glow:#ff555d;color:#ffd0c5}
 #spell.victory {font-size:clamp(20px,2.3vw,38px);color:#ffe285;top:35%}
 #spell.transition {color:#fff1c0}
 #landscape .victory:before,#landscape .victory:after {content:"✦";font-size:.55em;vertical-align:middle;margin-inline:10px}
-.duel-notes {margin:14px auto;background:#0d0e1b61;padding:16px;border-radius:14px;color:#d0cde4;font-size:15px}
+.duel-notes {margin:14px auto;background:#05050561;padding:16px;border-radius:14px;color:var(--label);font-size:15px}
 .duel-notes strong {color:var(--gold)}
 .duel-notes>div {display:flex;justify-content:space-between;gap:12px;align-items:baseline}
 .duel-notes>div b {font-weight:500;text-align:right;color:var(--mint)}
@@ -81,10 +81,10 @@ body:has(#race:not([hidden])) #landscape:after {
   #boss-phase {height:15px;width:15px}
   #phase-text {font-size:10px}
   .bar-cap {height:7px;width:7px}
-  #spell {top:40%;padding:4px 9px;font-size:14px;background:radial-gradient(ellipse,#100820df 20%,transparent 80%)}
+  #spell {top:40%;padding:4px 9px;font-size:14px;background:radial-gradient(ellipse,#000000df 20%,transparent 80%)}
   #spell.victory {font-size:16px}
   #landscape .victory:before,#landscape .victory:after {display:none}
-  #landscape:after {background:linear-gradient(180deg,#0d0e1b77,transparent 30%,transparent 47%,#0d0e1bad 77%,var(--wall) 100%),radial-gradient(ellipse 32% 26% at 50% 74%,#0d0e1bce,transparent)}
+  #landscape:after {background:linear-gradient(180deg,#05050577,transparent 30%,transparent 47%,#050505ad 77%,var(--wall) 100%),radial-gradient(ellipse 32% 26% at 50% 74%,#050505ce,transparent)}
   body:has(#race:not([hidden])) main {padding-top:calc(var(--scene)*.63)}
   .duel-notes {font-size:14px}
 }
@@ -94,7 +94,7 @@ body:has(#race:not([hidden])) #landscape:after {
   #boss-label {font-size:13px;margin:auto}
   #spell {display:none}
   main,body:has(#race:not([hidden])) main {padding-top:40px}
-  #level {background:#16112791;border-radius:12px;font-size:11px;letter-spacing:1.4px;padding:0 10px}
+  #level {background:#0c0c0c91;border-radius:12px;font-size:11px;letter-spacing:1.4px;padding:0 10px}
   .kicker:before,.kicker:after{width:28px}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -105,13 +105,13 @@ body:has(#race:not([hidden])) #landscape:after {
   body:not(.still) .results .awards .stars .icon:nth-child(3){animation-delay:.9s}
 }
 @keyframes reward-sheet {0%,62%{opacity:0;translate:0 12px}100%{opacity:1;translate:0}}
-@keyframes reward-veil {0%,52%{background:#05051b00;backdrop-filter:blur(0)}100%{background:#060715b8;backdrop-filter:blur(6px)}}
+@keyframes reward-veil {0%,52%{background:#00000000;backdrop-filter:blur(0)}100%{background:#000000b8;backdrop-filter:blur(6px)}}
 
-.bust{position:relative;display:block;flex:none;width:43px;height:43px;overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at bottom,var(--glint),#181327 88%);border:1px solid #fff2d935}
+.bust{position:relative;display:block;flex:none;width:43px;height:43px;overflow:hidden;border-radius:10px;background:radial-gradient(ellipse at bottom,var(--glint),var(--panel) 88%);border:1px solid #fff2d935}
 .bust img{position:absolute;height:auto;max-width:none;pointer-events:none}
 .opponent{display:flex;align-items:center;gap:12px;margin-top:12px;line-height:1.25;color:#ffe0a3}
 .opponent small{margin-top:4px}
-.lobby .opponent{background:#141525;padding:8px 12px;border-radius:12px}
+.lobby .opponent{background:var(--panel);padding:8px 12px;border-radius:12px}
 .lobby .level-select{margin-top:9px}
 .multi .choice{padding:14px;margin:10px 0}
 .multi .choice span{font-size:16px}
@@ -133,14 +133,14 @@ body:has(#race:not([hidden])) #landscape:after {
 #boss-fury {
   position:absolute;top:calc(100% - 3px);left:50%;translate:-50% 0;
   display:flex;align-items:center;justify-content:center;gap:7px;
-  padding:3px 17px 5px;background:linear-gradient(#0c182e,#11192a);
+  padding:3px 17px 5px;background:linear-gradient(var(--ink),var(--panel));
   border:1px solid var(--brass);border-radius:0 0 16px 16px;
   color:var(--paper);font-size:11px;
   font-weight:700;line-height:1.15;letter-spacing:.13em;text-transform:uppercase;
 }
 #boss-fury i {
-  width:8px;height:8px;rotate:45deg;background:#251427;border:1px solid #c8a875;
-  box-shadow:inset 0 0 0 1px #0c1020;
+  width:8px;height:8px;rotate:45deg;background:#251c18;border:1px solid var(--gold);
+  box-shadow:inset 0 0 0 1px var(--ink);
 }
 #boss-fury i:first-child {margin-left:2px}
 #boss-fury[aria-valuenow="1"] i:first-child,

@@ -1,5 +1,5 @@
 /* Reading controls sit above the arena. No changes to passage metrics on keydown. */
-.skip-game {position:fixed;z-index:100;left:10px;top:10px;padding:10px 16px;background:#141421;border-radius:8px}
+.skip-game {position:fixed;z-index:100;left:10px;top:10px;padding:10px 16px;background:var(--panel);border-radius:8px}
 .skip-game:not(:focus) {transform:translateY(-160%)}
 .topbar button:focus-visible,.level-row:focus-visible {outline-offset:-2px;border-radius:6px}
 .tools .tool,#xp {min-height:42px;min-width:42px}
@@ -35,8 +35,8 @@
 #flow.steady,.flow-score {color:var(--mint)}
 #flow.steady .wave i {background:var(--tint);box-shadow:0 0 8px var(--fire)}
 .flow-score {justify-content:center;margin:12px 0}
-#game:focus-within {border-color:#736e91}
-.word:has(.current) {background:linear-gradient(transparent 10%,#c6caff09 10% 90%,transparent 90%);color:#e1e2f6}
+#game:focus-within {border-color:var(--faint)}
+.word:has(.current) {background:linear-gradient(transparent 10%,#fff5de09 10% 90%,transparent 90%);color:var(--paper)}
 #quote .current {border-radius:.12em;background:#ffca701c}
 #quote .current.wrong {background:#ff46602b;text-decoration:underline wavy .07em;text-underline-offset:.12em}
 #quote .fixed {text-decoration:underline dotted .07em;text-underline-offset:.12em}
@@ -45,9 +45,9 @@ body[data-size=xl] #quote {font-size:clamp(35px,3.3vw,48px)}
 body.focus-mode #landscape,body.focus-mode #power {visibility:hidden}
 body.focus-mode main {
   padding-top:clamp(24px,calc(34svh - 154px),22svh)!important;
-  background:radial-gradient(ellipse at 50% 18%,#1b1b35,transparent 70%);
+  background:radial-gradient(ellipse at 50% 18%,var(--surface),transparent 70%);
 }
-body.focus-mode #game {box-shadow:none;border-color:#5f617b}
+body.focus-mode #game {box-shadow:none;border-color:var(--faint)}
 body.still .wave {display:none}
 @media(prefers-reduced-motion:reduce) {.wave {display:none}}
 @media(max-width:700px) {
@@ -69,19 +69,19 @@ body.still .wave {display:none}
 .setting:hover input,.setting:focus-within input {box-shadow:0 0 0 2px var(--panel),0 0 0 3px var(--gold)}
 .segments {padding:0;margin:11px 0 9px;border:0;min-width:0}
 .segments legend {padding:0;margin-bottom:7px;font-weight:500}
-.segments>div {display:flex;gap:3px;background:#101120;border:1px solid #444660;padding:3px;border-radius:11px}
+.segments>div {display:flex;gap:3px;background:var(--ink);border:1px solid var(--line);padding:3px;border-radius:11px}
 .segments label {position:relative;flex:1;min-width:0;cursor:pointer}
 .segments input {position:absolute;width:1px;height:1px;opacity:0}
-.segments span {min-height:40px;display:grid;place-items:center;padding:2px;text-align:center;border-radius:7px;line-height:1.1;font-size:15px;color:#cecee3}
+.segments span {min-height:40px;display:grid;place-items:center;padding:2px;text-align:center;border-radius:7px;line-height:1.1;font-size:15px;color:var(--label)}
 .segments label:hover span {background:#ffffff13}
 .segments input:checked+span {color:#261a10;background:var(--gold);font-weight:600}
 .segments input:focus-visible+span {outline:2px solid white;outline-offset:2px}
 .segments:disabled {opacity:.6}
 .segments:disabled label {cursor:default}
-.example {height:76px;display:flex;align-items:center;justify-content:center;background:#111224;color:#c0c2dc;border-radius:10px;font:18px var(--mono);margin-bottom:4px}
+.example {height:76px;display:flex;align-items:center;justify-content:center;background:var(--ink);color:var(--muted);border-radius:10px;font:18px var(--mono);margin-bottom:4px}
 [data-size=large] .example {font-size:22px}
 [data-size=xl] .example {font-size:min(6.75vw,27px)}
-.example span {color:#fff2d3;margin-right:1ch}
+.example span {color:var(--bright);margin-right:1ch}
 .example b {font-weight:400;color:white;background:#ffca701c;box-shadow:-2px 0 var(--gold)}
 .settings .effects-note {font-size:14px;margin:8px 0 0;color:var(--mint)}
 .settings .effects-note:empty {display:none}
@@ -92,7 +92,7 @@ body.still .wave {display:none}
 .settings summary {padding:10px 0;cursor:pointer;color:var(--gold);font-size:16px}
 .settings summary:focus-visible {outline:2px solid currentColor}
 .settings .guide p {font-size:16px;max-width:72ch}
-.pref-footer {position:sticky;bottom:0;z-index:1;background:linear-gradient(transparent,#181929 17%);display:flex;justify-content:flex-end;padding:18px 0 20px;pointer-events:none}
+.pref-footer {position:sticky;bottom:0;z-index:1;background:linear-gradient(transparent,var(--panel) 17%);display:flex;justify-content:flex-end;padding:18px 0 20px;pointer-events:none}
 .pref-footer button {pointer-events:auto}
 @media(max-width:700px) {
   .preferences,.game-options>div {grid-template-columns:1fr}
@@ -101,10 +101,10 @@ body.still .wave {display:none}
   .pref-footer button {width:100%}
   .pref-footer {padding-bottom:14px}
 }
-.map-search {display:flex;align-items:center;gap:9px;padding:0 11px;margin:14px 0;border-radius:10px;border:1px solid #575977;background:#101121;color:var(--muted)}
+.map-search {display:flex;align-items:center;gap:9px;padding:0 11px;margin:14px 0;border-radius:10px;border:1px solid var(--faint);background:var(--ink);color:var(--muted)}
 .map-search:focus-within {border-color:var(--gold);box-shadow:0 0 0 1px var(--gold);color:var(--gold)}
 #find-level {color:var(--paper);padding:0;border:0;background:transparent;min-width:0;flex:1;height:46px;outline:none}
-#find-level::placeholder {color:#bbbdd3}
+#find-level::placeholder {color:var(--muted)}
 #level-hits {font-size:14px}
 .levels-list {max-height:min(42dvh,440px)}
 @media(max-width:400px) {
@@ -112,17 +112,17 @@ body.still .wave {display:none}
   #level-hits {font-size:12px}
 }
 
-body.contrast {--muted:#e2e3f6;--line:#8c8daa;--wall:#050511;--gold:#ffdf77;--paper:#fff}
-.contrast #game,.contrast dialog,.contrast .example,.contrast header {background:#090a15;border-color:#d8dbff}
+body.contrast {--muted:#f8f8f8;--line:#a8a8a8;--wall:#000000;--gold:#ffdf77;--paper:#fff}
+.contrast #game,.contrast dialog,.contrast .example,.contrast header {background:#000000;border-color:#ffffff}
 .contrast #game:focus-within {outline:2px solid var(--gold);outline-offset:2px}
 .contrast :is(.metrics small,#count,#byline,nav button,dialog small,.guide p,.dim,.hint,.subtle) {color:var(--paper)}
-.contrast #quote,.contrast .word:has(.current) {color:#fafaff}
+.contrast #quote,.contrast .word:has(.current) {color:#ffffff}
 .contrast #quote .typed,.contrast .example span {color:#96ffd4}
 .contrast #quote .fixed {color:#ffacbc}
-.contrast #quote .current,.contrast .example b {color:#090a15;background:var(--gold);text-shadow:none}
+.contrast #quote .current,.contrast .example b {color:#000000;background:var(--gold);text-shadow:none}
 .contrast #quote .current.wrong {color:#100009;background:#ff96b2}
-.contrast #quote .current.space:after {background:#090a15}
-.contrast .setting input:not(:checked) {box-shadow:0 0 0 1px #e5e8ff}
+.contrast #quote .current.space:after {background:#000000}
+.contrast .setting input:not(:checked) {box-shadow:0 0 0 1px #ffffff}
 .contrast .level-row:disabled {opacity:.8}
 @media(forced-colors:active) {
   .setting input {appearance:auto;width:24px}
