@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144" fill="none">
+  <!-- 48-unit corner blocks. Only the straight metal rails stretch. -->
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2=".76" y2="1">
+      <stop stop-color="#9b7041"/><stop offset=".32" stop-color="#ffedb5"/>
+      <stop offset=".63" stop-color="#d5aa63"/><stop offset="1" stop-color="#89582c"/>
+    </linearGradient>
+    <linearGradient id="stone" x2=".52" y2="1">
+      <stop stop-color="#e0fff0"/><stop offset=".4" stop-color="#7ee1c9"/><stop offset="1" stop-color="#257569"/>
+    </linearGradient>
+    <g id="limb">
+      <path d="M48 .75H9L.75 9V48" stroke="#b28d56" stroke-width="1.5"/>
+      <path d="M48 6.5H41C21 6.5 6.5 21 6.5 41V48" stroke="#b28d56"/>
+      <path d="M45 6.5H34L29 3 12 4.5 4.5 12 3 29 6.5 34V45C8 20 20 8 45 6.5Z" fill="#201a13"/>
+      <path d="M3 27.5C5 16 15 5 27.5 3H12L3 12Z" fill="url(#metal)"/>
+      <path d="M4.5 17 5 12.5 12.5 5 17 4.5Z" fill="#6a4522"/>
+      <path d="M6.5 41A34.5 34.5 0 0 1 41 6.5" stroke="url(#metal)" stroke-width="1.8"/>
+      <path d="M12 32Q17 17 32 12M12 32l-2 9 5-8ZM32 12l9-2-8 5Z" stroke="#c29453" stroke-width="1.1"/>
+      <path d="m11 11 7 2.5 3.5 8-8-3.5Z" fill="#110e09" stroke="#e9c789" stroke-width="1.5"/>
+      <path d="m13.6 13.6 3.4 1.1 1.9 4.2-4.2-1.9Z" fill="url(#stone)"/>
+      <path d="m6.5 28.5 2.8 4.8-2.8 5.3-2.8-5.3Zm22-22 4.8-2.8 5.3 2.8-5.3 2.8Z" fill="url(#metal)" stroke="#151009"/>
+      <path d="M13 1h20M1 13v20" stroke="#ffdf9d" stroke-width="1.6"/>
+    </g>
+  </defs>
+  <path stroke="#b28d56" stroke-width="1.5" opacity=".78" d="M48 .75H96M143.25 48V96M48 143.25H96M.75 48V96"/>
+  <path stroke="#a57b42" opacity=".52" d="M48 6.5H96M137.5 48V96M48 137.5H96M6.5 48V96"/>
+  <use href="#limb"/><use href="#limb" transform="translate(144) scale(-1 1)"/>
+  <use href="#limb" transform="translate(144 144) scale(-1)"/><use href="#limb" transform="translate(0 144) scale(1 -1)"/>
+</svg>

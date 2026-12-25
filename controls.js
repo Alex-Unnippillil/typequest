@@ -23,15 +23,15 @@ export function preferences(profile,icon) {
     toggle('particles','Key particles','Sparks from each keystroke.')+
     choice('intensity','Particle intensity',[['soft','Soft'],['full','Full']])+
     toggle('cutscenes','Cutscenes','Hero close-ups, travel and entrances.')+
-    toggle('sound','Sound effects')+
+    '<div class="devices">'+toggle('sound','Sound effects','Key taps and battle cues.')+
     toggle('frameMeter','Combat FPS','Show the frame rate while typing.')+
-    '<p class="effects-note" role="status"></p>'+
+    '</div><p class="effects-note" role="status"></p>'+
     '</div></div>'+
     '<div class="game-options">'+title('Gameplay','game-controller')+
     '<div>'+toggle('autoNext','Auto-advance','Go straight to the next boss.')+
     toggle('exact','Match capitals','Use Shift for uppercase in solo play.')+
     toggle('pacer','Race your best','Follow the violet flag on replays.')+'</div></div>'+
-    '<details class="guide"><summary>How to play &amp; shortcuts</summary>'+
+    '<div class="pref-actions"><details class="guide"><summary>How to play &amp; shortcuts</summary>'+
     '<p>Type each highlighted key to remove one boss HP. Completed letters turn ivory. A dotted underline marks a corrected key. Type the correct key to recover, or press Backspace to clear the mistake. With no mistake showing, Backspace undoes one character and its rewards. The clock keeps running and misses still count. Every third of the passage breaks a ward.</p>'+
     '<p>Your hero parries incoming attacks as you type. Three consecutive misses fill the Fury gauge and trigger a boss special. A correct key clears the charge. With cutscenes on, type the next three passage keys cleanly before impact to reflect a challenge. Reflections are visual and do not affect scores.</p>'+
     '<p>Rune words have a diamond underline and match your hero’s special move color. Type one without a mistake to earn a rune and 5 XP. Collect all three to fire twin shots in Overdrive. In co-op, each section has one rune. Each key still deals one damage.</p>'+
@@ -42,7 +42,7 @@ export function preferences(profile,icon) {
     '<p>Earn one star for finishing, two at 95% accuracy and three for a perfect run. Every ten keys in your longest streak add 5 XP. Speed uses five-character words per minute.</p>'+
     '<p>Press F2 for Focus, Ctrl + comma for Settings and Esc to restart solo play. In the passage, Enter repeats the next word to your screen reader. Use arrow keys to browse heroes, or press 1, 2 or 3 to choose.</p>'+
     '<p>During a cutscene, type the next opening letter to skip and start the clock. Enter or Space skips without starting. Use Results before the next run to review or retry.</p></details>'+
-    '<div class="pref-footer"><button class="primary" data-action="close">Back to game '+icon('arrow-right')+'</button></div>';
+    '<div class="pref-footer"><button class="primary" data-action="close">Back to game '+icon('arrow-right')+'</button></div></div>';
 }
 
 export function reflectPreferences(panel,profile,reduced) {

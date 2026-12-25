@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-100 -100 200 200" fill="none" stroke="#ffdc98">
+  <!-- Etchings on the brass astrolabe in the Archive. -->
+  <defs>
+    <g id="quarter">
+      <path d="M0-98V-80M-4-93 0-98 4-93 0-88Z" fill="#edce91"/>
+      <path d="M0-83V-76" transform="rotate(15)"/><path d="M0-83V-76" transform="rotate(30)"/>
+      <path d="M0-87V-73" transform="rotate(45)"/><path d="M0-83V-76" transform="rotate(60)"/>
+      <path d="M0-83V-76" transform="rotate(75)"/>
+      <path d="M-7-52 0-75 7-52 0-45Z" fill="#a16b29"/>
+      <path d="M0-75V-45L7-52Z" fill="#ffe1a1"/>
+    </g>
+  </defs>
+  <circle r="93"/><circle r="87" stroke-width="2"/><circle r="79" stroke-dasharray="1.5 5.394"/>
+  <circle r="71"/><circle r="55" stroke-width="1.6"/><circle r="58" stroke-width=".7"/>
+  <g transform="rotate(-27)">
+    <ellipse rx="89" ry="35"/><ellipse rx="89" ry="35" transform="rotate(90)"/>
+    <circle cx="35" r="4.5" fill="#f2c97e"/><circle cx="-35" r="3" fill="#f2c97e"/>
+    <use href="#quarter"/><use href="#quarter" transform="rotate(90)"/>
+    <use href="#quarter" transform="rotate(180)"/><use href="#quarter" transform="rotate(270)"/>
+  </g>
+</svg>

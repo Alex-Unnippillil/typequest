@@ -29,7 +29,6 @@
   background:linear-gradient(var(--raised),var(--surface))
 }
 .volumes button:hover,.leaves button:hover {border-color:var(--bright)}
-.volumes button[aria-selected=true] .binding,.volumes button:hover .binding {transform:translateY(-3px) rotate(5deg)}
 .chronicle [role=tab]:focus-visible {outline:2px solid #fff;outline-offset:2px}
 .volume-title {display:flex;align-items:center;justify-content:space-between;gap:8px;margin:19px 0 10px}
 .volume-title h3 {margin:0;font:700 clamp(18px,3.6vw,23px)/1.15 var(--hero);color:var(--gold)}
@@ -40,9 +39,11 @@
 .leaves .icon {width:16px;height:16px}
 .leaves .recovered i {color:var(--mint)}
 .leaves .found i,.discovery.found i {color:var(--gold)}
+/* Reserve room for the wrapped lines on recovered pages. Otherwise the
+   centered dialog shifts the tab strip between successive clicks. */
 .chronicle .folio {
   position:relative;isolation:isolate;overflow:hidden;margin-top:16px;
-  border:1px solid var(--bronze);border-radius:15px;min-height:164px;display:flex;align-items:center;
+  border:1px solid var(--bronze);border-radius:15px;min-height:184px;display:flex;align-items:center;
   background:var(--black-fade)
 }
 .chronicle .folio:before {
@@ -92,9 +93,9 @@
   .volumes button .binding {width:min(66%,48px)}
   .volumes .numeral {font-size:12px}
   .volumes .icon {top:0;right:0}
-  .volume-title {flex-wrap:wrap;gap:1px 12px}
+  .volume-title {flex-direction:column;align-items:start;gap:2px}
   .volume-title h3 {font-size:19px}
-  .chronicle .folio {margin-top:12px;min-height:150px}
+  .chronicle .folio {margin-top:12px;min-height:186px}
   .folio-body {padding:15px 0 15px 15px}
   .folio-body strong {font-size:13px;letter-spacing:0}
   .folio-body>span {display:block;font-size:14px}
@@ -103,24 +104,64 @@
   .chronicle .discovery {padding-top:12px;gap:8px;font-size:15px}
   .discovery small {font-size:14px}
   .book-actions {margin-top:16px;gap:8px}
-  .book-actions button {font-size:14px;gap:5px;flex:1;padding:9px 4px}
+  #panel.chronicle .book-actions button {font-size:14px;gap:4px;flex:1;padding:8px 4px}
 }
-@media(max-height:700px) {
-  #panel.chronicle {max-height:95dvh;padding-block:12px}
-  .chronicle .modal-head {margin-bottom:8px}
+@media(max-height:700px), (min-width:701px) and (max-height:760px) {
+  #panel.chronicle {max-height:95dvh}
   .chronicle .volume-title {margin:10px 0 8px}
-  .chronicle .folio {min-height:123px;margin-top:9px}
+  .chronicle .folio {min-height:142px;margin-top:9px}
   .chronicle .folio .binding {max-width:117px}
   .chronicle .folio-body {padding-block:11px}
   .chronicle .folio-body p {margin:6px 0}
   .chronicle .book-actions {margin-top:12px}
 }
+@media(max-width:385px) and (min-height:701px) {
+  .chronicle .discovery {min-height:78px}
+}
+@media(max-width:345px) and (min-height:701px) {
+  .chronicle .folio {min-height:208px}
+  .chronicle .discovery {min-height:100px}
+}
 @media(max-height:640px) and (max-width:485px) {
   .volumes button {min-height:42px}
   .volumes button .binding {max-width:38px}
-  .chronicle .folio-body p {font-size:18px}
+  #panel.chronicle .volume-title h3 {font-size:17px}
+  .chronicle .volume-title {margin:6px 0}
+  .chronicle .leaves button {min-height:41px}
+  .chronicle .folio {min-height:126px}
+  .chronicle .folio-body {width:81%;padding-left:12px}
+  .chronicle .folio .binding {width:19%;right:2%}
+  .chronicle .folio-body {padding-block:8px}
+  .chronicle .folio-body p {font-size:18px;margin:3px 0}
+  .chronicle .discovery {padding-top:9px}
+  .chronicle .book-actions {margin-top:8px}
 }
 @media(forced-colors:active) {
   .chronicle .binding {display:none}
   .chronicle [aria-selected=true] {outline:2px solid Highlight;outline-offset:-3px}
+}
+
+/* Settle the new text first, then the cover. The controls never move with
+   the leaf. Each animation starts at selection and has no idle loop. */
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  body:not(.still) .read-book .volume-art,
+  body:not(.still) .level-row:not(:disabled)>.icon:last-child {transition:transform .18s ease-out}
+  body:not(.still) .read-book:is(:hover,:focus-visible) .volume-art {transform:translateY(-2px) rotate(6deg)}
+  body:not(.still) .level-row:not(:disabled):is(:hover,:focus-visible)>.icon:last-child {transform:translateX(3px)}
+  body:not(.still) .volumes button:is([aria-selected=true],:hover) .binding {transform:translateY(-3px) rotate(5deg)}
+  #page-view[data-turn=forward] {--turn:1}
+  #page-view[data-turn=back] {--turn:-1}
+  #page-view[data-turn] .folio-body {animation:unfold-leaf .23s cubic-bezier(.15,.72,.22,1)}
+  #page-view[data-turn] .discovery {animation:reveal-art .24s ease-out}
+  #page-view.new-volume .binding {animation:open-volume .33s cubic-bezier(.2,.73,.21,1)}
+}
+@keyframes unfold-leaf {
+  from {opacity:.48;transform:perspective(900px) translateX(calc(var(--turn)*12px)) rotateY(calc(var(--turn)*-7deg))}
+}
+@keyframes reveal-art {
+  from {opacity:.6;transform:translateY(5px)}
+}
+@keyframes open-volume {
+  from {opacity:.5;transform:translateX(calc(var(--turn)*14%)) rotate(calc(8deg + var(--turn)*14deg)) scale(.82)}
+  68% {transform:rotate(calc(8deg - var(--turn)*2deg)) scale(1.03)}
 }

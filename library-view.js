@@ -30,22 +30,23 @@ export function openChronicle(show,panel,profile,level) {
     '<div id="chapter-view" role="tabpanel">'+
       '<div class="volume-title"><h3></h3><span></span></div>'+
       '<div class="leaves" role="tablist" aria-label="Story pages">'+leaves+'</div>'+
-      '<section id="page-view" role="tabpanel" aria-live="polite" aria-atomic="true">'+
-        '<div class="folio"><div class="binding" aria-hidden="true"></div>'+
-          '<div class="folio-body"><strong></strong><p></p><span></span></div></div>'+
-        '<div class="discovery"><i aria-hidden="true"></i><div><b></b><small></small></div></div>'+
-      '</section></div>'+
+      '<section id="page-view" role="tabpanel" aria-live="polite" aria-atomic="true"></section></div>'+
     '<div class="book-actions"><button class="secondary" data-action="map">'+icon('arrow-left')+
       'Level map</button><button class="primary" disabled></button></div>');
   const find = selector => panel.querySelector(selector);
   const volumes = [...panel.querySelectorAll('.volumes button')];
   const leavesTabs = [...panel.querySelectorAll('.leaves button')];
   const play = find('.book-actions .primary');
+  const card = find('#page-view');
+  const page = document.createElement('template');
+  page.innerHTML = '<div class="folio"><div class="binding" aria-hidden="true"></div>'+
+    '<div class="folio-body"><strong></strong><p></p><span></span></div></div>'+
+    '<div class="discovery"><i aria-hidden="true"></i><div><b></b><small></small></div></div>';
   const count = document.createElement('span');
   count.textContent = books.reduce((n,book)=>n+book.read,0)+' / '+quotes.length+' pages';
   find('.modal-head h2').after(count);
 
-  let chapter;
+  let chapter, current;
   // Remember the chosen leaf in each volume for the life of this dialog.
   const last = books.map(({pages})=>pages.find(i=>!hasPage(i)) ?? pages[0]);
   last[Math.floor(level/8)] = level;
@@ -58,21 +59,31 @@ export function openChronicle(show,panel,profile,level) {
   }
   function openPage(n) {
     const i = last[chapter] = chapter*8+n;
+    if (i===current) return;
+    if (current!==undefined) {
+      card.dataset.turn=i>current ? 'forward' : 'back';
+      card.classList.toggle('new-volume',Math.floor(current/8)!==chapter);
+    }
+    current=i;
     const read=hasPage(i), found=hasArt(i), available=playable(i);
     const record=profile.best[i], points=profile.arcade?.[i]?.points;
-    const art=stageArts[i], card=find('#page-view');
+    const art=stageArts[i];
     select(leavesTabs,n);
     card.setAttribute('aria-labelledby',leavesTabs[n].id);
     card.classList.toggle('unwritten',!read);
-    find('.folio-body strong').textContent='Level '+pad(i+1)+' · '+worldName(i);
-    find('.folio-body p').textContent=read ? storyAt(i) : available ?
+    // Replace only the illustrated leaf. A rapid turn cancels the previous
+    // entrance while keeping focus, the live region and the tabs in place.
+    const leaf=page.content.cloneNode(true);
+    leaf.querySelector('.folio-body strong').textContent='Level '+pad(i+1)+' · '+worldName(i);
+    leaf.querySelector('.folio-body p').textContent=read ? storyAt(i) : available ?
       'Finish the passage to recover this page.' : 'This page is still sealed.';
     const stats = read ? ' · '+record.wpm+'\u00a0WPM'+(points ? ' · '+points.toLocaleString('en-US')+'\u00a0pts' : '') : '';
-    find('.folio-body span').textContent=quotes[i].author+stats;
-    find('.discovery').classList.toggle('found',found);
-    find('.discovery i').innerHTML=icon(found ? 'sparkle-fill' : 'sparkle');
-    find('.discovery b').textContent=(found ? 'Discovered' : 'Stage Art')+' · '+art.name;
-    find('.discovery small').textContent=art.goal;
+    leaf.querySelector('.folio-body span').textContent=quotes[i].author+stats;
+    leaf.querySelector('.discovery').classList.toggle('found',found);
+    leaf.querySelector('.discovery i').innerHTML=icon(found ? 'sparkle-fill' : 'sparkle');
+    leaf.querySelector('.discovery b').textContent=(found ? 'Discovered' : 'Stage Art')+' · '+art.name;
+    leaf.querySelector('.discovery small').textContent=art.goal;
+    card.replaceChildren(leaf);
     // No action or level on sealed campaign buttons, even after a tab switch.
     play.disabled=!available;
     if (available) {
@@ -86,6 +97,7 @@ export function openChronicle(show,panel,profile,level) {
       icon('lock-simple')+'Clear '+pad(i)+' first';
   }
   function openBook(b) {
+    if (b===chapter) return;
     chapter=b;
     const {pages,title,read,arts} = books[b];
     const view=find('#chapter-view');

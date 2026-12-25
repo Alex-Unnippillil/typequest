@@ -127,7 +127,6 @@ kbd{font:12px var(--mono);padding:3px 6px;border-radius:5px;color:var(--muted);b
 
 /* Score sheets, campaign and room controls */
 dialog{width:min(506px,94vw);margin:auto;border:1px solid var(--line);background:var(--black-fade);padding:30px;color:var(--paper);border-radius:22px;box-shadow:0 32px 120px #000000aa;max-height:90svh;overscroll-behavior:contain;scrollbar-color:var(--faint) transparent;scrollbar-width:thin}
-dialog[open]{animation:enter .2s ease}
 dialog::backdrop{background:#000000b8;backdrop-filter:blur(6px)}
 body:has(dialog[open]){overflow:hidden}
 .modal-head,.setting,.lobby-row,.level-row,.comparison,.awards,.achievements>div{display:flex;align-items:center;justify-content:space-between;gap:12px}
@@ -339,8 +338,6 @@ body:has(#race:not([hidden])) #landscape:after{background:linear-gradient(transp
 .awards .stars .icon{animation:sparkle .34s .08s both}
 .awards .stars .icon:nth-child(2){animation-delay:.18s}
 .awards .stars .icon:nth-child(3){animation-delay:.28s}
-.results::backdrop{animation:veil .62s ease-out}
-@keyframes veil{from{background:#00000022;backdrop-filter:blur(0)}}
 .chapter,.seal,.upnext{display:flex;gap:8px;align-items:center;color:var(--gold);font-size:15px;font-weight:500}
 .chapter{margin:18px 0 6px;letter-spacing:.15px}
 .chapter:first-child{margin-top:2px}

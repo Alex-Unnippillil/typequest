@@ -8,7 +8,7 @@ import { createScenery, worldName } from './scenery.js';
 import { createBattleView, encounters } from './encounters.js';
 import { sprites } from './frames.js';
 import { Match } from './matches.js';
-import { warmStage } from './preload.js';
+import { warmStage, sceneKey } from './preload.js';
 import { warmRoute } from './journey.js';
 import { createOpening, illustrateRoster } from './opening.js';
 import { createInterlude } from './interlude.js';
@@ -146,6 +146,7 @@ prefersStill.addEventListener('change', () => {
   stopPulses();
   reflectPreferences(panel,profile,prefersStill.matches);
   if (!motion()) {
+    cancelMenuMotion();
     if (modal!=='about') battle.cancel();
     dismissEntrance();
     runes.clear();
@@ -161,6 +162,7 @@ function notify(text) {
 }
 function applySettings() {
   setSound(profile.sound);
+  if (!motion()) cancelMenuMotion();
   if (scenesOn()) runes.prepare();
   else {
     runes.clear();
@@ -209,7 +211,38 @@ const panelSeals = {
   leaderboard:'trophy', publish:'medal', invitePrompt:'link-simple', joining:'broadcast',
   error:'info', confirm:'info', offline:'globe',
 };
+// Keep the native dialog and its focus changes synchronous. Only animate
+// the incoming sheet, so a second action never waits on the previous one.
+let menuMove, sealMove;
+function cancelMenuMotion() {
+  menuMove?.cancel();
+  sealMove?.cancel();
+  menuMove = sealMove = null;
+}
+function enterMenu(previous, view) {
+  // The opening roster and the first victory reveal have their own timing.
+  if (!motion() || panel.classList.contains('launch') || previous===view ||
+      (!previous && view==='results')) return;
+  const back = previous==='publish' || view==='results' || (previous==='chronicle' && view==='levels');
+  const from = previous ? 'translateX('+(back ? -14 : 14)+'px)' : 'translateY(12px) scale(.983)';
+  menuMove = panel.animate([
+    {opacity:.2,transform:from}, {opacity:1,transform:'none'},
+  ],{duration:previous ? 155 : 195,easing:'cubic-bezier(.17,.76,.24,1)'});
+  sealMove = panel.querySelector('.panel-seal .icon')?.animate([
+    {transform:'rotate(-18deg) scale(.7)'}, {transform:'rotate(3deg) scale(1.06)',offset:.72},
+    {transform:'none'},
+  ],{duration:245,easing:'ease-out'});
+}
+// Menu headings borrow the arena's existing painting. The first two are
+// full panoramas, later sheets contain a pair with a seam at the midpoint.
+function menuPainting(heading,index) {
+  const image = new URL('./assets/'+sceneKey(index)+'.webp',import.meta.url);
+  const crop = index<2 ? '45% / auto 124%' : index%2 ? '94% / auto 226%' : '6% / auto 226%';
+  heading.style.setProperty('--painting','url("'+image.href+'") center '+crop+' no-repeat');
+}
 function show(view, title, content, wide = false) {
+  const previous = modal;
+  cancelMenuMotion();
   battle.cancel();
   stopBoard?.();
   stopBoard = null;
@@ -222,11 +255,13 @@ function show(view, title, content, wide = false) {
   runes.clear();
   modal = view;
   panel.className = view + (wide ? ' wide' : '');
+  panel.toggleAttribute('data-return',view==='results' && !!previous);
   panel.classList.toggle('launch',view==='heroes' && !profile.hero);
   const seal = panelSeals[view];
   panel.innerHTML = '<div class="modal-head"><h2 id="panel-title">' +
     (seal ? '<span class="panel-seal" aria-hidden="true">'+icon(seal)+'</span>' : '') + title + '</h2>' +
     '<button data-action="close" class="tool" aria-label="Close">' + icon('x') + '</button></div>' + content;
+  if (!panel.classList.contains('launch')) menuPainting(panel.firstElementChild,level);
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
   const lastBattle = view==='results' && !match && !quest && level===quotes.length-1;
@@ -241,8 +276,15 @@ function show(view, title, content, wide = false) {
     }).catch(()=>scene.remove());
   }
   if (view!=='settings') panel.querySelector('.primary:not(:disabled)')?.focus({ preventScroll: true });
+  if (!panel.contains(document.activeElement)) panel.focus({preventScroll:true});
+  enterMenu(previous,view);
 }
 function hide() {
+  cancelMenuMotion();
+  if (panel.open && !panel.classList.contains('launch') && motion()) {
+    // Fade the arena back in without leaving a closing dialog over the keys.
+    menuMove = $('main').animate([{opacity:.62},{opacity:1}],{duration:145,easing:'ease-out'});
+  }
   battle.cancel();
   stopBoard?.();
   stopBoard = null;
@@ -929,7 +971,7 @@ function levelMap() {
     '<button class="read-book" data-action="chronicle">'+chapterBook(level>>3)+'<span>Chronicle<small>'+
     Object.values(profile.arcade).filter(a=>a.art).length+' / 64 stage arts</small></span>'+icon('caret-right')+'</button>' + dailyCard() +
     '<label class="map-search">' + icon('compass') +
-    '<input id="find-level" type="search" placeholder="Find an author, place or level" aria-label="Find an author, place or level" autocomplete="off" spellcheck="false">' +
+    '<input id="find-level" type="search" placeholder="Author, place or level" aria-label="Find an author, place or level" autocomplete="off" spellcheck="false">' +
     '<span id="level-hits" role="status"></span></label><div class="levels-list">' + rows + '</div>');
   wireSearch(panel,quotes,worldName);
   if (!touch) $('#find-level').focus({preventScroll:true});
