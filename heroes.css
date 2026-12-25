@@ -99,11 +99,33 @@ body.contrast,.contrast .hero-choice {--special:color-mix(in srgb,var(--tint) 76
 }
 #spell.signature {--glow:var(--fire);color:var(--special);font-style:italic;font-size:clamp(22px,2.65vw,42px)}
 body:has(#race:not([hidden])) #power {top:calc(var(--scene)*.71)}
-#combo {position:absolute;display:flex;top:calc(100% + 4px);gap:6px}
-#combo i {display:block;background:var(--line);width:5px;height:5px;transform:rotate(45deg)}
-#combo .lit {background:var(--tint);box-shadow:0 0 8px var(--fire)}
+/* A single continuous fill connects the five multiplier thresholds.
+   The width comes from accepted input, so a rewind also takes it back. */
+#combo {
+  --gem:5px;--chain:0;position:absolute;display:flex;
+  width:min(70%,4.75em);height:var(--gem);top:calc(100% + 5px);pointer-events:none;
+}
+#combo:before,#combo:after {
+  content:"";position:absolute;left:0;right:0;top:50%;height:2px;
+  margin-top:-1px;border-radius:1px;background:var(--line);
+}
+#combo:after {
+  background:var(--tint);transform-origin:left;transform:scaleX(var(--chain));
+  transition:transform 90ms cubic-bezier(.22,.68,.34,1);
+}
+#combo i {position:relative;z-index:1;flex:1}
+#combo i:after {
+  content:"";position:absolute;right:0;top:0;transform:translateX(50%) rotate(45deg);
+  width:var(--gem);height:var(--gem);background:var(--faint);box-shadow:0 0 0 1px var(--panel);
+}
+#combo .lit:after {background:var(--tint);box-shadow:0 0 5px var(--fire)}
+#combo .lit:last-child:after,
+#combo .lit:has(+ i:not(.lit)):after {background:var(--paper);box-shadow:0 0 0 1px var(--tint),0 0 7px var(--fire)}
+@media (forced-colors:active) {
+  #combo:after,#combo i.lit:after {forced-color-adjust:none;background:Highlight}
+}
 #game[data-tier]:not([data-tier="0"]) {
-  border-color:color-mix(in srgb,var(--tint) calc(72% * var(--intensity)),var(--line));
+  border-color:color-mix(in srgb,var(--tint) calc(32% * var(--intensity)),var(--line));
   box-shadow:inset 0 0 28px #00000069,0 0 calc(14px * var(--intensity)) color-mix(in srgb,var(--fire) 23%,transparent);
 }
 #game:not([data-tier="0"]) #streak {color:var(--tint)}
@@ -123,7 +145,6 @@ body:has(#race:not([hidden])) #power {top:calc(var(--scene)*.71)}
 @media (max-width:920px) {
   #heroes .portrait {display:none}
   #power-name {font-size:13px}
-  #combo {gap:5px}
 }
 @media (max-width:790px) {
   .topbar nav button {font-size:13px;gap:4px}
@@ -141,8 +162,7 @@ body:has(#race:not([hidden])) #power {top:calc(var(--scene)*.71)}
   #power-name .icon {width:13px;height:13px}
   #charge {display:none}
   .power-track {height:3px}
-  #combo {gap:4px;top:calc(100% + 4px)}
-  #combo i {width:4px;height:4px}
+  #combo {--gem:4px;top:calc(100% + 4px)}
   #spell.signature {font-size:clamp(14px,3.9vw,21px)}
 }
 @media (max-height:570px) and (orientation:landscape) {#power,#combo {display:none}}

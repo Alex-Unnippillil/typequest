@@ -10,10 +10,11 @@
 #game:not([data-tier="0"]) #rate {
   color:#080808;background:var(--tint);box-shadow:0 0 13px color-mix(in srgb,var(--fire) 55%,transparent);
 }
+/* Anchor the reward to the score inside the metrics row, clear of both
+   the stage card above and the passage below. */
 #score-flash {
-  position:absolute;right:4%;bottom:calc(100% + 4px);z-index:2;pointer-events:none;
-  font-size:14px;font-weight:600;color:var(--tint);background:#080808f5;border:1px solid currentColor;
-  border-radius:7px;box-shadow:0 2px 9px #000000ad;padding:4px 9px;white-space:nowrap
+  position:absolute;right:3%;top:calc(100% + 3px);z-index:2;pointer-events:none;
+  font-size:12px;line-height:1.15;font-weight:600;color:var(--tint);white-space:nowrap;
 }
 .volume-art {
   display:block;aspect-ratio:1;flex:none;width:35px;mix-blend-mode:screen;
@@ -71,7 +72,7 @@ body.focus-mode #stage-art {display:none}
   .metrics small {font-size:clamp(11px,2.9vw,13px)}
   .metrics .icon {width:15px;height:15px}
   #rate {font-size:12px;padding:2px 4px;min-width:22px}
-  #score-flash {bottom:100%;font-size:12px}
+  #score-flash {right:0;top:calc(100% + 2px);font-size:10px}
 }
 @media(max-width:490px) {
   .metrics {grid-template-columns:.86fr 1.12fr 1fr .92fr 1fr}

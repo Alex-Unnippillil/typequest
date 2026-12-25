@@ -1,3 +1,6 @@
+import { flowAt } from './rhythm.js';
+import { streakTier, tiers } from './score.js';
+
 // Offsets and lengths in milliseconds within each 24 kHz mono PCM file.
 // Different switch recordings give fast runs a little natural variation.
 const clips = {
@@ -29,6 +32,7 @@ let context;
 const buffers = {};
 let previousKey = 0;
 let lastMiss = -Infinity;
+let lastTap;
 const active = new Map();
 
 async function preload(name, priority) {
@@ -73,12 +77,34 @@ export function stopSceneSounds() {
 export function setSound(value) {
   enabled = Boolean(value);
   if (!enabled) {
+    lastTap = null;
     for (const source of active.keys()) source.stop();
     active.clear();
   }
 }
 
-export function playSound(event) {
+// Shape the existing switch attack only. A clean run tightens the sound,
+// with a heavier spacebar and a little headroom for the same fourth beat
+// as the weather. Both inputs come from gameplay so a rewind is immediate.
+function articulate(source, gain, space, streak, rhythm) {
+  const tier = streakTier(streak);
+  const weight = tier / (tiers.length - 1);
+  const beat = rhythm?.beat ?? 0;
+  const accent = space || streak === tiers[tier][0] || (beat >= flowAt && beat % 4 === 0);
+  const lift = .034 * weight + .026 * (rhythm?.flow ?? 0);
+  source.playbackRate.value = 1 + (space ? lift * .5 : lift);
+  gain.value = accent ? 1 : .8 + .1 * weight;
+
+  // Even the longest tap ends within 80 ms. For very fast rolls or
+  // bunched input events, release the last tail without delaying this key.
+  const now = context.currentTime;
+  if (lastTap && now < lastTap.end) {
+    lastTap.gain.setTargetAtTime(0, now, .0015);
+    lastTap.source.stop(now + .006);
+  }
+}
+
+export function playSound(event, streak = 0, rhythm) {
   const scene = Object.hasOwn(sceneClips, event);
   if (Object.hasOwn(castClips, event) && !buffers.casts) event = 'streak';
   const cast = Object.hasOwn(castClips, event);
@@ -86,6 +112,7 @@ export function playSound(event) {
   if (!enabled || !sprite) return;
   if (!context) unlock();
   if (!context || context.state === 'closed') return;
+  const tap = streak > 0 && (event === 'key' || event === 'space');
   if (event === 'key') {
     previousKey = (previousKey + 1 + Math.floor(Math.random() * 2)) % 3;
     event = 'key' + (previousKey + 1);
@@ -100,10 +127,17 @@ export function playSound(event) {
   const [offset, duration] = catalogue[event];
   const source = context.createBufferSource();
   source.buffer = sprite;
-  const gainNode = scene ? context.createGain() : null;
+  const gainNode = scene || tap ? context.createGain() : null;
+  if (tap) {
+    articulate(source, gainNode.gain, event === 'space', streak, rhythm);
+    lastTap = { source, gain: gainNode.gain, end: context.currentTime + duration / (1000 * source.playbackRate.value) };
+  }
   source.connect(gainNode ?? context.destination);
   if (gainNode) gainNode.connect(context.destination);
-  active.set(source, gainNode);
-  source.onended = () => active.delete(source);
+  active.set(source, scene ? gainNode : null);
+  source.onended = () => {
+    if (lastTap?.source === source) lastTap = null;
+    active.delete(source);
+  };
   source.start(0, offset / 1000, duration / 1000);
 }

@@ -594,7 +594,7 @@ export function createSurge(canvas, motion) {
 
   // Give every key a distinct rising stroke. The life and spread follow
   // typing cadence, while only a few lead sparks carry a long curved tail.
-  function launch(px,py,beat,interval,boost,density) {
+  function launch(px,py,beat,interval,boost,density,headroom) {
     const kind = hero==='arcanist' ? spiral : hero==='ranger' ? leaf : slash;
     const count = soft ? (charged ? 2 : 1) : compact || slow>.7 ? 2 : charged ? 6 : 3 + Number(boost);
     const gain = unit*(soft ? .59 : 1+.17*energy+(charged ? .12 : 0));
@@ -605,16 +605,21 @@ export function createSurge(canvas, motion) {
       const depth = charged ? (i-i%2+1)/count : (i+.5)/count;
       const reach = gain*(boost ? 53 : 37)*(.96+.35*depth);
       const sweep = kind===slash ? 38 : kind===spiral ? 9 : 17;
-      emit(px,py,-reach*(.1+1.04*depth),-reach*(1.22-depth*.54),
+      // Fan out behind the last letter, keeping the crest in the gap
+      // above this row. Long runs have the same number of live strokes.
+      const rise = min(reach*1.22,headroom)*(1-.46*depth);
+      emit(px,py,-reach*(.22+1.04*depth),-rise,
         gain*(kind===slash ? 4 : 5.2),life*(1+.14*i),
         i===0 ? 2 : i%2 ? 1 : 3,kind,turn*sweep*gain,false,kind===spiral ? PI*.5 : turn*PI*.5);
     }
     const amount = (7+tier*1.4+(boost ? 6 : 0)+energy*3)*density;
     for (let i=0;i<amount;i++) {
-      const angle = random()*1.58-.18;
+      const angle = .18+random()*1.07;
       const v = gain*(78+random()*(132+tier*15));
-      emit(px,py,-v*sin(angle),-v*cos(angle),gain*(1.7+random()*2.3),
-        .21+random()*.21,i%4,i%4===0 ? star : i%3 ? ember : needle,gain*71,false);
+      const duration = .21+random()*.21;
+      const lift = min(v,headroom/duration)*cos(angle);
+      emit(px,py,-v*sin(angle),-lift,gain*(1.7+random()*2.3),
+        duration,i%4,i%4===0 ? star : i%3 ? ember : needle,min(gain*71,lift/duration),false);
     }
   }
 
@@ -632,7 +637,7 @@ export function createSurge(canvas, motion) {
   }
 
   function hit({now=performance.now(),hero:id='vanguard',streak=0,x,y,miss=false,special=false,final=false,
-    space=false,overdrive=false,ignition=false,intensity='full',rhythm}) {
+    space=false,overdrive=false,ignition=false,intensity='full',rhythm,headroom=Infinity}) {
     if (document.hidden || !motion()) return reset();
     if (!width) fit();
     if (!width || !height) return;
@@ -681,7 +686,7 @@ export function createSurge(canvas, motion) {
           .22+random()*.19,i%3,shard,unit*148,false);
       }
     } else {
-      launch(px,py-unit*6,beat,interval,boost,density);
+      launch(px,py-unit*6,beat,interval,boost,density,headroom);
     }
     const amount = miss ? 4+broken*3 : 5+2*tier+3*energy+(boost ? 4+power : 0);
     for (let side=0;side<2;side++) {

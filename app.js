@@ -18,7 +18,7 @@ import { warmPoses } from './poses.js';
 import { createRuneView } from './rune-view.js';
 import { createSurge, streakTier } from './surge.js';
 import { Rhythm, flowAt } from './rhythm.js';
-import { BattleScore } from './score.js';
+import { BattleScore, streakProgress, tiers } from './score.js';
 import { StageArt } from './stage-arts.js';
 import { battleReport, chapterBook, createScoreView, number, stageCard } from './score-view.js';
 import { storyAt } from './chronicle.js';
@@ -54,13 +54,11 @@ let selection = 'versus', state = 'idle', modal = '';
 const fullEffects = () => profile.particles && profile.intensity!=='soft';
 const player = createPlayer($('#ground'),$('#actor'),motion,fullEffects);
 const surge = createSurge($('#surge'),() => motion() && profile.particles && !panel.open);
-// A benchmark link previews the meter without changing the saved profile.
-let inspectFrames = new URLSearchParams(location.search).get('fps')==='1';
 const frameMeter = createFrameMeter($('#frame-meter'));
 const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects, () => profile.particles, frameMeter);
 const scenery = createScenery($('#art'), backdrop);
 const battle = createBattleView(backdrop,motion,player,()=>profile.cutscenes,fullEffects,()=>profile.particles);
-let resultsScreen, quest, pulseAnimation;
+let resultsScreen, quest;
 const q = () => quotes[level];
 const cinema = createInterlude($('#interlude'));
 const scenesOn = () => profile.cutscenes && motion();
@@ -142,9 +140,10 @@ function previewNext() {
 }
 
 prefersStill.addEventListener('change', () => {
-  frameMeter.enable((profile.frameMeter || inspectFrames) && motion());
+  frameMeter.enable(profile.frameMeter === true && motion());
   surge.refresh();
   scoreView.reset();
+  stopPulses();
   reflectPreferences(panel,profile,prefersStill.matches);
   if (!motion()) {
     if (modal!=='about') battle.cancel();
@@ -169,11 +168,12 @@ function applySettings() {
   }
   surge.refresh();
   scoreView.reset();
+  stopPulses();
   document.body.classList.toggle('still', !profile.motion || profile.focus);
   document.body.classList.toggle('focus-mode', profile.focus);
   document.body.classList.toggle('contrast', profile.contrast);
   document.body.dataset.size = profile.textSize;
-  frameMeter.enable((profile.frameMeter || inspectFrames) && motion());
+  frameMeter.enable(profile.frameMeter === true && motion());
   backdrop.refresh();
   if (profile.hero && player.hero.id===profile.hero) player.prepare();
   $('#focus-mode').setAttribute('aria-pressed',String(profile.focus));
@@ -218,6 +218,7 @@ function show(view, title, content, wide = false) {
   if (!match && run && run.start !== null && run.end === null) pauseAt ??= performance.now();
   surge.reset();
   scoreView.reset();
+  stopPulses();
   runes.clear();
   modal = view;
   panel.className = view + (wide ? ' wide' : '');
@@ -282,18 +283,18 @@ function normalHint() {
   else if (run.start === null) {
     const first = run.text.split(' ')[0];
     const prompt = touch ? 'Tap to type' : first.length<=12 ? 'Type “'+first+'”' : 'Start typing';
-    hint(prompt + ' · ' + (stageArt.goal.startsWith('Type ') ? stageArt.name+'  +500 pts' : stageArt.goal));
+    hint(prompt);
   }
   else if (match?.mine) hint('Waiting for the party', 'clock');
   else if (match && touch && document.activeElement !== input) hint('Tap to type');
   else if (match) hint(match.mode === 'coop' ? 'Section ' + (match.index + 1) + ' of ' + match.players.length : 'Race to the finish', 'flag-banner');
-  else if (runes.chain?.overdrive) hint('Overdrive · Double key points', 'lightning-fill');
-  else if (run.streak < 5 && run.errors) hint('Build your streak again · 5 clean keys for 1.5×','fire-fill');
-  else if (run.streak < 10 && !runes.chain.next) hint('Type all 3 rune words cleanly for Overdrive','sparkle-duotone');
+  else if (runes.chain?.overdrive) hint('Double key points', 'lightning-fill');
+  else if (run.streak < 5 && run.errors) hint('5 clean keys for 1.5×','fire-fill');
+  else if (run.streak < 10 && !runes.chain.next) hint('3 clean runes for Overdrive','sparkle-duotone');
   else if (stageArt.earned && runes.chain.next===runes.chain.earned) {
-    hint(runes.chain.earned + ' / ' + runes.chain.targets.length + ' rune words · Collect all for Overdrive','sparkle-duotone');
-  } else if (stageArt.earned) hint(stageArt.name + ' · +500 pts','check-circle');
-  else hint(stageArt.goal + ' · +500 pts','target');
+    hint(runes.chain.earned + ' / ' + runes.chain.targets.length + ' runes for Overdrive','sparkle-duotone');
+  } else if (stageArt.earned) hint(stageArt.name + ' complete','check-circle');
+  else hint(stageArt.goal,'target');
 }
 function correctHint(duel) {
   const target = run.text[run.correct];
@@ -438,7 +439,12 @@ function setHero(hero) {
   reflectStreak(run.streak);
 }
 
-let pulseCharge;
+let pulseCharge, pulseAnimation, pulseStreak;
+function stopPulses() {
+  pulseCharge?.cancel();
+  pulseAnimation?.cancel();
+  pulseStreak?.cancel();
+}
 function showCharge({count,cap,special}, now=performance.now()) {
   update($('#charge'),count + ' / ' + cap);
   const bar = $('#power');
@@ -450,13 +456,42 @@ function showCharge({count,cap,special}, now=performance.now()) {
     pulseCharge.startTime=now;
   }
 }
+const streakStat=$('#streak-stat');
+const combo=$('#combo');
+const streakValue=$('#streak');
+const game=$('#game');
 function reflectStreak(streak) {
-  const tier = streakTier(streak);
-  const game = $('#game');
-  if (game.dataset.tier === String(tier)) return;
-  game.dataset.tier = tier;
+  const tier=streakTier(streak);
+  combo.style.setProperty('--chain',streakProgress(streak));
+  if (game.dataset.tier===String(tier)) return;
+  game.dataset.tier=tier;
   game.style.setProperty('--intensity',tier/5);
-  for (const [i,diamond] of [...$('#combo').children].entries()) diamond.classList.toggle('lit',i<tier);
+  for (let i=0;i<combo.children.length;i++) combo.children[i].classList.toggle('lit',i<tier);
+  const next=tiers[tier+1];
+  streakStat.title=next ? next[1]+'× at '+next[0]+' correct keys' : 'Maximum multiplier · 5×';
+}
+
+// Match the progress-ring decay to the player's last interval. A stronger
+// beat receives a longer release, but fast typing never accumulates rings.
+function strikePulse(now,beat,accent,heavy) {
+  if (!motion()) return;
+  const size=heavy ? 4.5 : accent ? 3.1 : 2.2;
+  const duration=heavy ? 340 : Math.max(110,Math.min(280,beat.interval*1.18));
+  pulseAnimation?.cancel();
+  pulseAnimation=$('#flare').animate([
+    {transform:'scale(.35)',opacity:1},
+    {transform:'scale('+size+')',opacity:0},
+  ],{duration,easing:'cubic-bezier(.22,.68,.34,1)'});
+  pulseAnimation.startTime=now;
+  if (heavy || accent) {
+    pulseStreak?.cancel();
+    pulseStreak=streakValue.animate([
+      {transform:'scale(1)',color:'var(--tint)'},
+      {transform:'scale('+(heavy ? 1.23 : 1.08)+')',color:'var(--tint)',offset:.25},
+      {transform:'none'},
+    ],{duration:heavy ? 285 : duration,easing:'ease-out'});
+    pulseStreak.startTime=now;
+  }
 }
 
 const wave = [...document.querySelectorAll('#flow i')];
@@ -495,7 +530,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   resultsScreen = null;
   backdrop.reset();
   surge.reset();
-  pulseCharge?.cancel();
+  stopPulses();
   if (!match && !quest) {
     profile.level = level;
     saveProfile(profile);
@@ -631,8 +666,7 @@ function backspace() {
     el.classList.remove('typed','fixed');
     el.classList.add('current');
     $('#count').setAttribute('aria-valuenow',run.correct);
-    pulseAnimation?.cancel();
-    pulseCharge?.cancel();
+    stopPulses();
     surge.reset();
     runes.rewind(run.correct);
     battle.rewind(run,match);
@@ -698,11 +732,12 @@ function press(key) {
     const box = page.boxes[index];
     surge.hit({now, hero:player.hero.id, streak:run.streak, ignition:!!award?.ignition,
       x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
+      headroom:box.h*(box.y-page.scroll<box.h*.5 ? .54 : .27),
       final:run.end!==null, special:special || artHit, overdrive, rhythm:beat, space:result==='space', intensity:profile.intensity});
   }
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
-  playSound(result);
+  playSound(result,run.streak,beat);
   const duel = battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now);
   if (duel?.take && !duel.bossSpecial) playSound('slash');
   if (duel?.reversal) playSound('arrival');
@@ -711,6 +746,7 @@ function press(key) {
   showCharge(charge,now);
   reflectStreak(run.streak);
   if (result === 'miss') {
+    stopPulses();
     if (!index) revealCaret();
     runes.clear();
     el.classList.add('wrong');
@@ -718,12 +754,8 @@ function press(key) {
     if (duel?.bossSpecial && motion()) playSound('break');
     if (motion()) el.animate([{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], 135);
   } else {
-    if (motion()) {
-      const pulse = $('#flare');
-      pulseAnimation?.cancel();
-      pulseAnimation = pulse.animate([{transform:'scale(.3)',opacity:1},{transform:'scale(' + (milestone ? 4.5 : 2.2) + ')',opacity:0}],340);
-      pulseAnimation.startTime=now;
-    }
+    strikePulse(now,beat,result==='space' || (beat.beat>=flowAt && beat.beat%4===0),
+      milestone || special || artHit || award?.promoted);
     const fixed = run.misses.has(index);
     if (fixed) delete $('#flow').dataset.repair;
     el.classList.remove('current','wrong');
@@ -738,7 +770,6 @@ function press(key) {
     if ((special || artHit || milestone) && run.end === null) {
       if (special || artHit) playSound(player.hero.id);
       else playSound('streak');
-      if (motion()) $('#streak').animate([{transform:'scale(1.42)',color:'var(--tint)'},{transform:'none'}], 320);
     }
     normalHint();
   }
@@ -929,7 +960,7 @@ function statistics() {
     '<p class="footnote">Saved in this browser. Co-op runs count toward XP and recent runs.</p>');
 }
 function settings() {
-  show('settings','Settings',preferences(inspectFrames ? {...profile,frameMeter:true} : profile,icon));
+  show('settings','Settings',preferences(profile,icon));
   reflectPreferences(panel,profile,prefersStill.matches);
   panel.querySelector('[name=textSize]:checked').focus({preventScroll:true});
 }
@@ -1189,7 +1220,6 @@ panel.addEventListener('change', event => {
   if (match?.host && event.target.id === 'partyLevel') return match.configure({level:Number(event.target.value)});
   const pref = event.target.dataset.setting;
   if (!pref) return;
-  if (pref==='frameMeter') inspectFrames=false;
   profile[pref] = event.target.type==='radio' ? event.target.value : event.target.checked;
   applySettings();
   reflectPreferences(panel,profile,prefersStill.matches);

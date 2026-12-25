@@ -2,11 +2,10 @@
    The two rails, minute diamond and star come from the library's compass.
    Keep the 40-unit corners intact when the content or viewport grows. */
 :root {
-  --cloth:url(assets/weave.svg?v=onyx-2);
-  --leather:var(--cloth),var(--black-fade);
-  --inlay:var(--cloth),linear-gradient(var(--raised),var(--panel) 68%,var(--ink));
+  --leather:var(--black-fade);
+  --inlay:linear-gradient(var(--surface),var(--panel));
   --well:linear-gradient(160deg,var(--panel),var(--wall) 83%);
-  --rim:inset 0 0 0 2px var(--ink),inset 0 0 0 3px #e6bb692b;
+  --rim:inset 0 1px 0 #ffffff08;
   --foil:linear-gradient(var(--bright),var(--gold) 54%,#c5995a);
   --rule:linear-gradient(90deg,transparent,#ba985ecc,transparent);
   --frame:url(assets/binding.svg?v=onyx-2) 40;
@@ -29,36 +28,29 @@ kbd,#panel .hero-choice kbd {
   background:url(assets/northstar.svg) center/contain no-repeat;
 }
 #boot span {color:var(--muted)}
+/* Keep the playfield's foreground sparks behind the navigation. */
 header {
-  background:var(--cloth),linear-gradient(var(--surface),var(--ink) 58%,var(--wall));
-  box-shadow:0 1px 0 var(--bronze),0 4px 16px #0000008a;
-}
-header:after {
-  content:"";position:absolute;inset:auto 0 0;height:1px;
-  background:var(--rule);pointer-events:none;
+  z-index:6;background:linear-gradient(#111,var(--wall));
+  box-shadow:0 1px 0 #ffffff20,0 3px 12px #0000005c;
 }
 .brand {text-shadow:0 2px 2px #000000}
 .brand span {padding-top:.1em}
 .brand img {filter:drop-shadow(0 1px 2px #000000)}
 nav button {color:var(--label)}
-nav .active {background:linear-gradient(0deg,#d8a55116,transparent 76%)}
-nav .active:after {height:2px;background:var(--rule);box-shadow:none}
-nav .active:before {
-  content:"";position:absolute;width:7px;height:7px;bottom:1px;z-index:1;
-  transform:rotate(45deg);background:var(--gold);border:1px solid #4b3318;
-}
+nav .active {background:none}
+nav .active:after {height:2px;background:var(--gold);box-shadow:none}
 .tools .tool,#panel .modal-head .tool,#panel .invite .tool {
   border-radius:5px;background:var(--well);border:1px solid var(--line);color:var(--label);
 }
-.tools .tool {width:36px;height:36px;min-width:36px;min-height:36px}
+.tools .tool {background:transparent;border-color:transparent;width:36px;height:36px;min-width:36px;min-height:36px}
 .tools .tool .icon,.modal-head .tool .icon {width:21px;height:21px}
 .tools .tool:hover,#panel .modal-head .tool:hover,#panel .invite .tool:hover,
 .tools #focus-mode[aria-pressed=true] {background:var(--inlay);color:var(--bright);border-color:var(--brass)}
-.tools #focus-mode {border-color:var(--line);width:auto}
+.tools #focus-mode {width:auto}
 .tools #focus-mode span {padding-right:1px}
-.tools .divider,.metrics>span+span:before {background:linear-gradient(transparent,#a48c61,transparent)}
+.tools .divider,.metrics>span+span:before {background:var(--line)}
 #xp .icon {filter:none}
-#heroes .portrait {border-radius:50%;border:1px solid var(--gold);box-shadow:0 0 0 2px var(--ink),0 0 0 3px var(--bronze)}
+#heroes .portrait {border-radius:50%;border:1px solid var(--bronze);box-shadow:none}
 @media(min-width:1141px) {
   .topbar {padding-inline:clamp(22px,3.6vw,68px)}
   nav {gap:clamp(15px,1.7vw,36px)}
@@ -71,7 +63,6 @@ nav .active:before {
   .topbar {padding-inline:4%}
   .tools {gap:4px}
   .tools .tool,.tools #focus-mode {width:38px;min-width:38px;height:40px}
-  nav .active:before {bottom:0;width:5px;height:5px}
 }
 @media(max-width:355px) {
   .topbar .brand {font-size:22px;gap:5px}
@@ -87,7 +78,7 @@ nav .active:before {
 #boss-hud {
   top:clamp(7px,2.7%,24px);padding:7px 34px 16px;--red:#e34549;
   width:min(490px,49vw);background:linear-gradient(90deg,#000000e6,#0c0c0cf7 25% 75%,#000000e6);
-  border:1px solid var(--brass);border-image:var(--frame) / 24px;
+  border:1px solid #c7ac7766;border-radius:7px;
   filter:drop-shadow(0 2px 5px #00000091);
 }
 #boss-label {color:var(--paper)}
@@ -121,10 +112,9 @@ nav .active:before {
 .bar-cap {background:var(--red);box-shadow:inset 0 0 0 2px #321821,0 0 0 2px var(--ink),0 0 0 3px var(--brass)}
 #phase-text {color:var(--bright)}
 #power,#stage-art {
-  border-radius:5px;border:1px solid var(--brass);background:var(--leather);
-  box-shadow:var(--rim),0 3px 6px #00000080;
+  border-radius:7px;border:1px solid var(--line);background:var(--well);
+  box-shadow:0 3px 8px #00000050;
 }
-#power {border-color:color-mix(in srgb,var(--tint) 60%,var(--bronze))}
 #power .power-track {height:5px;background:var(--ink);border-radius:1px;box-shadow:0 0 0 1px var(--faint)}
 #power .power-track b {box-shadow:inset 0 1px 0 #ffffff77}
 #stage-art b {color:var(--special)}
@@ -157,15 +147,20 @@ nav .active:before {
   #power,#stage-art {padding:6px 8px;min-height:50px;width:21vw}
 }
 @media(max-width:700px) {
-  #boss-hud {top:3px;width:min(97vw,428px);padding:5px 19px 10px;border-image-width:16px}
+  #boss-hud {top:3px;width:min(97vw,428px);padding:5px 19px 10px}
   #boss-hp {height:8px;margin-top:5px}
   #boss-phase {width:15px;height:15px}
   #boss-remaining {font-size:10px;letter-spacing:0}
   #boss-hud .ward-mark:after {width:3px;height:3px}
   #power,#stage-art {border-radius:3px;box-shadow:0 1px 4px var(--wall)}
+  /* Long author names need the full row below the two ability cards. */
+  #power.charged:after {
+    top:auto;bottom:100%;line-height:1.55;text-shadow:none;
+    background:var(--wall);border-radius:4px 4px 0 0;
+  }
 }
 @media(max-height:570px) and (orientation:landscape) {
-  #boss-hud {top:1px;padding:1px 18px 8px;min-width:0;width:min(74vw,360px);border-image-width:14px}
+  #boss-hud {top:1px;padding:1px 18px 8px;min-width:0;width:min(74vw,360px)}
   #boss-hp {height:7px;margin-top:1px}
   #boss-phase {width:13px;height:13px}
   #phase-text {font-size:9px}
@@ -183,32 +178,22 @@ nav .active:before {
 
 /* Typing desk. The writing surface stays unpatterned behind the words. */
 #game {
-  --frame-size:32px;
-  border-radius:7px;border:1px solid var(--bronze);background:var(--black-fade);
+  border-radius:12px;border:1px solid var(--line);background:linear-gradient(160deg,#121212,var(--wall));
   box-shadow:inset 0 0 28px #00000069,0 10px 32px #00000075;
 }
-#game:before {
-  content:"";position:absolute;inset:-1px;z-index:1;pointer-events:none;
-  border:1px solid transparent;border-image:var(--frame) / var(--frame-size);
-}
-#game:focus-within {border-color:var(--gold)}
+#game:focus-within {border-color:#605746}
 .metrics {
   position:relative;padding-block:clamp(18px,2.45vh,29px);
-  border-bottom:1px solid transparent;border-image:var(--rule) 1;
+  border-bottom:1px solid #ffffff1a;
 }
-.metrics:after {
-  content:"";position:absolute;bottom:-5px;left:50%;width:7px;height:7px;
-  transform:translateX(-50%) rotate(45deg);background:#151515;border:1px solid var(--brass);
-  box-shadow:inset 0 0 0 2px #151515,inset 0 0 0 5px var(--gold);
-}
+#game .metrics>span .icon {color:var(--muted)}
+#game:not([data-tier="0"]) #streak-stat .icon {color:var(--tint)}
 .metrics strong {font-weight:600;letter-spacing:-.015em;color:var(--paper)}
 .metrics small {color:var(--muted)}
 .metrics .icon {width:22px;height:22px}
 #battle-score #rate {border-radius:4px}
 #game[data-tier="0"] #rate {background:var(--ink);box-shadow:inset 0 0 0 1px var(--bronze)}
-#combo i {width:5px;height:5px;background:var(--faint)}
-#game #combo .lit {background:var(--tint)}
-#score-flash {border-radius:4px;background:var(--ink);color:var(--special);border-color:var(--brass)}
+#score-flash {color:var(--special)}
 #quote .word:has(.current) {color:var(--paper);background:linear-gradient(transparent 12%,#fff5de08 12% 88%,transparent 88%)}
 #quote .current {color:#fffefb;background:#f0c37424}
 #quote .current.wrong {color:#ffafad;background:#762335a6}
@@ -247,10 +232,10 @@ nav .active:before {
 #race>div:nth-child(4) .meter>div {background:var(--coral)}
 .actions {gap:14px;margin-inline:0}
 .actions .subtle,.actions #recap {
-  border:1px solid var(--faint);background:var(--inlay);box-shadow:var(--rim);
-  border-radius:5px;color:var(--label);padding:8px 16px;min-height:44px;font-weight:500;
+  border:1px solid transparent;background:transparent;box-shadow:none;
+  border-radius:5px;color:var(--muted);padding:8px 16px;min-height:44px;font-weight:500;
 }
-.actions .subtle .icon {color:var(--gold)}
+.actions .subtle .icon {color:inherit}
 .actions .subtle:hover,.actions #recap:hover {background:var(--leather);border-color:var(--gold);color:var(--bright)}
 .actions .hint {font-size:15px;line-height:1.35;color:var(--gold);text-wrap:balance}
 .actions .hint .icon {width:20px;height:20px}
@@ -270,13 +255,12 @@ nav .active:before {
   .metrics .icon {width:19px;height:19px}
 }
 @media(max-width:700px) {
-  #game {--frame-size:19px;--inset:5.5%}
+  #game {--inset:5.5%}
   .metrics {padding-block:14px 16px}
   .metrics .icon {width:15px;height:15px}
-  .metrics:after {width:5px;height:5px;bottom:-4px}
   .actions {gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
   .actions .subtle,.actions .hint,.actions #recap {width:100%;padding-inline:8px;border-radius:4px;font-size:14px}
-  .actions .hint {border:1px solid var(--bronze);background:#a47a2d0c}
+  .actions .hint {background:var(--panel);border:1px solid var(--line)}
   #race {gap:8px}
   .track {margin-bottom:21px}
 }
@@ -302,8 +286,8 @@ nav .active:before {
    to the visible dialog, even when the content scrolls underneath. */
 #panel[open]:not(.launch) {
   background:var(--leather);color:var(--paper);
-  border:1px solid var(--bronze);border-image:var(--frame) / 32px;
-  border-radius:7px;box-shadow:0 24px 90px #000000c4,inset 0 0 35px #00000088;
+  border:1px solid var(--line);
+  border-radius:12px;box-shadow:0 24px 90px #000000c4,inset 0 0 35px #00000088;
   scrollbar-color:#9b855e var(--ink);
 }
 #panel:not(.launch)::backdrop {background:#000000b8;backdrop-filter:blur(5px) saturate(.83)}
@@ -312,9 +296,7 @@ nav .active:before {
   margin-bottom:18px;padding-bottom:16px;
 }
 #panel:not(.launch) .modal-head:after {
-  content:"";position:absolute;left:0;right:0;height:12px;bottom:-3px;
-  background:url(assets/meridian.svg?v=onyx-2) center / min(62%,240px) 12px no-repeat,
-    linear-gradient(90deg,#af945980,transparent 44% 56%,#af945980) center / 100% 1px no-repeat;
+  content:"";position:absolute;inset:auto 0 0;height:1px;background:#ffffff21;
 }
 #panel:not(.launch) #panel-title {
   display:flex;align-items:center;gap:14px;color:var(--paper);letter-spacing:-.035em;
@@ -335,7 +317,7 @@ nav .active:before {
   .binding,.book-actions button,.volumes button,.leaves button) {border-radius:5px}
 #panel .primary,#panel .segments input:checked+span {
   background:var(--foil);border:1px solid var(--gold);color:#251708;
-  box-shadow:inset 0 0 0 2px #ffedc16e,inset 0 0 0 3px #76471757,0 2px 4px #00000099;
+  box-shadow:0 1px 3px #00000066;
 }
 #panel .primary {font-size:16px;min-height:46px;padding:11px 17px}
 #panel .primary:not(:disabled):hover {background:linear-gradient(#fff7d7,#ffdc95 66%,#eeb875);color:#22180d}
@@ -613,7 +595,6 @@ nav .active:before {
 #panel.heroes .hero-card-body b {font-weight:500;color:var(--special)}
 #panel.heroes:not(.launch) .modal-head .tool {top:0}
 #panel.heroes:not(.launch) .modal-head {padding-bottom:14px}
-#panel.heroes:not(.launch) .modal-head:after {background:url(assets/meridian.svg?v=onyx-2) center/240px 12px no-repeat}
 #panel.heroes:not(.launch) h2:before,#panel.heroes:not(.launch) h2:after {margin:0}
 #panel.heroes:not(.launch) .roster-tip {margin-top:14px;color:var(--muted)}
 #panel.launch .roster-tip {color:var(--paper);font-size:clamp(14px,1.2vw,18px)}
@@ -659,22 +640,19 @@ nav .active:before {
 /* Reading accessibility takes precedence over the decorative materials. */
 body.focus-mode {background:var(--wall)}
 .focus-mode #game {box-shadow:none}
-.focus-mode #game:before,.focus-mode .metrics:after {display:none}
 .contrast #panel[open]:not(.launch),.contrast #game,.contrast header,.contrast #panel .example {
   background:#000000;border:1px solid #ffffff;
 }
-.contrast #game:before {display:none}
 .contrast #panel :is(.dim,small,.guide p,.fact,.footnote),.contrast .metrics small,
 .contrast #flow,.contrast #count,.contrast #quote .word:has(.current) {color:white}
 .contrast #panel :is(.secondary,.post,.read-book,.daily-card,.choice,.setting input,
   .segments>div,.scores,.level-select input,.map-search,select) {border-color:var(--paper)}
 @media(forced-colors:active) {
-  :root {--cloth:none}
   html,body,body.focus-mode,body.focus-mode main,#game,#boss-hud,#panel[open]:not(.launch),
   #panel .pref-footer,#panel .hero-card-body,header {background:Canvas;color:CanvasText}
   #panel[open]:not(.launch),#game,#boss-hud,#boss-hp,.metrics,
   #panel .primary,#panel .segments span,.actions button {border:1px solid CanvasText}
-  #game:before,.hero-choice:after,#panel:not(.launch) .modal-head:after,#panel .setting input:before,#panel .setting input:after {display:none}
+  .hero-choice:after,#panel:not(.launch) .modal-head:after,#panel .setting input:before,#panel .setting input:after {display:none}
   #panel .setting input {appearance:auto;width:22px;height:22px}
   #panel .segments input:checked+span,#panel .choice.selected {outline:2px solid Highlight;outline-offset:-3px}
   #panel button:focus-visible,#panel .segments input:focus-visible+span {outline-color:Highlight}
@@ -711,15 +689,15 @@ body.focus-mode {background:var(--wall)}
   #level {font-size:calc(var(--label-size)*.9);height:1.6em;letter-spacing:.19em}
   #level:before,#level:after {width:5.25em}
   #byline,.metrics small,.actions button,.actions .hint,#flow,#flow b,#count,#rate,#score-flash {font-size:var(--label-size)}
-  #game {--inset:calc(var(--read)*1.5);--frame-size:var(--read)}
+  #game {--inset:calc(var(--read)*1.5)}
   .metrics {padding-block:calc(var(--unit)*.84)}
   .metrics strong {font-size:calc(var(--read)*.8)}
   .metrics .icon,.actions .hint .icon {width:calc(var(--read)*.65);height:calc(var(--read)*.65)}
   .metrics>span,#battle-score {gap:calc(var(--read)*.29)}
   .metrics>span+span:before {height:var(--read)}
   #rate {padding:.27em .4em}
-  #combo {gap:calc(var(--label-size)*.35);top:106%}
-  #combo i {width:calc(var(--label-size)*.32);height:calc(var(--label-size)*.32)}
+  #score-flash {font-size:calc(var(--label-size)*.84)}
+  #combo {--gem:calc(var(--label-size)*.29);width:62%;top:110%}
   #quote {font-size:var(--read)}
   #quote.long {font-size:calc(var(--read)*.84)}
   body[data-size=large] #quote {font-size:calc(var(--read)*1.14)}
@@ -738,7 +716,7 @@ body.focus-mode {background:var(--wall)}
   #charge,#stage-art small {font-size:.85em}
   #power.charged:after {font-size:.75em}
   #power .power-track {height:.3em}
-  #boss-hud {filter:none;box-shadow:0 2px 5px #00000091;width:calc(var(--read)*16);padding:.54em 1.75em .95em;font-size:var(--label-size);border-image-width:1.5em}
+  #boss-hud {filter:none;box-shadow:0 2px 5px #00000091;width:calc(var(--read)*16);padding:.54em 1.75em .95em;font-size:var(--label-size)}
   #boss-label {font-size:1.23em}
   #boss-hud .icon {font-size:1.1em}
   #boss-points,#boss-remaining {font-size:calc(var(--label-size)*.85)}
@@ -765,10 +743,8 @@ body.focus-mode {background:var(--wall)}
   #game {--inset:calc(var(--read)*1.74)}
   #type-area {padding-block:calc(var(--unit)*1.6)}
 }
-/* Keep the fixed brass frame out of the frequently invalidated text
-   surface. Allow one- and two-line passages to center naturally. */
+/* Limit text invalidation to the reading area on large displays. */
 @media (min-width:3000px) and (min-height:1800px) {
-  #game:before {will-change:transform}
   #type-area,#quote {contain:content}
 }
 

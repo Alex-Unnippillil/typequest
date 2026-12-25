@@ -10,6 +10,16 @@ export function streakTier(streak) {
   return 0;
 }
 
+// Five equal links, even though each successive goal takes a different
+// number of keys. Derive the fill from the current run, including rewinds.
+export function streakProgress(streak) {
+  const tier=streakTier(streak);
+  const next=tiers[tier+1];
+  if (!next) return 1;
+  const start=tiers[tier][0];
+  return (tier+(Math.max(start,streak)-start)/(next[0]-start))/(tiers.length-1);
+}
+
 // One ledger per local passage. Input, not rendering or network messages,
 // owns awards. A simultaneous rune and charge are one special attack.
 export class BattleScore {

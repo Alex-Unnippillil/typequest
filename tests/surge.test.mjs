@@ -91,6 +91,29 @@ test('each hero opens with a distinct rising stroke and sparks on both edges', t
   assert.equal(paths.size,3);
 });
 
+test('wrapped lines keep the same stroke count and trail behind the caret',t=>{
+  const trace=[];
+  const {fx,frame}=setup(t,trace);
+  function glints(hero,headroom) {
+    fx.reset();
+    fx.hit({hero,x:1500,y:1000,overdrive:true,special:true,headroom,intensity:'soft'});
+    trace.length=0; // Exclude palette setup on each hero swap.
+    frame(160);
+    return {
+      count:trace.filter(([key])=>key==='fill'||key==='fillRect').length,
+      centers:trace.filter(([key])=>key==='drawImage').map(([,image,x,y,w,h])=>[x+w/2,y+h/2]),
+    };
+  }
+  for (const hero of heroes) {
+    const open=glints(hero.id,80);
+    const tight=glints(hero.id,12);
+    assert.ok(tight.centers.length>0);
+    assert.equal(tight.count,open.count);
+    // Launch is 6 scaled pixels above the letter. The viewport unit caps at 1.6.
+    assert.ok(tight.centers.every(([x,y])=>x<=1500 && y>=1000-6*1.6-12 && y<1000));
+  }
+});
+
 test('spaces and regular fourth beats get an accent, soft mode clears both margins', t => {
   const trace = [];
   const {fx,frame} = setup(t,trace);

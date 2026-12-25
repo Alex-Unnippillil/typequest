@@ -12,13 +12,13 @@
   <link rel="stylesheet" href="./style.css?v=velocity-1">
   <link rel="stylesheet" href="./battle.css?v=velocity-1">
   <link rel="stylesheet" href="./cinema.css?v=velocity-1">
-  <link rel="stylesheet" href="./heroes.css?v=velocity-1">
+  <link rel="stylesheet" href="./heroes.css?v=chains-1">
   <link rel="stylesheet" href="./runes.css?v=duels-2">
   <link rel="stylesheet" href="./interface.css?v=duels-2">
-  <link rel="stylesheet" href="./score.css?v=duels-2">
+  <link rel="stylesheet" href="./score.css?v=chains-1">
   <link rel="stylesheet" href="./library-view.css?v=duels-2">
   <link rel="stylesheet" href="./opening.css?v=duels-2">
-  <link rel="stylesheet" href="./atlas.css?v=velocity-1">
+  <link rel="stylesheet" href="./atlas.css?v=chains-1">
   <link rel="stylesheet" href="./duel.css?v=duels-2">
   <!-- Share one version of each revised module across the animation and input graphs. -->
   <script type="importmap">
@@ -29,7 +29,7 @@
         "./backdrop.js": "./backdrop.js?v=velocity-1",
         "./boss-guardians.js": "./boss-guardians.js?v=velocity-1",
         "./combat.js": "./combat.js?v=facets-1",
-        "./controls.js": "./controls.js?v=velocity-1",
+        "./controls.js": "./controls.js?v=chains-1",
         "./encounters.js": "./encounters.js?v=velocity-1",
         "./engine.js": "./engine.js?v=duels-2",
         "./flourish.js": "./flourish.js?v=velocity-1",
@@ -50,17 +50,19 @@
         "./runes.js": "./runes.js?v=duels-2",
         "./scenery.js": "./scenery.js?v=velocity-1",
         "./score-view.js": "./score-view.js?v=duels-2",
+        "./score.js": "./score.js?v=chains-1",
+        "./sounds.js": "./sounds.js?v=chains-1",
         "./spark-field.js": "./spark-field.js?v=velocity-1",
         "./stage-cast.js": "./stage-cast.js?v=duels-2",
         "./summon.js": "./summon.js?v=duels-2",
-        "./surge.js": "./surge.js?v=velocity-1",
+        "./surge.js": "./surge.js?v=chains-1",
         "./techniques.js": "./techniques.js?v=facets-1",
         "./ward-light.js": "./ward-light.js?v=facets-1",
         "./weather-front.js": "./weather-front.js?v=velocity-1"
       }
     }
   </script>
-  <script type="module" src="./app.js?v=velocity-1"></script>
+  <script type="module" src="./app.js?v=chains-1"></script>
 </head>
 <body>
   <div id="boot">
@@ -142,7 +144,7 @@
         <div class="metrics">
           <span title="Words per minute"><i data-i="lightning-duotone"></i><strong id="wpm">0</strong> <small>WPM</small></span>
           <span><i data-i="target-duotone"></i><strong id="accuracy">100%</strong> <small>Accuracy</small></span>
-          <span><i data-i="fire-duotone"></i><strong id="streak">0</strong> <small>Streak</small><span id="combo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
+          <span id="streak-stat"><i data-i="fire-duotone"></i><strong id="streak">0</strong> <small>Streak</small><span id="combo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span></span>
           <span><i data-i="timer-duotone"></i><strong id="time">0:00</strong> <small>Time</small></span>
           <span id="battle-score"><b id="rate">1×</b><strong id="points">0</strong><small>Score</small>
             <span aria-hidden="true" id="score-flash" hidden></span>

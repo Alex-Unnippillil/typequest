@@ -1,11 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BattleScore, tiers, streakTier } from '../score.js';
+import { BattleScore, tiers, streakTier, streakProgress } from '../score.js';
 import { loadProfile, record } from '../profile.js';
 import { Run } from '../engine.js';
 import { chargeFor, heroes } from '../heroes.js';
 import { RuneChain } from '../runes.js';
 import { quotes } from '../quotes.js';
+
+test('every clean key advances the next diamond until the multiplier caps',()=>{
+  assert.equal(streakProgress(0),0);
+  for (let n=1;n<=50;n++) assert.ok(streakProgress(n)>streakProgress(n-1));
+  for (const [i,[start]] of tiers.entries()) assert.equal(streakProgress(start),i/5);
+  assert.equal(streakProgress(1000),1);
+});
 
 test('tiers apply on the exact hit and a miss only resets the current rate',()=>{
   const score=new BattleScore();
