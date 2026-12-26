@@ -45,7 +45,7 @@ async function measure(page) {
     // callback. Multiple clears during the same display tick count only once.
     // Reading pixels or forcing presentation here would stall the GPU.
     const clear=battle.clearRect;
-    const paints=[],ticks=[];
+    const paints=[],ticks=[],dispatch=[];
     battle.clearRect=function(...args) {
       const now=document.timeline.currentTime;
       if (now!==null && now!==paints.at(-1)) paints.push(now);
@@ -62,7 +62,9 @@ async function measure(page) {
     const typing=setInterval(()=>{
       if (team && keys===6) press('ArrowLeft');
       if (team && keys===21) press('ArrowRight');
+      const before=performance.now();
       press(text[keys++]);
+      dispatch.push(performance.now()-before);
     },95);
     await new Promise(resolve=>setTimeout(resolve,4400));
     clearInterval(typing);
@@ -78,7 +80,9 @@ async function measure(page) {
         over25ms:gaps.filter(ms=>ms>25).length,
       };
     }
+    dispatch.sort((a,b)=>a-b);
     return {
+      inputP95:dispatch[Math.ceil(.95*dispatch.length)-1],
       keys, damage:text.length-Number(document.querySelector('#boss-hp').getAttribute('aria-valuenow')),
       calls:document.querySelectorAll('.partner.used').length,
       viewport:[innerWidth,innerHeight,devicePixelRatio],
@@ -109,12 +113,12 @@ async function main() {
     for(const name of selected) {
       const [width,height,dpr]=viewports[name];
       const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr});
-      const {keys,damage,viewport,raf,battle}=await measure(page);
+      const {keys,damage,viewport,raf,battle,inputP95}=await measure(page);
       assert.deepEqual(viewport,viewports[name]);
       await page.close();
       for(const [loop,m] of Object.entries({raf,battle})) {
         report.push({width,height,dpr,loop,keys,damage,frames:m.frames,
-          fps:m.fps.toFixed(2),medianMs:m.medianMs.toFixed(2),p95Ms:m.p95Ms.toFixed(2),over25ms:m.over25ms});
+          fps:m.fps.toFixed(2),medianMs:m.medianMs.toFixed(2),p95Ms:m.p95Ms.toFixed(2),over25ms:m.over25ms,inputP95ms:inputP95.toFixed(2)});
       }
       if (battle.fps<Number(options['min-fps'])) failures.push(name+' below minimum battle FPS');
       if (battle.p95Ms>Number(options['p95-ms'])) failures.push(name+' exceeds battle p95 budget');

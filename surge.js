@@ -43,17 +43,17 @@ export function createSurge(canvas, motion) {
   const bolts = new Float64Array(15);
   const taper = Float64Array.from(bolts,(_,n)=>sin(PI*n/15));
   let width=0, height=0, left=0, top=0, unit, margin, lane;
-  let pending=0, last=0, count=0, overwrite=0, slow=0;
+  let pending=0, last=0, lastTick=0, count=0, overwrite=0, slow=0;
   let tier=0, hero='', colors, light, edgeInk;
   let strike=0, wave=0, power=0, dirty=false;
   let charged=false, chargeStart=0;
   let soft=false, energy=0, flow=0;
-  let compact=false, follow=false, late=0;
+  let compact=false, follow=false, late=0, large=false;
 
   function reset() {
     if (pending) cancelAnimationFrame(pending);
     field.reset();
-    pending = count = overwrite = tier = last = power = energy = flow = 0;
+    pending = count = overwrite = tier = last = lastTick = slow = power = energy = flow = 0;
     if (dirty) clear();
     dirty = false;
     charged=false;
@@ -75,7 +75,11 @@ export function createSurge(canvas, motion) {
   function fit() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (!w || !h) return;
-    const ratio = min(window.devicePixelRatio || 1,maxPixelRatio,Math.sqrt(2_000_000/(w*h)));
+    const device=window.devicePixelRatio || 1;
+    large=w*h*device*device>3_000_000;
+    // This transparent overlay is the only surface covering the entire
+    // window. Keep the text and the actor on their own native surfaces.
+    const ratio = min(device,maxPixelRatio,Math.sqrt(1_250_000/(w*h)));
     canvas.width = Math.round(ratio*w);
     canvas.height = Math.round(ratio*h);
     left = viewport?.offsetLeft || 0;
@@ -558,16 +562,22 @@ export function createSurge(canvas, motion) {
     pending = 0;
     if (document.hidden || !motion()) return reset();
     const now = ms*.001;
-    // Skip excess frames on high-refresh displays without ever deferring
-    // the first frame after a new keystroke. Reduce spawn rate under load.
+    // Measure the browser clock before deliberately skipping a paint.
+    // Otherwise our own 30 Hz throttle can keep a recovered 60 Hz display
+    // in low detail forever.
+    const delta=now-lastTick;
+    if (lastTick && delta>0) {
+      slow=clamp(slow+(delta>.020 ? .12 : -.024));
+      late=max(0,late+(delta>.047?1:-2));
+    }
+    lastTick=now;
     const dt = now-last;
-    if (last && last>strike && dt<.006) {
+    // The first frame of a new keystroke always goes through. Additional
+    // decorative frames can run slower than the foreground combat clock.
+    const minGap=compact || soft ? .006 : slow>.6 ? .024 : large ? .015 : .011;
+    if (last && last>strike && dt<minGap) {
       pending = requestAnimationFrame(frame);
       return;
-    }
-    if (last && dt>0) {
-      slow=clamp(slow+(dt>.032?.1:-.045));
-      late=max(0,late+(dt>.047?1:-2));
     }
     last = now;
     clear();
@@ -642,7 +652,7 @@ export function createSurge(canvas, motion) {
     if (!width) fit();
     if (!width || !height) return;
     strike = now*.001;
-    if (!compact && width*height>2_500_000 && (late>=(width*height>6_000_000 ? 4 : 7) || intensity==='soft')) fitPassage(x,y);
+    if (!compact && large && (late>=(width*height>6_000_000 ? 4 : 7) || intensity==='soft')) fitPassage(x,y);
     if (follow) followCaret(x,y);
     if (soft!==(intensity==='soft')) {
       field.reset();
@@ -675,15 +685,20 @@ export function createSurge(canvas, motion) {
     }
     const px = x>=left && x<=left+width ? x-left : width*.5;
     const py = y>=top && y<=top+height ? y-top : height*.67;
-    const density = (1-slow*.54)*(width<760 ? .78 : 1)*(soft ? .48 : 1);
+    // At high cadences many more strokes are alive at once. Budget for
+    // the overlap instead of filling the ring with duplicated edge jets.
+    const overlap=clamp((160-interval)/92);
+    const density = (1-slow*.52)*(width<760 ? .78 : 1)*(soft ? .48 : 1-overlap*(large ? .57 : .43));
     const boost = burst || space || downbeat;
-    if(!local) field.hit(strike,id,colors,tier,beat,energy,boost,miss,density,charged);
+    if(!local) field.hit(strike,id,colors,tier,beat,energy,boost,miss,density*(large ? .68 : .86),charged);
     if (miss) {
       for(let i=0;i<12*density;i++) {
-        const a=(random()-.5)*2.85;
+        const a=.16+random()*1.27;
         const v=unit*(72+random()*114);
-        emit(px,py-unit*6,v*sin(a),-v*cos(a),unit*(2.6+random()*2.9),
-          .22+random()*.19,i%3,shard,unit*148,false);
+        const duration=.22+random()*.19;
+        const lift=min(v*cos(a),headroom/duration);
+        emit(px,py-unit*6,-v*sin(a),-lift,unit*(2.6+random()*2.9),
+          duration,i%3,shard,min(unit*148,lift/duration),false);
       }
     } else {
       launch(px,py-unit*6,beat,interval,boost,density,headroom);

@@ -114,6 +114,29 @@ test('wrapped lines keep the same stroke count and trail behind the caret',t=>{
   }
 });
 
+test('miss fragments stay behind the caret and inside the row gap',t=>{
+  const trace=[];
+  const {fx,frame}=setup(t,trace);
+  fx.hit({x:1500,y:1000,miss:true,intensity:'soft',headroom:12});
+  trace.length=0;
+  frame(180);
+  const glints=trace.filter(([key])=>key==='drawImage');
+  assert.ok(glints.length>0);
+  for (const [,,x,y,w,h] of glints) {
+    assert.ok(x+w/2<1500);
+    assert.ok(y+h/2>=1000-6*1.6-12 && y+h/2<1000);
+  }
+});
+
+test('intentional skips do not trap a recovered 60 Hz display at half rate', t=>{
+  const {fx,frame}=setup(t);
+  fx.hit({streak:35,x:1500,y:1000});
+  for (let i=0;i<10;i++) frame(33);
+  assert.equal(frame(16.67).length,0);
+  for (let i=0;i<22;i++) frame(16.67);
+  for (let i=0;i<4;i++) assert.ok(frame(16.67).includes('clearRect'));
+});
+
 test('spaces and regular fourth beats get an accent, soft mode clears both margins', t => {
   const trace = [];
   const {fx,frame} = setup(t,trace);
