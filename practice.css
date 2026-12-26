@@ -1,0 +1,85 @@
+.hero-tools{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:16px}
+.heroes .hero-tools .replay{margin:6px 0 0}
+#panel.practice{width:min(810px,96vw);padding:clamp(16px,3vw,32px)}
+#panel.practice .modal-head{margin-bottom:14px;padding-bottom:14px}
+#panel.practice h2{font-size:clamp(25px,4vw,37px)}
+.range-heroes,.range-board>div{display:flex;justify-content:center;gap:6px}
+.range-heroes button{
+  flex:1;min-width:0;min-height:46px;padding:4px;position:relative;border-radius:4px;
+  color:var(--label);border:1px solid #544935;background:#090909;
+  font:700 clamp(15px,2.6vw,21px)/1.1 var(--hero)
+}
+.range-heroes .portrait{
+  width:30px;height:30px;flex:none;border:1px solid var(--tint);border-radius:50%;
+  background:url(assets/heroes.webp) var(--portrait) 29%/300% auto no-repeat
+}
+.range-heroes button:is(:hover,[aria-pressed=true]){
+  color:var(--tint);border-color:var(--tint);
+  background:linear-gradient(transparent,color-mix(in srgb,var(--tint) 14%,transparent))
+}
+.range-art{
+  position:relative;height:clamp(176px,min(30svh,33vw),260px);isolation:isolate;
+  margin-top:12px;border:1px solid #8e744b;border-radius:4px;overflow:hidden;
+  background:linear-gradient(transparent 36%,#0002 50%,#000e),var(--painting),#121212
+}
+.range-art:before{
+  content:"";position:absolute;inset:0;background:linear-gradient(90deg,#08060580,#0c0a0970 62%,#0006);
+  box-shadow:inset 0 0 32px #0b0806a6
+}
+.range-art canvas{position:absolute;inset:0;width:100%;height:100%}
+.range-art output{
+  position:absolute;inset:auto 0 5% 0;display:flex;justify-content:center;align-items:center;
+  gap:10px;text-shadow:0 2px 5px #000,0 0 12px #000;color:var(--paper);
+  font:700 clamp(17px,3.4vw,26px)/1.1 var(--hero)
+}
+#panel .range-art kbd{
+  display:inline-block;color:var(--tint);border:1px solid currentColor;background:#090807;
+  font:500 clamp(14px,2.2vw,17px)/1.2 var(--mono);min-width:1.85em;text-align:center
+}
+.range-tip{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:15px;line-height:1.3;color:var(--label);margin:13px 0}
+.range-tip b{color:var(--tint);font-weight:500;white-space:nowrap}
+.range-board{display:grid;gap:6px}
+.range-board button{
+  flex:1;min-width:0;max-width:8%;height:clamp(32px,5svh,44px);
+  border:1px solid #665a49;border-radius:4px;
+  box-shadow:inset 0 -3px #05050588,0 1px 2px black;
+  background:linear-gradient(#252422,#141311);position:relative;
+  font:500 clamp(15px,2.7vw,19px)/1 var(--mono);color:var(--paper)
+}
+.range-board button.tried:after{
+  content:"";position:absolute;bottom:3px;width:5px;height:2px;background:var(--tint);border-radius:2px
+}
+.range-board button:is(:hover,:focus-visible){border-color:var(--gold)}
+.range-board button:focus-visible{outline-offset:1px}
+.range-board>div:last-child button{max-width:22%;font:500 15px Outfit,sans-serif}
+.range-board>div:last-child button:nth-child(2){max-width:38%;flex:2}
+.range-board button:is(.last,[aria-pressed=true]){
+  background:linear-gradient(#0001,#0004),var(--tint);color:#080807;border-color:var(--tint)
+}
+@media(max-width:600px){
+  .range-heroes button{flex-direction:column;gap:5px;padding-block:7px}
+  .range-tip{font-size:13px}
+  .range-board,.range-board>div{gap:4px}
+  .range-board button{font-size:15px}
+  .range-board>div:last-child button{max-width:28%;font-size:14px}
+  .range-art output{bottom:3%}
+  .heroes .hero-tools{column-gap:0}
+  .heroes .hero-tools .replay{padding-inline:8px;font-size:14px}
+}
+@media(max-width:420px){
+  #panel.practice{padding-inline:13px}
+  .range-board>div{gap:2px}
+  .range-board>div:last-child{gap:6px}
+  .range-board button{height:38px}
+}
+/* Put the seven outside punctuation keys on their own row on phones. */
+@media(max-width:440px){
+  .range-board{grid-template-columns:repeat(10,minmax(0,1fr));gap:4px 3px}
+  .range-board>div:not(:last-child){display:contents}
+  .range-board button{max-width:none;height:36px}
+  .range-board>div:first-child button:first-child,
+  .range-board>div:first-child button:nth-child(n+12),
+  .range-board>div:nth-child(2) button:nth-child(n+11),
+  .range-board>div:nth-child(3) button:last-child{order:1}
+  .range-board>div:last-child{order:2;grid-column:1/-1}
+}

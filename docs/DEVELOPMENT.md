@@ -8,6 +8,8 @@ Use Node.js 22 or later. Run `npm test` for the typing, campaign, record, server
 
 For an optional browser check, install Playwright locally with `npm install --no-save --package-lock=false playwright` and `npx playwright install chromium`. With the local server running, run `node tests/interface.browser.cjs`. This checks the map, menus, health bar and reading settings in an isolated browser profile. Set `CHROMIUM_PATH` to use a specific Chromium executable.
 
+Run `node tests/key-art.browser.cjs` to render all 285 moves in Chromium at full and reduced detail. The test fixes the travel angle, position, scale and hand so motion along the flight path cannot disguise a repeated drawing. `node tests/practice.browser.cjs` checks typing, on-screen keys, Shift, touch, reduced motion, idle rendering and resuming the original hero and passage.
+
 Run `node tests/menu-polish.browser.cjs` to interrupt menu transitions, navigate the Chronicle and swap heroes by keyboard. The test types immediately after closing menus, checks focus and streak continuity, and repeats at 320 × 568 with reduced motion.
 
 Run `node tests/team.browser.cjs` to call both allies with each hero, interrupt a call with a mistake, rewind and replay a cast, and verify damage, points and saved discoveries. The small layouts use touch and reduced motion. The tests in `tests/team.test.mjs` cover both ally orders on all 64 passages.
@@ -49,11 +51,19 @@ The host sends the `clash` flag in the lobby and synchronized start. Rune Clash 
 
 The host repeats the final roster at sync. Peers transmit aggregate animation counters and use host-confirmed results. The host retries outstanding results and guests acknowledge duplicates without counting another win. Peers calculate the standings from the same accepted snapshots. The host limits the chase and marks uncompleted seats. Clients still report their own counts and times. Use trusted invitations for friendly games. Refresh all open tabs after upgrading from an older protocol.
 
+## Per-key combat
+
+The two keyboard banks in `key-motion.js` cover printable ASCII. Index 47 is Space. Use `keyMove(heroId, character, acceptedPosition)` to select a precomputed sequence. The two hand variants share the same pose order. Each technique selects a release, guard, recovery, timing, reach and trajectory. The existing combat clock samples it between pivots. Specials, guards, ally attacks and finishers retain control of the body while subsequent keys still draw their individual weapons.
+
+`key-art.js` draws the class weapon in local coordinates with positive X pointing toward the target. Keep the art inside x −65 to 32 and y ±40 at a radius of 20. Update the matching name in `key-names.js`. Run `npm test` to check coverage of every quote, independent movement sequences, bounds and interrupted gestures.
+
+In multiplayer the passage position reproduces each accepted character without sharing raw input. For two or three accepted characters in one update spanning at most 240 ms, the rival renders supporting projectiles. Only the newest drives recoil, clashes and special feedback. Older batches never queue a backlog. No additional packets or changes to scoring are required.
+
 ## Gameplay captures
 
 Set `CAPTURE_SERIES` to an existing temporary directory when running `tests/series.browser.cjs` to save full-size desktop and phone WebPs during attacks, at match point and on the scorecard. The gallery uses the desktop frames for Vanguard round 1, Arcanist round 1, Ranger round 3 and the first Rune Clash scorecard.
 
-Run `node tests/gallery.browser.cjs` against the local server. Use `node tests/gallery.browser.cjs map settings` to refresh just the two menu screenshots. These capture the dialog bounds after the entrance animation. Chromium writes WebP screenshots directly to `docs/gameplay/`. The game loads none of these images during play.
+Run `node tests/gallery.browser.cjs` against the local server. Use `node tests/gallery.browser.cjs map settings` to refresh just the two menu screenshots. Use `node tests/gallery.browser.cjs practice` to capture the Ranger’s Forest Cyclone release in Attack practice. These capture the dialog bounds after the entrance animation. Chromium writes WebP screenshots directly to `docs/gameplay/`. The game loads none of these images during play.
 
 For the duel shot, set `CAPTURE_VERSUS` to an existing temporary directory when running the Versus browser test. Review `vs-arena.webp`, `clash-intro.webp`, `clash-arena.webp` and `clash-results.webp`. Copy the approved captures to `docs/gameplay/` as `versus.webp`, `faceoff.webp`, `clash.webp` and `clash-results.webp` respectively. Keep the lobby capture private because it contains a test invite.
 
@@ -105,6 +115,8 @@ For comparisons, repeat each run three times on the same machine with the same b
 | `guardian-motion.js`, `guardian-stage.js`, `guardian-fx.js` | Per-encounter choreography, projectile contacts and a bounded particle pool |
 | `arena.js`, `frames.js`, `preload.js` | Sprite and island placement, shield rings and decoded scene cache |
 | `heroes.js`, `heroes.css`, `player.js` | Selection, ability charge, battlefield placement and pose timing |
+| `key-motion.js`, `key-names.js`, `practice.js` | Attack choreography, names and the practice range |
+| `key-art.js`, `key-blades.js`, `key-arcana.js`, `key-arrows.js` | Per-character weapon effects shared by the arena, rival and practice target |
 | `poses.js`, `combat.js`, `flourish.js` | Hero drawings, foot pivots, weapon tips, interrupted attacks and follow-through |
 | `ward-light.js` | Timed arcs on the current ring and hero-specific facets at contact |
 | `summon.js`, `spell-trails.js` | Eight-frame companions, spell ribbons and impacts |

@@ -435,16 +435,22 @@ export function weaponEffects(c,hero,rig,state,contacts,now,full=true) {
     if (contact.start===-Infinity || age>=contact.duration) continue;
     const {energy,flow,special,miss,reverse,variant,hot} = contact;
     const weight=.85+.13*energy+.1*flow+(special ? .16 : 0)+(hot ? .12 : 0);
-    const t=age/contact.duration;
+    const progress=age/contact.duration;
+    const t=contact.recall ? 1-progress : progress;
     c.save();
-    c.globalAlpha=clamp((1-t)*1.5)*(.74+flow*.16);
+    if (contact.technique) {
+      c.translate(.24,-.56);
+      c.rotate(contact.technique.angle);
+      c.translate(-.24,.56);
+    }
+    c.globalAlpha=clamp((1-progress)*1.5)*(.74+flow*.16);
     if (miss) block(c,t);
     else if (hero.id==='vanguard') edge(c,hero,t,reverse,weight,variant);
     else if (hero.id==='arcanist') vortex(c,hero,t,reverse,weight,variant);
     else volley(c,hero,t,reverse,weight,variant);
     c.restore();
 
-    if (full) footfall(c,hero.id,t,miss ? '#ff856f' : hero.color,variant);
+    if (full && !contact.recall) footfall(c,hero.id,t,miss ? '#ff856f' : hero.color,variant);
   }
   c.restore();
 }

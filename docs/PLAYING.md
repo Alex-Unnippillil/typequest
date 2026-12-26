@@ -22,6 +22,14 @@ Skills fire automatically and the last key always triggers a finishing move. You
 
 Each hero has twelve additional combat poses for rising strikes, aerial attacks, blocks and recoveries. With **Full** particles on, five clean keys call a companion. The Vanguard summons a phoenix, the Arcanist calls a celestial dragon and the Ranger releases a jade wolf. They can return every twenty clean keys, on a Stage Art or when Overdrive starts. A miss dismisses the companion. These animations leave scores and match timing unchanged.
 
+### Attack practice
+
+Choose **Heroes → Attack practice** in solo play. Try lowercase and uppercase letters, digits, symbols and Space. Each of the three heroes has 95 named moves. Tap **Shift** to switch the on-screen keyboard to capitals and symbols. A small mark under a key shows that you tried it with this hero. The counter lasts until you leave practice.
+
+Switch portraits to compare weapons, then use **Replay** to fire again. Reduced motion shows the attack as a still. Press **Esc** to return to Heroes and **Esc** again to resume. Your equipped hero, score and streak stay the same.
+
+In solo battles, the typed character picks the move. In multiplayer, the character printed in the passage picks the move so both sides see the same weapon even when they use different capitalization. Mistakes trigger a block. Backspace recalls the trail without casting an extra attack. The normal rules for HP, runes, charge and points still apply.
+
 ### Team attacks
 
 During any solo passage, land five clean keys to reveal two ally portraits below the text. Your hero stays equipped. Press **←** or **→** to choose the portrait on that side, or tap it. Then type the next three passage characters cleanly. Spaces count, and you can take your time. Choosing an ally adds no keystrokes to your run. The clock keeps running.

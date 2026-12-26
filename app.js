@@ -1,3 +1,5 @@
+import { practiceRange } from './practice.js';
+import { keyMove } from './key-motion.js';
 import { quotes } from './quotes.js';
 import { Run, timeString } from './engine.js';
 import { loadProfile, saveProfile, record, dailyQuest, resumeCampaign } from './profile.js';
@@ -227,7 +229,7 @@ function focusGame() {
   if (touch) $('#game').scrollIntoView({ block: 'center' });
 }
 const panelSeals = {
-  levels:'map-trifold', stats:'chart-line-up', multi:'users', lobby:'users-three',
+  practice:'sword-duotone', levels:'map-trifold', stats:'chart-line-up', multi:'users', lobby:'users-three',
   settings:'gear-six', results:'trophy', recap:'trophy', about:'scroll', chronicle:'book-open',
   leaderboard:'trophy', publish:'medal', invitePrompt:'link-simple', joining:'broadcast',
   error:'info', confirm:'info', offline:'globe',
@@ -465,7 +467,8 @@ function heroMenu() {
     '<div class="roster">' + cards + '</div><p class="roster-tip">' +
     (launch ? 'Recover 64 lost pages, one passage at a time.' :
       'Your streak carries over. After 5 clean keys, press ← or → to call an ally.') + '</p>' +
-    (replay ? '<button data-action="replay-opening" class="replay">'+icon('arrow-clockwise')+' Replay opening</button>' : ''));
+    (launch ? '' : '<div class="hero-tools"><button data-action="practice" class="replay">'+icon('sword-duotone')+' Attack practice</button>' +
+      (replay ? '<button data-action="replay-opening" class="replay">'+icon('arrow-clockwise')+' Replay opening</button>' : '')+'</div>'));
   if (launch) {
     panel.insertAdjacentHTML('afterbegin','<canvas class="library-lights" aria-hidden="true"></canvas>' +
       '<div class="masthead"><span>TypeQuest</span></div>');
@@ -795,6 +798,7 @@ function backspace() {
       paintRace(false);
     }
   }
+  player.recall(performance.now());
   normalHint();
   revealCaret();
   update($('#feedback'),(action==='clear' ? 'Mistake cleared. ' : 'Deleted. ')+
@@ -852,9 +856,13 @@ function press(key) {
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result,run.streak,beat);
+  // A shared passage is the animation score in multiplayer. Reconstruct
+  // the same release on the other device without sending the pressed key.
+  const glyph=match && result!=='miss' ? run.text[index] : key;
+  const technique=keyMove(player.hero.id,glyph,run.correct);
   const duel = versus.active ?
-    versus.strike(run,result,special,overdrive,beat,!!artHit,!!award?.ignition,now) :
-    battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now,award?.link);
+    versus.strike(run,result,special,overdrive,beat,!!artHit,!!award?.ignition,now,technique) :
+    battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now,award?.link,technique);
   if (duel?.take && !duel.bossSpecial) playSound('slash');
   if (duel?.reversal) playSound('arrival');
   scoreView.reflect(score,award,now);
@@ -1279,6 +1287,7 @@ function leave() {
   begin(profile.level);
 }
 function closeView() {
+  if (modal==='practice') return heroMenu();
   if (['multi','invitePrompt'].includes(modal) && !profile.hero) return heroMenu();
   if (modal === 'heroes' && !profile.hero) return equip(heroes[0].id);
   if (['waiting','lobby','joining','offline','error'].includes(modal) || (modal === 'results' && match)) return leave();
@@ -1349,6 +1358,11 @@ function act(action, el) {
     case 'recap': if (previousRun && !match) show('recap',...previousRun.screen); break;
     case 'replay': if (previousRun && !match) { begin(previousRun.index); playSound('start'); } break;
     case 'heroes': if (!match) heroMenu(); break;
+    case 'practice':
+      if (match || !profile.hero) break;
+      show('practice','Attack practice','<section class="range"></section>');
+      stopRoster=practiceRange(panel,player.hero.id,heroStyle,menuPainting,level,motion,fullEffects);
+      break;
     case 'equip': if (!match) equip(el.dataset.hero); break;
     case 'focus': focusGame(); break;
     case 'partner': callAlly(Number(el.dataset.slot)); break;

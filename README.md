@@ -35,12 +35,20 @@ Pick a hero and start typing. The opening accepts your first key, so you can go 
 | **2** | Arcanist · Mage | **Starfall** every 12 correct keys, even with misses between them | A brief hold in midair, violet orbits and falling stars |
 | **3** | Ranger · Archer | **Gale Volley** after three clean words, including their trailing spaces | A second draw in midair, converging green arrows and a low landing |
 
-Select **Heroes** during solo play to change classes without losing your place. The new meter reflects what you already typed. Each hero has three regular attack motions and three special attack paths.
+Select **Heroes** during solo play to change classes without losing your place. The new meter reflects what you already typed. Each hero has **95 named attacks**. Every letter, capital, digit, punctuation mark and space has its own movement sequence and weapon effect.
 
 | Ranger · The Floating Peaks | Arcanist · The Hall of Planets |
 | --- | --- |
 | [![Gale Volley cuts through the floating mountains toward the Mountain Dragon.](docs/gameplay/volley.webp)](docs/gameplay/volley.webp) | [![The Arcanist strikes the Astral Owl as Newton’s Gravity Well Stage Art activates.](docs/gameplay/starfall.webp)](docs/gameplay/starfall.webp) |
 | The third clean word releases Gale Volley. Look for green fletching at the edge of the ward. | Gravity Well and a fully charged Starfall land on the same key. The score popup combines their rewards. |
+
+### Try all 285 attacks
+
+![Ranger fires Forest Cyclone at the practice target. A green marker on the keyboard shows which moves you have tried.](docs/gameplay/practice.webp)
+
+Open **Heroes → Attack practice** during solo play. Type **w** and **W** to compare Ranger’s Leaf Wheel and Forest Cyclone. Switch heroes to inspect the same key with a blade or spell. **Shift** changes the on-screen keys. **Replay** repeats the last move. The target holds the weapon in view after it lands.
+
+Practice pauses your run. It never changes your equipped hero or awards points. In battle, repeated letters alternate the direction of the weapon effect. Specials keep their full animation while new keys continue to launch attacks.
 
 ## Team attacks
 

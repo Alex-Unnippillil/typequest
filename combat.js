@@ -84,7 +84,7 @@ function track(steps,i,u,d) {
 }
 
 function gesture(id,move,body,t) {
-  const steps=footwork[id][move.style];
+  const steps=move.track ?? footwork[id][move.style];
   let i=0;
   // Avoid slipping one cel when subtracting fractional rAF timestamps.
   while (i+1<steps.length && steps[i+1][0]<=100*t+1e-7) i++;
@@ -175,10 +175,10 @@ export function combatMotion() {
     last = now;
     const contact = contacts[cursor];
     cursor = (cursor+1)%contacts.length;
-    // Distinct weapon contacts still fire while the body holds an earlier
-    // special. Take the step from the actual streak, never the render rate.
-    const variant = Math.max(0,(event?.streak ?? 1)-1)%3;
-    Object.assign(contact,{start:now,miss,special,reverse,energy,flow,variant,hot:!!event?.overdrive,
+    // Distinct weapon contacts still fire during an earlier special.
+    const technique=event?.technique;
+    const variant = technique?.variant ?? Math.max(0,(event?.streak ?? 1)-1)%3;
+    Object.assign(contact,{start:now,technique,recall:false,miss,special,reverse,energy,flow,variant,hot:!!event?.overdrive,
       duration:miss ? 210 : special ? 335 : 169+flow*24});
     // One airborne motion can release several bolts. A miss is an
     // immediate interrupt and the final keystroke always wins.
@@ -186,7 +186,7 @@ export function combatMotion() {
       move.final ||= final;
       return;
     }
-    if (!special && !final && !miss && !recover && (move.action==='draw' || move.action==='return') &&
+    if (!special && !final && !miss && !recover && (!technique || !move.track) && (move.action==='draw' || move.action==='return') &&
       now-move.start < move.duration*.72) return;
     if (!heavy && !brace && !event?.parry && !special && !final &&
       move.pose===(miss ? 'hurt' : 'attack') && now-move.start<65) return;
@@ -200,6 +200,7 @@ export function combatMotion() {
         action = final || event.stageArt ? 'finale' :
           event.overdrive || casts%2===0 ? 'vault' : 'launch';
       } else if (recover) action='return';
+      else if (technique) action=technique.style;
       else if (event.space || event.overdrive && event.streak%4===0) action='draw';
       else if (variant) action=variant===1 ? 'rise' : 'drive';
     }
@@ -207,13 +208,23 @@ export function combatMotion() {
       heavy ? (event.take?.span ?? furyMs) : miss ? strikeMs : special ? 457-energy*56 :
       action==='draw' || action==='return' ? 258-energy*24 :
       142+Math.min(91,(interval-70)*.56);
+    const keyed=technique && !miss && !special && !recover && !event.link;
     begin(now,miss ? 'hurt' : special ? 'special' : 'attack',
-      duration,body.dx,body.lift,final);
+      keyed ? duration*technique.tempo : duration,body.dx,body.lift,final);
+    if (keyed) move.track=technique.track;
     move.action=action;
     move.style=heavy ? 'break' : brace ? 'brace' : action;
   }
 
-  return {reset,hit,sample,contacts, entrance(now) {
+  // Undo pulls just the weapon trail back. It never queues a strike or
+  // changes the timing of a guard, a special or the next attack.
+  function recall(now) {
+    Object.assign(contacts[cursor],{start:now,recall:true,technique:null,miss:false,special:false,
+      reverse:true,energy:0,flow:0,variant:2,hot:false,duration:190});
+    cursor=(cursor+1)%contacts.length;
+  }
+
+  return {reset,hit,sample,contacts,recall, entrance(now) {
     reset();
     begin(now,'entrance',535);
   }};

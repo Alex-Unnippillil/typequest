@@ -115,7 +115,7 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
     lastShown = now;
   }
 
-  function update(run, match, result, special = false, overdrive = false, rhythm, artName = '', ignition = false, now = performance.now(), link) {
+  function update(run, match, result, special = false, overdrive = false, rhythm, artName = '', ignition = false, now = performance.now(), link, technique) {
     const next = match ? partyBattle(match, run) : battleState(run.text.length, run.correct, run.errors, run.streak);
     const before = status;
     status = next;
@@ -155,9 +155,9 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
       if (miss || duel.parry) gauge(duel.missChain,duel.take?.span);
     }
     if (result) player.hit(miss,special || !!artName || !!link,run.end!==null,rhythm,{
-      ...duel,phaseUp,space:result==='space',stageArt:!!artName,overdrive,streak:run.streak,link
+      ...duel,phaseUp,space:result==='space',stageArt:!!artName,overdrive,streak:run.streak,link,technique
     },now);
-    backdrop.hit({now,duel,
+    backdrop.hit({now,duel,technique,
       correct:!miss, streak:assist ? 0 : next.streak, phase:next.phase, space:result === 'space',
       phaseUp, assist, final, special, overdrive, ignition, rhythm, stageArt:!!artName,link,
     });

@@ -1,3 +1,4 @@
+import { drawKeyAttack } from './key-art.js';
 import { clear, halo } from './halo.js';
 import {battleClock, contactAt} from './combat.js';
 import { bossTrack } from './boss-effects.js';
@@ -328,14 +329,15 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     glow(e.texture, x, y, radius * 10, radius * 8, .85);
     const diameter = (34 + 8 * e.power + (e.miss ? 8 : 0)) * unit;
     glow(e.texture, x, y, diameter * 1.6,diameter * 1.5,.35);
-    if (!e.echo) glyph(x,y,t,e.miss,e.phase,diameter,1,e.assist ? null : e.hero);
+    if (!e.echo && !e.technique) glyph(x,y,t,e.miss,e.phase,diameter,1,e.assist ? null : e.hero);
     if (e.hero && !e.miss && !e.assist) {
       ctx.save();
       ctx.translate(x,y);
-      const angle=Math.atan2(y-y0,x-x0);
+      const angle=Math.atan2(e.endY-e.y+e.lift*(2*t-1),e.endX-e.x);
       if (e.echo && intricate && pressure<.68) echoWake(ctx,e,t,diameter,angle);
       ctx.globalAlpha = .9;
-      projectile(ctx,e.hero.id,e.hero.color,t,diameter*.55,angle);
+      if (e.technique) drawKeyAttack(ctx,e.technique,t,diameter*.55,angle,intricate && pressure<.85);
+      else projectile(ctx,e.hero.id,e.hero.color,t,diameter*.55,angle);
       ctx.restore();
     }
     if (strength >= 2) {
@@ -711,7 +713,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   // Every hero combines their weapon with this encounter's spell. A miss
   // sends the boss's own counterspell back to the player's guard.
-  function hit({ now = performance.now(), duel, correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false, link }) {
+  function hit({ now = performance.now(), duel, correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false, link, technique }) {
     if (!running()) return;
     time = clock(now);
     const miss = !correct;
@@ -740,7 +742,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const boundary=target.x-.09*target.size;
     const x = rig.originX, y = rig.originY;
     const endX = boundary + .085 * target.size * sin(rand() * Math.PI);
-    const endY = target.y + (rand()-.5)*.28*target.size;
+    const endY = target.y + (technique?.target ?? (rand()-.5)*.28)*target.size;
     const caster = assist ? null : hero;
     const color = caster?.color ?? theme.secondary;
     const texture = heroLights.get(caster?.id) ?? accent;
@@ -751,15 +753,15 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     if (special && caster) {
       effects.push({signature:true,x,y,endX,endY,phase,hero,magic:theme.magic,start:time,duration:final ? .46 : .79,
-        overdrive,variant:signatureCount++%3});
+        overdrive,variant:technique?.variant ?? signatureCount++%3});
     }
     const arc = assist ? 1 : hero?.id==='arcanist' ? 1.28 : hero?.id==='ranger' ? .33 : .72;
-    const hand=streak%2 ? 1 : -1;
-    const shot={ shot:true, hero, x, y, endX, endY, start:time, power, phase, color, texture, assist,
+    const hand=technique?.hand ?? (streak%2 ? 1 : -1);
+    const shot={ shot:true, technique, hero, x, y, endX, endY, start:time, power, phase, color, texture, assist,
       magic:theme.magic, streak, phaseUp, special:special || stageArt, overdrive, reversal:duel?.reversal, full:fullEffects(),
-      hand, turn:theme.index*.87+streak*1.97, hot:overdrive && !!caster,
-      lift:min(h * arc * (.22 + .46 * rand() + .075 * power),4*max(0,min(y,endY)-.18*h)),
-      duration:final ? .231 : .38 + .075 * rand() };
+      hand, turn:technique?.turn ?? theme.index*.87+streak*1.97, hot:overdrive && !!caster,
+      lift:min(h * ((technique?.arc ?? arc*(.22+.46*rand())) + arc*.075*power),4*max(0,min(y,endY)-.18*h)),
+      duration:final ? .231 : technique ? technique.flight/1000 : .38 + .075 * rand() };
     effects.push(shot);
     if (rival && caster && shot.full) rival.volley(shot,now);
     if (overdrive && caster) {

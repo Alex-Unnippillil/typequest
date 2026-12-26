@@ -1,3 +1,4 @@
+import { keyMove } from './key-motion.js';
 import { heroes, heroFor } from './heroes.js';
 import { createRival } from './rival.js';
 import { runeTargets } from './runes.js';
@@ -151,7 +152,8 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
   }
 
   // Score updates are coalesced and may be repeated. Animate only new input,
-  // using the strongest move in a batch, never replay a backlog on reconnect.
+  // recovering adjacent releases within one send interval. Never replay a
+  // backlog on reconnect or invent presses when switching opponents.
   function receive(row,now) {
     const next=row.player.score;
     if (!next || next===prior) return;
@@ -164,8 +166,17 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     const ignition=next.overdrives>(old?.overdrives||0);
     if (!!next.charged!==!!old?.charged) rival.charge(!!next.charged);
     if (!miss && !advanced && !special) return;
-    const interval=(next.elapsed-(old?.elapsed||0))/Math.max(1,next.correct-(old?.correct||0));
+    const delta=next.correct-(old?.correct||0);
+    const elapsed=next.elapsed-(old?.elapsed||0);
+    const interval=elapsed/Math.max(1,delta);
+    if (advanced && delta>1 && delta<=3 && elapsed<=240 && !miss) {
+      for (let k=delta-1;k>0;k--) {
+        const pos=next.correct-k;
+        rival.release(keyMove(row.player.hero,passage[pos-1],pos),now-k*Math.max(38,interval),magic);
+      }
+    }
     rival.hit(miss,special || row.finished,false,{interval,energy:Math.min(1,next.streak/15)},{
+      technique:advanced ? keyMove(row.player.hero,passage[next.correct-1],next.correct) : undefined,
       magic,previousStreak:old?.streak || 0,streak:next.streak,space:passage[next.correct-1]===' ',overdrive:!!next.charged,
       ignition,phase:Math.min(2,Math.floor(3*next.correct/passage.length))
     },now);
@@ -255,14 +266,14 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
       text(get('byline'),cue);
     }
   }
-  function strike(run,result,special,overdrive,rhythm,stageArt,ignition,now) {
+  function strike(run,result,special,overdrive,rhythm,stageArt,ignition,now,technique) {
     const final=run.end!==null, miss=result==='miss';
     const space=result==='space', streak=run.streak;
     const phase=Math.min(2,Math.floor(3*run.correct/passage.length));
     if (special || stageArt) events.specials++;
     if (ignition) events.overdrives++;
-    player.hit(miss,special || stageArt || final,false,rhythm,{space,overdrive,streak,stageArt},now);
-    backdrop.hit({now,correct:!miss,streak,phase,space,final,special,overdrive,ignition,rhythm,stageArt});
+    player.hit(miss,special || stageArt || final,false,rhythm,{space,overdrive,streak,stageArt,technique},now);
+    backdrop.hit({now,technique,correct:!miss,streak,phase,space,final,special,overdrive,ignition,rhythm,stageArt});
     const label=final ? 'Finished' : ignition ? 'Overdrive' : special ? player.hero.ability : '';
     if (label) callout(hud.firstElementChild,label,motion);
   }

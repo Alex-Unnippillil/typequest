@@ -280,6 +280,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(actor);
   else window.addEventListener('resize',resize);
   return { equip, prepare, paint, hit, entrance,
+    recall(now) { if (motion()) combat.recall(now); },
     charge(active) {
       overdrive = active;
       if (!motion()) paint(0);

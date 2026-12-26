@@ -21,6 +21,7 @@ const shots = [
   {name:'overdrive', hero:'arcanist', level:4, keys:42, wait:70},
   {name:'phone', hero:'ranger', level:12, keys:13, wait:540, phone:true, cutscenes:false},
   {name:'results', hero:'ranger', level:1, finish:true},
+  {name:'practice',hero:'ranger',level:1,menu:'#heroes',cutscenes:false},
   {name:'map',hero:'arcanist',level:2,menu:'#campaign'},
   {name:'settings',hero:'ranger',level:1,menu:'[data-action=settings]'},
 ];
@@ -29,7 +30,7 @@ async function capture(browser, shot) {
   const {name, hero, level, keys, wait, phone, finish, menu, cutscenes=true}=shot;
   const viewport = phone ? {width:430,height:932} : {width:1600,height:980};
   const page = await browser.newPage({viewport,deviceScaleFactor:phone ? 2 : 1});
-  if (shot.ally) await page.clock.install();
+  if (shot.ally || name==='practice') await page.clock.install();
   const errors = [];
   page.on('pageerror',err=>errors.push(err.message));
   await page.routeWebSocket(/.*/,socket=>socket.close());
@@ -49,6 +50,16 @@ async function capture(browser, shot) {
       await page.waitForSelector('#panel[open]');
       await page.mouse.move(0,0);
       await page.waitForTimeout(680);
+      if (name==='practice') {
+        await page.click('[data-action=practice]');
+        await page.mouse.move(0,0);
+        await page.waitForTimeout(670);
+        await page.keyboard.type('arrow');
+        await page.clock.pauseAt(new Date(await page.evaluate(()=>Date.now())+1050));
+        await page.keyboard.type('W');
+        await page.clock.fastForward(145);
+        await page.clock.fastForward(107);
+      }
     } else if (shot.ally) {
       await page.keyboard.type(text.slice(0,keys-3),{delay:90});
       await page.keyboard.press(shot.ally);
