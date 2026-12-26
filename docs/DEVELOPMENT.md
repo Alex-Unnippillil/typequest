@@ -38,11 +38,18 @@ Run `node tests/leaderboard.browser.cjs` with the same setup to check two indepe
 - `tests/versus.test.mjs` covers the [HP formula](PLAYING.md#how-a-duel-is-decided) independently of animation and transport. The Match suite uses real local sockets. The encrypted router suite replaces the external broadcast service with a test double.
 - `tests/clash.test.mjs` checks all 64 passages, ties, undo, ownership on timeout and the last winning millisecond. `tests/clash-effects.test.mjs` checks the collision and capture renderer.
 
-Protocol v5 adds a host-controlled `clash` flag to the lobby and synchronized start. Rune Clash uses the Versus transport. Each score includes only the reached checkpoints in order, as clean elapsed milliseconds or zero for a miss. The receiver checks passage positions, elapsed times, previous stamps, deletion counts and cumulative misses. Only finishers own runes when results settle. The visual layer compares snapshots to trigger each collection effect. Switching the watched seat changes only the camera.
+- Run `node tests/series.browser.cjs` with the local server to play a 2–1 Versus match and a 2–3 Rune Clash match across desktop and phone viewports. It checks the mirrored winner, all three moves, independent skipping, round receipts, rematch and reusing an invite.
+- Run `node tests/party-finish.browser.cjs` for four seats, a winner outside the selected camera, reduced motion and interruption. The match tests also exercise draws, rollover, retransmissions and invalid format combinations.
+
+Protocol v6 carries `format` (1, 3 or 5), `seriesRound` and per-seat `roundWins` separately from cumulative room wins. Only the confirmed standings award a crown. The host advances after 5.2 seconds, with a new round identifier even on a draw. A draw keeps the current level. A decisive round advances by one level modulo the campaign length. A champion ends automatic advancement. Clients present the finisher locally and can skip it without changing any match timers.
+
+The host sends the `clash` flag in the lobby and synchronized start. Rune Clash uses the Versus transport. Each score includes only the reached checkpoints in order, as clean elapsed milliseconds or zero for a miss. The receiver checks passage positions, elapsed times, previous stamps, deletion counts and cumulative misses. Only finishers own runes when results settle. The visual layer compares snapshots to trigger each collection effect. Switching the watched seat changes only the camera.
 
 The host repeats the final roster at sync. Peers transmit aggregate animation counters and use host-confirmed results. The host retries outstanding results and guests acknowledge duplicates without counting another win. Peers calculate the standings from the same accepted snapshots. The host limits the chase and marks uncompleted seats. Clients still report their own counts and times. Use trusted invitations for friendly games. Refresh all open tabs after upgrading from an older protocol.
 
 ## Gameplay captures
+
+Set `CAPTURE_SERIES` to an existing temporary directory when running `tests/series.browser.cjs` to save full-size desktop and phone WebPs during attacks, at match point and on the scorecard. The gallery uses the desktop frames for Vanguard round 1, Arcanist round 1, Ranger round 3 and the first Rune Clash scorecard.
 
 Run `node tests/gallery.browser.cjs` against the local server. Use `node tests/gallery.browser.cjs map settings` to refresh just the two menu screenshots. These capture the dialog bounds after the entrance animation. Chromium writes WebP screenshots directly to `docs/gameplay/`. The game loads none of these images during play.
 
@@ -108,6 +115,7 @@ For comparisons, repeat each run three times on the same machine with the same b
 | `quotes.js` | Campaign text, authors, dates, context and sources |
 | `versus.js`, `versus-view.js`, `versus.css` | Guard pressure, accuracy, speed, chase timer and results |
 | `faceoff.js`, `faceoff.css`, `clash-effects.js` | Synchronized introductions, projectile intersections and rune collection |
+| `duel-impact.js`, `finisher.js`, `finisher-art.js`, `series.css` | Mirrored hits, local victory choreography, weapon effects and series scorecards |
 | `rival.js`, `rival.css`, `lobby.css` | Remote hero layers, attack playback and party controls |
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
 | `server.mjs` | Static server and four-seat LAN relay |

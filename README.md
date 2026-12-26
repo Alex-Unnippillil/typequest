@@ -132,6 +132,18 @@ Select **Multiplayer → Rune Clash** to give each passage three races within th
 
 [See the score breakdown for this duel](docs/gameplay/clash-results.webp) · [Read the capture and tie rules](docs/PLAYING.md#rune-clash)
 
+### Best of 3 and Best of 5
+
+Choose a series in **Versus** or **Rune Clash**. Each round win lights a crown by your name. Take two crowns in Best of 3 or three in Best of 5 to win the match. A draw replays the same passage. With three or four players, play continues until one player reaches the target.
+
+| Vanguard · Phoenix Requiem | Arcanist · Astral Collapse | Ranger · Jade Tempest |
+|:---:|:---:|:---:|
+| [![A scarlet winged blade sweeps across Rome at sunset.](docs/gameplay/phoenix-requiem.webp)](docs/gameplay/phoenix-requiem.webp) | [![A violet star folds into orbiting rings around the rival.](docs/gameplay/astral-collapse.webp)](docs/gameplay/astral-collapse.webp) | [![A jade bow showers the opposing Arcanist with arrows.](docs/gameplay/jade-tempest.webp)](docs/gameplay/jade-tempest.webp) |
+
+The winning hero performs a signature move on both screens. Press **Enter** to go straight to your [round scorecard](docs/gameplay/round-score.webp). Your rival can watch the whole move. The next countdown starts together.
+
+[Read the series and rematch rules](docs/PLAYING.md#best-of-3-and-best-of-5)
+
 ## Host a party
 
 1. Open [TypeQuest](https://alex-unnippillil.github.io/typequest/) and select **Multiplayer**.

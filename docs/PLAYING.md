@@ -191,6 +191,17 @@ The duel starts with all 60 rune HP available. As players claim or miss words, t
 
 **Final HP** equals the usual precision award plus `round(290 × fastest finish time / your finish time)` plus 20 per held rune. For example, a clean fastest finisher with two runes earns `650 + 290 + 40 = 980 HP`. The highest total wins, with the same tiebreakers and time limit as classic Versus.
 
+### Best of 3 and Best of 5
+
+Choose a format when creating a Versus or Rune Clash room. The host can change **Format** in the lobby using the same invite. A series starts with two to four players. Starting alone gives you a practice round. Co-op stays on its own rules.
+
+- **Best of 3** takes two round wins. **Best of 5** takes three. In larger parties, players can split the wins, so a series can run longer than three or five rounds.
+- Each round starts with fresh HP. Check the crowns by each name for round wins. **Match point** means a player can win the series this round. In a tied deciding duel, the next winner takes the series.
+- A win moves the party to the next passage, wrapping from level 64 to level 1. A draw awards no crown and repeats the same passage. The host starts the next countdown automatically after 5.2 seconds.
+- **Rematch** resets the crowns and returns to the original starting passage. Room win totals carry over. Choosing **Lobby** or losing a player during an unfinished series ends that series. The remaining players can start a new one.
+
+The winner performs **Phoenix Requiem** (Vanguard), **Astral Collapse** (Arcanist) or **Jade Tempest** (Ranger) once the round is decided. The move adds no damage or points. Even if you watched another rival, the camera brings the winner into view. Tap **Skip** or press **Enter**, **Space** or **Esc** to see your scorecard early. Skipping only affects your view. Focus mode, reduced motion or disabling cutscenes also takes you straight to the result.
+
 ## Host a party
 
 1. Open [the game](https://alex-unnippillil.github.io/typequest/) and select **Multiplayer**.
@@ -200,7 +211,7 @@ The duel starts with all 60 rune HP available. As players claim or miss words, t
 5. Players can rename themselves and change heroes in the lobby. The host can start with any number of connected players, including just the host. A lobby can have open seats at the start.
 6. Rematch, go to the next level, or return to the lobby to switch modes, change settings or invite others using the same link. Use **Lobby** during play to end an unfinished round.
 
-Enable **Continuous rounds** in the lobby to move to the next boss automatically in Versus or Co-op. Once the party finishes, the host waits 3.4 seconds before synchronizing the next countdown. Skipping the scene reveals standings and keeps everyone on the same clock. The host can select **Lobby** to stop the sequence. The final stage always shows results. If the game reports a version mismatch, refresh the game on each device.
+For **Single** matches and Co-op, enable **Continuous rounds** in the lobby to move to the next passage automatically. Once the party finishes, the host waits 3.4 seconds before synchronizing the next countdown. Skipping the scene reveals standings and keeps everyone on the same clock. The host can select **Lobby** to stop the sequence. The final stage always shows results. If the game reports a version mismatch, refresh the game on each device.
 
 Guests can join while the lobby is open. A player who leaves Versus before finishing is marked as having left. If a player leaves Co-op with an unfinished section, the others return to the lobby to redistribute the passage. Removing a guest ends that connection. Anyone with the link can try to reconnect. Create a new room to replace an invite. Closing the host tab ends the party.
 
