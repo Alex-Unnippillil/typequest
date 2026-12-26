@@ -818,6 +818,7 @@ for (const {format,clash,seats,sequence} of [
     const target = Math.ceil(format/2);
     const invite = host.invite;
     const wins = Array(seats).fill(0);
+    const history = [];
     const send = host.room.send;
     // Roster sync has to restore the ongoing series even if a lobby frame is lost.
     t.mock.method(host.room,'send',(packet,to) => packet.action === 'lobby' || send(packet,to));
@@ -827,7 +828,7 @@ for (const {format,clash,seats,sequence} of [
       await allIn(party,'playing');
       const round = i+1;
       for (const [seat,m] of party.entries()) {
-        assert.deepEqual(m.series,{round,target,champion:null,startLevel});
+        assert.deepEqual(m.series,{round,target,champion:null,startLevel,history});
         assert.deepEqual(m.players.map(p=>p.roundWins),wins);
         assert.equal(m.level,level);
         assert.equal(m.nextLevel,null);
@@ -841,13 +842,19 @@ for (const {format,clash,seats,sequence} of [
       const replay = {action:'done',round:host.round,...host.snapshot};
       if (winner !== null) wins[winner]++;
       const champion = wins.indexOf(target);
+      history.push({round,level,players:structuredClone(host.players)});
       const next = champion < 0 ? (winner === null ? level : (level + 1) % quotes.length) : null;
       for (const m of party) {
         if (!m.host) m.receive(replay,'host');
         assert.deepEqual(m.players,host.players);
         assert.deepEqual(m.players.map(p=>p.roundWins),wins);
         assert.deepEqual(m.players.map(p=>p.wins),wins);
-        assert.deepEqual(m.series,{round,target,champion:party[champion]?.room.self ?? null,startLevel});
+        assert.deepEqual(m.series,{round,target,champion:party[champion]?.room.self ?? null,startLevel,history});
+        for (const [j,p] of m.series.history.at(-1).players.entries()) {
+          assert.notEqual(p,m.players[j]);
+          assert.notEqual(p.score,m.players[j].score);
+          if (clash) assert.notEqual(p.score.runes,m.players[j].score.runes);
+        }
         assert.equal(m.nextLevel,next);
         assert.equal(m.advancing,champion < 0);
       }
@@ -868,7 +875,7 @@ for (const {format,clash,seats,sequence} of [
     assert.ok(host.start());
     await allIn(party,'playing');
     for (const m of party) {
-      assert.deepEqual(m.series,{round:1,target,champion:null,startLevel});
+      assert.deepEqual(m.series,{round:1,target,champion:null,startLevel,history:[]});
       assert.deepEqual(m.players.map(p=>p.wins),wins);
       assert.ok(m.players.every(p=>p.roundWins === 0));
     }
@@ -945,11 +952,64 @@ test('a timeout awards one round, dropped results recover once, and championship
   await allIn(party,'done');
   assert.equal(finishes.length,4);
   assert.equal(guest.series.champion,'host');
+  assert.deepEqual(guest.series.history,host.series.history);
+  assert.equal(host.series.history.length,2);
+  assert.equal(host.series.history[0].players[1].score,null);
   guest.close();
   await until(() => host.players[1].left);
+  assert.equal(host.series.history[1].players[1].left,false);
   assert.equal(host.series.champion,'host');
   assert.equal(host.players[0].roundWins,2);
   assert.equal(host.state,'done');
+});
+
+test('advancing sync restores lost map receipts once, including a draw, level wrap and unfinished seat', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {host,join,finishes,problems} = await open(t,{format:3,clash:true,level:63});
+  const guest = await join('Rival','ranger');
+  const party = [host,guest];
+  const send = host.room.send;
+  t.mock.method(host.room,'send',(packet,to) => {
+    // Lose every copy of the first three result messages and one lobby
+    // frame. Include a foreign field to verify the same score filter.
+    if (packet.action === 'done' && packet.round <= 3) return true;
+    if (packet.action === 'lobby' && packet.round === 3) return true;
+    if (packet.action === 'sync' && packet.round > 1) {
+      assert.equal(packet.previousScores.length,2);
+      assert.equal(packet.history,undefined);
+      packet = structuredClone(packet);
+      packet.previousScores[0].extra = 'untrusted';
+    }
+    return send(packet,to);
+  });
+  assert.ok(host.start());
+  const history = [];
+  for (const [i,level] of [63,63,0,1].entries()) {
+    await until(() => party.every(m => m.state === 'playing' && m.series.round === i+1));
+    for (const m of party) {
+      assert.equal(m.level,level);
+      assert.deepEqual(m.series.history,history);
+    }
+    const finish = {...score(host.text.length,10000),runes:[900,2600,5200],points:7280,specials:5,
+      overdrives:1,erased:2,charge:4,charged:true};
+    host.update(finish);
+    if (i===2) {
+      guest.update({...score(2,700),errors:1,runes:[]});
+      await until(() => host.players[1].score?.correct === 2);
+      host.settle(true);
+    } else {
+      guest.update({...finish,elapsed:[10000,8000,0,12000][i]});
+    }
+    await until(() => host.state === 'done');
+    history.push({round:i+1,level,players:structuredClone(host.players)});
+    if (i<3) t.mock.timers.tick(5200);
+  }
+  await allIn(party,'done');
+  assert.deepEqual(guest.series,host.series);
+  assert.deepEqual(guest.series.history,history);
+  assert.equal(guest.series.champion,'host');
+  assert.equal(finishes.length,5); // Four host callbacks, one guest. No late replays.
+  assert.deepEqual(problems,[]);
 });
 
 test('sync rejects impossible series tallies before changing the roster', async t => {

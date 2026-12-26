@@ -45,10 +45,13 @@ async function run(browser) {
   await a.waitForSelector('.seat:nth-child(2)');
   await b.waitForSelector('.room-passage:has-text("Best of 3")');
   await a.click(action('start'));
+  const rounds=[];
   async function round(n,who,score,champion=false,skip=false) {
+    if (n===1) rounds.length=0;
     const other=who===a ? b : a;
     await both(p=>p.waitForFunction(n=>document.body.matches('.in-series.playing') &&
       document.querySelector('.series-label')?.textContent.startsWith('Round '+n+' '),n));
+    rounds.push({winner:who===a?'0':'1',author:await a.textContent('#author')});
     const hero=await who.getAttribute('#actor','data-hero');
     const line=await a.textContent('#passage');
     assert.equal(await b.textContent('#passage'),line);
@@ -81,20 +84,50 @@ async function run(browser) {
     }
     const root=champion?'#panel.results':'#round-results';
     await both(async p=>{
-      await p.waitForSelector(root+' .duel-series');
-      assert.deepEqual(await p.locator(root+' .duel-series b').allTextContents(),score.map(String));
-      assert.equal(await p.locator(root+' .duel-place').first().getAttribute('data-seat'),who===a?'0':'1');
+      await p.waitForSelector(root+(champion?' .series-report':' .duel-series'));
+      if (champion) {
+        const report=p.locator(root+' .series-report');
+        assert.equal(await report.getAttribute('data-champion'),who===a?'0':'1');
+        assert.equal(await report.locator('.champion-name').textContent(),who===a?'Jade':'Lyra');
+        assert.equal(await report.locator('.champion-score').textContent(),score.slice().sort((a,b)=>b-a).join('–'));
+        assert.match(await p.textContent('#panel-title'),who===p ? /Series victory/ : /Series defeat/);
+        assert.deepEqual(await report.locator('.map-round').evaluateAll(list=>list.map(el=>({
+          winner:el.dataset.winner,author:el.querySelector('.map-name b').textContent
+        }))),rounds);
+        assert.equal(await report.locator('.map-preview').count(),n*2);
+        assert.equal(await report.locator('.series-player em').count(),1);
+        assert.equal(await report.locator('.map-runes strong').count(),n===5 ? n*3 : 0);
+        assert.ok(await p.locator(root).evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+      } else {
+        assert.deepEqual(await p.locator(root+' .duel-series b').allTextContents(),score.map(String));
+        assert.equal(await p.locator(root+' .duel-place').first().getAttribute('data-seat'),who===a?'0':'1');
+      }
       assert.equal(await p.locator('.duel-fx').count(),0);
       assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       if (!champion) {
         assert.match(await p.textContent('#interlude .waiting>small'),/Next up/);
         assert.match(await p.textContent('#round-results .duel-place small'),/accuracy/);
       }
-      if (champion) assert.match(await p.textContent('.duel-summary'),/wins the series/);
     });
     if (n===1 || champion) {
       if (champion) await a.waitForTimeout(930);
       await Promise.all([shot(a,'round-'+n),shot(b,'round-phone-'+n)]);
+    }
+    if (champion) {
+      const stats=await both(async p=>{
+        const toggle=p.locator('.map-toggle');
+        await toggle.click();
+        await p.waitForSelector('.map-toggle:has-text("Collapse all")');
+        assert.equal(await p.locator('details.map-round[open]').count(),n);
+        const all=await p.locator('.map-player').evaluateAll(rows=>rows.map(row=>
+          [row.dataset.seat,...Array.from(row.querySelectorAll('[data-stat]'),s=>s.textContent)]));
+        assert.equal(all.length,n*2);
+        assert.ok(await p.locator(root).evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+        await toggle.click();
+        assert.equal(await p.locator('.map-round[open]').count(),0);
+        return all;
+      });
+      assert.deepEqual(stats[0],stats[1]);
     }
     console.log(hero,score.join('–'),champion?'champion':'round won');
   }

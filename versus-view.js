@@ -313,7 +313,11 @@ export function duelResult(players,length,index,icon,clash=false,series=null) {
   const me=seats[index];
   const tied=winners.length>1;
   const won=me===victor;
-  const title=series?.champion ? (won ? 'Series won!' : 'Series complete') : uncontested ? 'Opponent left' : !me.finished ? 'Time’s up' : tied && me.rank===1 ?
+  if (series?.champion) {
+    const title=won ? 'Series victory' : 'Series defeat';
+    return {board,victor,won,me,title,verdict:title,other:''};
+  }
+  const title=uncontested ? 'Opponent left' : !me.finished ? 'Time’s up' : tied && me.rank===1 ?
     'Draw!' : won ? 'You won!' : tied ? 'Draw for first' : 'Duel complete';
   const lines=order.map(row=>{
     const p=row.player;
@@ -334,13 +338,10 @@ export function duelResult(players,length,index,icon,clash=false,series=null) {
       'by '+(leader.hp-runner.hp)+' HP' : leader.errors<runner.errors ? 'on fewer mistakes' : 'on time');
   const tally=seats.map(({player})=>'<span>'+player.name+' <b>'+(series ? player.roundWins : player.wins)+'</b></span>').join('');
   const art=victor ? ' style="'+palette(heroFor(victor.player.hero))+'"' : '';
-  const margin=series && seats.length===2 ? ' '+Math.max(...seats.map(r=>r.player.roundWins))+'–'+
-    Math.min(...seats.map(r=>r.player.roundWins)) : '';
-  const banner=series?.champion ? leader.player.name+' wins the series'+margin :
-    series && tied ? 'Draw · Replay this passage' : summary;
+  const banner=series && tied ? 'Draw · Replay this passage' : summary;
   const caption=series ? 'Best of '+(2*series.target-1)+' · Round '+series.round : 'Room wins';
   const other='<div class="duel-results"><div class="duel-summary"'+art+'>'+banner+'</div>'+
-    (series?.champion ? '<div class="series-margin">Final round · '+summary+'</div>' : '')+lines+
+    lines+
     '<div class="duel-series">'+icon('trophy')+caption+' '+tally+'</div></div>';
   return {board,victor,won,title,other,me,verdict:won ? 'Round won' : tied && me.rank===1 ? 'Draw' :
     !me.finished ? 'Time’s up' : uncontested ? 'No contest' : 'Round complete'};

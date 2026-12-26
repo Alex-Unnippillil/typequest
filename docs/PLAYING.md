@@ -202,6 +202,16 @@ Choose a format when creating a Versus or Rune Clash room. The host can change *
 
 The winner performs **Phoenix Requiem** (Vanguard), **Astral Collapse** (Arcanist) or **Jade Tempest** (Ranger) once the round is decided. The move adds no damage or points. Even if you watched another rival, the camera brings the winner into view. Tap **Skip** or press **Enter**, **Space** or **Esc** to see your scorecard early. Skipping only affects your view. Focus mode, reduced motion or disabling cutscenes also takes you straight to the result.
 
+### Reading the series results
+
+**Series victory** or **Series defeat** is your result. The champion’s banner shows their name and hero. In a duel the score puts the champion first on both screens. In a larger party the banner shows the champion’s wins, and the table lists everyone by round wins. Find **You** beside your name.
+
+The table combines completed passages. Accuracy uses total correct keys divided by total attempts, and WPM uses total correct keys divided by five and by total typing minutes. A longer passage therefore counts more than a short one. Best streak is the longest unbroken run on a single map. The time column adds each player’s finish times. Rune Clash counts each shared capture for each owner.
+
+Under **Map results**, the crown marks the winner of that round. Select a map or **Expand all** to see the winning margin or tiebreak, each player’s HP breakdown, finish time, mistakes, keys undone with Backspace, specials, Overdrives and style points. In Rune Clash the three words show who captured them and when. A draw and its replay have separate entries. Unfinished attempts show **DNF** and the progress reached. They earn no XP and stay out of the series averages.
+
+The rewards line adds up your stars, XP and style points for the series. Review the maps before starting a rematch or returning to the lobby, which clears the detailed report.
+
 ## Host a party
 
 1. Open [the game](https://alex-unnippillil.github.io/typequest/) and select **Multiplayer**.

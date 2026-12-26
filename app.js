@@ -11,6 +11,7 @@ import { Match } from './matches.js';
 import { createFinisher } from './finisher.js';
 import { createFaceoff } from './faceoff.js';
 import { createVersusView, duelResult } from './versus-view.js';
+import { seriesReport, wireReport } from './series-report.js';
 import { warmStage, sceneKey } from './preload.js';
 import { warmRoute } from './journey.js';
 import { createOpening, illustrateRoster } from './opening.js';
@@ -66,6 +67,7 @@ const versus = createVersusView(player,backdrop,motion,fullEffects,focusGame,ico
 const scenery = createScenery($('#art'), backdrop);
 const battle = createBattleView(backdrop,motion,player,()=>profile.cutscenes,fullEffects,()=>profile.particles);
 let resultsScreen, quest;
+const seriesAwards = [];
 const q = () => quotes[level];
 const cinema = createInterlude($('#interlude'));
 const scenesOn = () => profile.cutscenes && motion();
@@ -281,6 +283,8 @@ function show(view, title, content, wide = false) {
     (seal ? '<span class="panel-seal" aria-hidden="true">'+icon(seal)+'</span>' : '') + title + '</h2>' +
     '<button data-action="close" class="tool" aria-label="Close">' + icon('x') + '</button></div>' + content;
   if (!panel.classList.contains('launch')) menuPainting(panel.firstElementChild,level);
+  const report=panel.querySelector('.series-report');
+  if (report) wireReport(report);
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
   const lastBattle = view==='results' && !match && !quest && level===quotes.length-1;
@@ -608,6 +612,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   pauseAt = null;
   level = i;
   resultsScreen = null;
+  if (!match?.series || match.series.round===1) seriesAwards.length=0;
   backdrop.reset();
   surge.reset();
   stopPulses();
@@ -913,11 +918,13 @@ function finish(data, players = []) {
   const mode = match?.mode || (quest ? quest.pace ? 'challenge' : 'daily' : 'solo');
   const party = players.length > 1;
   const series = match?.series;
+  const championship = !!series?.champion;
   const outcome = mode==='versus' && party ? duelResult(players,run.text.length,match.index,icon,match.clash,series) : null;
   // Never convert a partial run into XP, a personal best or an unlock.
   if (data) profile.bestFlow = Math.max(rhythm.best,profile.bestFlow);
   const result = data ? record(profile, data, level, quotes.length, mode, outcome?.won, quest?.day, runes.chain.earned, score) :
     {rating:0,xp:0,saved:true};
+  if (series) seriesAwards[series.round-1]=result;
   refresh();
   const last = level === quotes.length - 1;
   const chapter = Math.floor(level / 8);
@@ -934,9 +941,10 @@ function finish(data, players = []) {
       icon('check-circle')+'<b>' + name + (i===match.index ? ' (you)' : '') +
       (score.points!=null ? '<small>'+number(score.points)+' pts</small>' : '') + '</b>' +
       '<span>' + score.wpm + ' WPM</span><span>' + (score.elapsed/1000).toFixed(2) + 's</span></div>').join('') + '</div>');
-  const controls = match && !match.host ? '<p class="dim">Waiting for the host to choose the next round.</p>' :
-    series ? '<div class="buttons">'+button('lobby','Lobby','users','secondary')+
-      button('retry','Rematch','arrow-clockwise','primary')+'</div>' :
+  const controls = championship ? '<div class="series-actions buttons">'+button('leave','Leave room','sign-out','plain')+
+    (match.host ? button('lobby','Lobby','users','secondary')+button('retry','Rematch','arrow-clockwise','primary') :
+      '<span class="dim">Waiting for the host to choose a rematch or return to the lobby.</span>')+'</div>' :
+    match && !match.host ? '<p class="dim">Waiting for the host to choose the next round.</p>' :
     '<div class="buttons">' + button('retry',match ? 'Rematch' : 'Retry','arrow-clockwise','secondary') +
     (quest ? button('home','Campaign','map-trifold','primary') :
      button(last ? (match ? 'lobby' : 'all') : 'next',last ? match ? 'Lobby' : 'Level map' : 'Next level',last ? 'map-trifold' : 'arrow-right','primary')) + '</div>';
@@ -947,12 +955,12 @@ function finish(data, players = []) {
     (Math.abs(quest.elapsed - data.elapsed)/1000).toFixed(2) + 's ' + (data.elapsed < quest.elapsed ? 'ahead' : 'behind') + '</div>' : complete ? '<div class="seal">' + icon('shield-star-duotone') + chapterNames[chapter] + ' · ' +
     chapterStars(chapter) + ' / 24 stars</div>' : '';
   const follow = !match && !quest && !last ? '<div class="upnext">Next · ' + worldName(level+1) + ' · ' + quotes[level+1].author + '</div>' : '';
-  const actions = match ? '<div class="below">' + (match.host && !last && !series ? button('lobby','Lobby','users','plain') : '') + button('leave','Leave room','sign-out','plain') + '</div>' :
+  const actions = championship ? '' : match ? '<div class="below">' + (match.host && !last && !series ? button('lobby','Lobby','users','plain') : '') + button('leave','Leave room','sign-out','plain') + '</div>' :
     '<div class="below">' + button('map','Level map','map-trifold','plain') + button('board','Leaderboard','trophy','plain') + '</div>';
   // Keep the board optional and off the input path. Only complete solo runs qualify.
   if (!match) rememberRun(data);
   const share = !match && canRank(level, data) ? button('submit','Share ' + data.wpm + ' WPM on leaderboard','trophy','post') : '';
-  const details = outcome ? other +
+  const details = championship ? seriesReport(match,seriesAwards,icon) : outcome ? other +
     '<p class="duel-guide">Most HP wins · 650 accuracy + '+
     (match.clash ? '290 speed + 20 per captured rune' : '350 speed')+'</p>' +
     (data ? '<div class="awards">'+goldStars(result.rating)+'<b>+'+result.xp+' XP</b><b>'+number(score.total)+' style pts</b></div>'+
@@ -970,7 +978,8 @@ function finish(data, players = []) {
     '<div class="history-note"><b>' + q().author + ' · ' + q().year + '</b>' + aboutText() + '</div>' +
     (!result.saved ? '<p>Storage is unavailable. Progress lasts until you reload.</p>' : '') +
     share;
-  resultsScreen = [title,details + controls + follow + actions];
+  const heading=championship ? title+'<span class="series-mode">'+match.title+' · Best of '+match.format+'</span>' : title;
+  resultsScreen = [heading,details + controls + follow + actions];
   const more = match ? match.advancing : !quest && !last;
   const verdict = party ? (outcome?.verdict ?? 'TEAM CLEAR!') :
     complete ? 'CHAPTER CLEAR!' : data.errors ? 'VICTORY!' : 'PERFECT!';

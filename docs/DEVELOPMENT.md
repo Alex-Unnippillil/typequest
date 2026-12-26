@@ -37,11 +37,13 @@ Run `node tests/leaderboard.browser.cjs` with the same setup to check two indepe
 - Run `node tests/rival.browser.cjs` against the same server to check leftward projectile flight and impact, mirrored hero actions, coalesced specials, resets and reduced motion at two sizes.
 - `tests/versus.test.mjs` covers the [HP formula](PLAYING.md#how-a-duel-is-decided) independently of animation and transport. The Match suite uses real local sockets. The encrypted router suite replaces the external broadcast service with a test double.
 - `tests/clash.test.mjs` checks all 64 passages, ties, undo, ownership on timeout and the last winning millisecond. `tests/clash-effects.test.mjs` checks the collision and capture renderer.
-
-- Run `node tests/series.browser.cjs` with the local server to play a 2–1 Versus match and a 2–3 Rune Clash match across desktop and phone viewports. It checks the mirrored winner, all three moves, independent skipping, round receipts, rematch and reusing an invite.
+- Run `node tests/series.browser.cjs` with the local server to play a 2–1 Versus match and a 2–3 Rune Clash match across desktop and phone viewports. It checks the mirrored winner, all three moves, independent skipping, round receipts, every player’s stats across all maps, rematch and reusing an invite.
+- Run `node tests/party-recap.browser.cjs` to finish a three-map Rune Clash on four screens. It checks a guest champion, long matching nicknames, identical heroes, narrow layouts and the expanded stats for all four seats.
 - Run `node tests/party-finish.browser.cjs` for four seats, a winner outside the selected camera, reduced motion and interruption. The match tests also exercise draws, rollover, retransmissions and invalid format combinations.
 
 Protocol v6 carries `format` (1, 3 or 5), `seriesRound` and per-seat `roundWins` separately from cumulative room wins. Only the confirmed standings award a crown. The host advances after 5.2 seconds, with a new round identifier even on a draw. A draw keeps the current level. A decisive round advances by one level modulo the campaign length. A champion ends automatic advancement. Clients present the finisher locally and can skip it without changing any match timers.
+
+Each client keeps a copy of the settled roster for each round, in seat order, until the series resets. The next sync includes only the preceding round’s scores, so the guest can recover a missing result after lost retries. The receiver checks that the reconstructed verdict agrees with the authoritative win tally. Recovery cannot award another win, replay a finisher or credit XP. The report groups rounds by their number so a repeated map stays visible. The local reward summary uses actual profile awards.
 
 The host sends the `clash` flag in the lobby and synchronized start. Rune Clash uses the Versus transport. Each score includes only the reached checkpoints in order, as clean elapsed milliseconds or zero for a miss. The receiver checks passage positions, elapsed times, previous stamps, deletion counts and cumulative misses. Only finishers own runes when results settle. The visual layer compares snapshots to trigger each collection effect. Switching the watched seat changes only the camera.
 
@@ -113,6 +115,7 @@ For comparisons, repeat each run three times on the same machine with the same b
 | `finale.js` | Campaign celebration and replay |
 | `magic-early.js`, `magic-late.js` | 64 hand-coded pairs of animated spells |
 | `quotes.js` | Campaign text, authors, dates, context and sources |
+| `series-report.js`, `series-report.css` | End-of-series standings, map comparisons, tiebreaks and rune captures |
 | `versus.js`, `versus-view.js`, `versus.css` | Guard pressure, accuracy, speed, chase timer and results |
 | `faceoff.js`, `faceoff.css`, `clash-effects.js` | Synchronized introductions, projectile intersections and rune collection |
 | `duel-impact.js`, `finisher.js`, `finisher-art.js`, `series.css` | Mirrored hits, local victory choreography, weapon effects and series scorecards |

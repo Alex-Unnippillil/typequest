@@ -142,7 +142,17 @@ Choose a series in **Versus** or **Rune Clash**. Each round win lights a crown b
 
 The winning hero performs a signature move on both screens. Press **Enter** to go straight to your [round scorecard](docs/gameplay/round-score.webp). Your rival can watch the whole move. The next countdown starts together.
 
-[Read the series and rematch rules](docs/PLAYING.md#best-of-3-and-best-of-5)
+### Series results
+
+![Jade wins a best-of-three Rune Clash 2–1. Both players averaged 104 WPM. Three map rows show the winner, HP, accuracy and speed for each round.](docs/gameplay/series-result.webp)
+
+**Jade won 2–1 after losing the opener.** Both players averaged 104 WPM. Select a map to see what decided it, or choose **Expand all** to compare the whole series.
+
+![The third map shows a 167 HP win for Jade. The comparison includes accuracy, speed, typing time, streaks, attacks and the capture time for each rune.](docs/gameplay/map-result.webp)
+
+*Moonlit Gardens.* Lyra finished first at 106 WPM. Jade typed at 94 WPM with no mistakes and captured two runes, winning the deciding map by **167 HP**.
+
+[How to read the report](docs/PLAYING.md#reading-the-series-results) · [Series and rematch rules](docs/PLAYING.md#best-of-3-and-best-of-5)
 
 ## Host a party
 

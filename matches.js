@@ -55,7 +55,28 @@ const roundsWon = roster => roster.reduce((n,p) => n + p.roundWins, 0);
 function seriesFor(match, round) {
   if (!round) return null;
   const startLevel = (match.level + quotes.length - roundsWon(match.players)) % quotes.length;
-  return {round, startLevel, target:Math.ceil(match.format / 2), champion:null};
+  const history = round > 1 && match.series?.startLevel === startLevel ? match.series.history : [];
+  return {round, startLevel, target:Math.ceil(match.format / 2), champion:null, history};
+}
+
+// An advancing sync can overtake the result and all its retries. Restore
+// only that missing map, using the already validated roster and win tally.
+// This is a receipt, never a second award, finisher or XP event.
+function recoverRound(match, scores) {
+  const {round, history, startLevel} = match.series;
+  if (history.length !== round - 2 || !Array.isArray(scores) || scores.length !== match.players.length) return;
+  const previous = history.at(-1)?.players ?? [];
+  const level = (startLevel + roundsWon(previous)) % quotes.length;
+  const text = quotes[level].text;
+  const check = match.clash ? {targets:runeTargets(level,text)} : null;
+  const players = match.players.map((p,i) => ({
+    ...p, score:scores[i] === null ? null : readScore(scores[i],text.length,null,check,true),
+  }));
+  if (players.some(p => p.score === undefined)) return;
+  const {winners, victor} = standings(players,text.length,match.clash,true);
+  if (!winners.length || players.some((p,i) =>
+    p.roundWins !== (previous[i]?.roundWins ?? 0) + Number(victor?.index === i))) return;
+  history.push({round:round-1, level, players});
 }
 
 // A coalesced update can cross several words, or undo and retype one.
@@ -347,7 +368,12 @@ export class Match {
     this.pingAt = performance.now();
     // Reassert the final seats, heroes and passage before measuring delays.
     // No client should start with a stale lobby or type the wrong co-op slice.
-    if (!this.send('sync', this.lineup())) return false;
+    const lineup = this.lineup();
+    // The optional repair payload stays the size of one round, even after
+    // multiple draws. Names, heroes and tallies are already in the lineup.
+    const last = this.series?.history.at(-1);
+    if (last) lineup.previousScores = last.players.map(p => p.score);
+    if (!this.send('sync', lineup)) return false;
     this.deadline = setTimeout(() => this.reset(this.level, 'A player did not respond. Check the roster and try again.'), 10_000);
     return true;
   }
@@ -515,8 +541,11 @@ export class Match {
           if (victor.player.roundWins === this.series.target) this.series.champion = victor.player.id;
         }
       }
-      if (this.series && !this.series.champion) {
-        this.nextLevel = victor ? (this.level + 1) % quotes.length : this.level;
+      if (this.series) {
+        // Preserve seat order and post-award crowns. A subsequent departure
+        // or round reset must not alter the finished map or its rune claims.
+        this.series.history.push({round:this.series.round, level:this.level, players:structuredClone(this.players)});
+        if (!this.series.champion) this.nextLevel = victor ? (this.level + 1) % quotes.length : this.level;
       }
     }
     if (snapshot) {
@@ -580,6 +609,7 @@ export class Match {
       this.series = seriesFor(this, m.seriesRound);
       this.round = m.round;
       if (m.action === 'sync') {
+        if (this.series) recoverRound(this, m.previousScores);
         this.state = 'sync';
         if (!this.send('pong')) return;
         this.waitForStart();
