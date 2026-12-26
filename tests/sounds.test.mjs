@@ -84,3 +84,21 @@ test('rapid keys release only the preceding tap, leaving cast and skip behavior 
   playSound('key');
   assert.equal(played.at(-1).gain,undefined);
 });
+
+test('assist cues have distinct bounded envelopes and suspended devices cannot queue new taps',async t=>{
+  const {mixer,played,playSound,setSound}=await audio(t);
+  for (const cue of ['ready','call','focus','weave','linkImpact','finishImpact','empowered']) playSound(cue);
+  assert.equal(played.length,7);
+  assert.ok(played.every(s=>s.gain.value>0 && s.gain.value<=.55));
+  assert.equal(new Set(played.map(s=>[s.offset,s.gain.value,s.playbackRate.value].join('/'))).size,7);
+  mixer.state='suspended';
+  for (let i=0;i<40;i++) playSound('key',i+1);
+  assert.equal(played.length,7);
+  mixer.state='running';
+  for (let i=0;i<45;i++) playSound('linkImpact');
+  assert.equal(played.filter(s=>s.stopTime===undefined).length,24);
+  mixer.createBufferSource=()=>{throw new Error('Audio device disconnected');};
+  assert.doesNotThrow(()=>playSound('key',20));
+  setSound(false);
+  assert.ok(played.every(s=>s.stopTime===0));
+});

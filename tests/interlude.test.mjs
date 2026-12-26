@@ -152,3 +152,23 @@ test('terminal victory is skippable, opens the receipt once and cannot advance a
   render(1000);
   assert.deepEqual(log,['results','results']);
 });
+
+test('last-key follow-through is transparent, skippable and cannot duplicate a receipt',t=>{
+  const {player,scene,render,log}=theater(t,()=>log.push('paint'));
+  const finish={...scene,followThrough:880,receipt:()=>log.push('results')};
+  player.play(finish,false);
+  render(430);
+  assert.deepEqual(log,[]);
+  player.skip();
+  render(881);
+  assert.deepEqual(log,['results']);
+  player.play(finish,false);
+  render(880);
+  player.skip();
+  assert.deepEqual(log,['results','results']);
+  player.play({...scene,followThrough:650},true);
+  render(180);
+  player.skip();
+  render(4000);
+  assert.deepEqual(log,['results','results','load']);
+});

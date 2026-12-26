@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80" fill="none">
+  <defs>
+    <linearGradient id="g" x2="0" y2="1"><stop stop-color="#fff2bc"/><stop offset=".5" stop-color="#c89c53"/><stop offset="1" stop-color="#976837"/></linearGradient>
+    <path id="point" d="M31 8L36 6 40 1 44 6 49 8 40 6Z M37 7L40 4 43 7 40 10Z"/>
+  </defs>
+  <circle cx="40" cy="40" r="32" stroke="url(#g)" stroke-width="1.6"/>
+  <circle cx="40" cy="40" r="35" stroke="url(#g)" stroke-dasharray="14 2 1 2 1 2"/>
+  <g fill="url(#g)" stroke="#21160c" stroke-width=".7">
+    <use href="#point"/><use href="#point" transform="rotate(90 40 40)"/>
+    <use href="#point" transform="rotate(180 40 40)"/><use href="#point" transform="rotate(270 40 40)"/>
+  </g>
+</svg>

@@ -1,5 +1,6 @@
 import { attacks, partners, charged, used, teamBonus, chargeKeys } from './team.js';
 import { heroes, heroFor } from './heroes.js';
+import { playSound } from './sounds.js';
 import { warmPoses } from './poses.js';
 
 const portrait = hero => '<i class="portrait" aria-hidden="true" style="--portrait:'+
@@ -21,6 +22,7 @@ export function teamCollection(records,icon) {
 export function createTeamView(icon) {
   const bar=document.getElementById('team-call');
   const slots=[...bar.querySelectorAll('.partner')];
+  const steps=[...bar.querySelectorAll('.link-beats i')];
   const reader=document.getElementById('team-status');
   let choices=[], last='';
   function equip(lead) {
@@ -30,6 +32,7 @@ export function createTeamView(icon) {
       const {ally,attack}=choices[i];
       button.style.setProperty('--partner',ally.color);
       button.innerHTML='<kbd aria-hidden="true">'+(i?'→':'←')+'</kbd>'+portrait(ally)+icon('check-circle-fill');
+      button.dataset.move=attack.name;
       button.title=ally.name+' · '+attack.name+' · 3 clean keys for +'+teamBonus;
       button.setAttribute('aria-label','Call '+ally.name+' for '+attack.name);
     });
@@ -43,25 +46,31 @@ export function createTeamView(icon) {
     const link=score.links.at(-1);
     const pending=score.partner;
     const fresh=link && link.lead===choices[0].lead && run.correct-link.end<chargeKeys && run.streak && !run.wrong;
-    const phase=!solo || run.end!==null ? '' : pending ? 'chosen' : charged(run,score) ? 'ready' : fresh ? 'cast' : '';
-    const stamp=phase+'-'+score.links.length+'-'+(pending ?? link)?.attack.id;
+    const phase=!solo ? '' : pending ? 'chosen' : charged(run,score) ? 'ready' : fresh ? 'cast' : '';
+    const beat=pending ? run.correct-pending.start : fresh ? 3 : 0;
+    const stamp=phase+'-'+score.links.length+'-'+(pending ?? link)?.attack.id+'-'+beat;
     if (last!==stamp) {
+      if (phase==='ready' && bar.dataset.phase!=='ready') playSound('ready');
+      if (phase==='chosen' && beat>0 && beat>Number(bar.dataset.beat)) playSound(beat===1?'focus':'weave');
       last=stamp;
       bar.dataset.phase=phase;
+      bar.dataset.beat=beat;
+      if (pending || link) bar.style.setProperty('--ally',(pending ?? link).ally.color);
+      steps.forEach((step,i)=>step.classList.toggle('lit',i<beat));
       const active=(pending ?? link)?.attack;
       slots.forEach((button,i)=>{
         const {attack}=choices[i];
         button.hidden=!phase;
         button.disabled=phase!=='ready' || used(score,attack);
         button.classList.toggle('used',used(score,attack));
-        button.classList.toggle('called',phase==='chosen' && active===attack);
+        button.classList.toggle('called',(phase==='chosen' || phase==='cast') && active===attack);
       });
       reader.textContent=phase==='ready' ? choices.map(({ally,attack},i)=>used(score,attack) ? '' :
         (i?'Right':'Left')+' arrow calls '+ally.name+'.').join(' ') :
-        phase==='chosen' ? pending.ally.name+' joins. Type three clean keys.' :
+        phase==='chosen' ? pending.ally.name+' · '+pending.attack.name+'. '+beat+' of 3 clean keys.' :
         phase==='cast' ? link.attack.name+'! '+teamBonus+' team points.' : '';
     }
-    if (phase==='chosen') return pending.attack.name+' · '+(pending.end-run.correct)+(pending.end-run.correct===1 ? ' clean key' : ' clean keys');
+    if (phase==='chosen') return pending.attack.name+' · '+beat+'/3';
     if (phase==='cast') return link.attack.name+' +'+teamBonus;
     // Teach the shortcut briefly, then keep both buttons available
     // alongside the original rune, stage and Overdrive prompts.

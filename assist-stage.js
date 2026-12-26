@@ -1,8 +1,9 @@
-import { drawAssist } from './assist-action.js';
+import { drawAssist, drawPreparation } from './assist-action.js';
 import { drawAssistSpell } from './assist-spell.js';
 
 const duration=1.12;
 const contact=.72;
+const closing=.68;
 
 // The input ledger allows two different attacks per run. At speed a second
 // can land while the first is behind a rune portrait or a duel cut-in.
@@ -32,21 +33,21 @@ export function assistStage(container) {
     if (!current) return;
     const elapsed=Math.max(0,now-last);
     last=now;
-    visible=!hidden || cleared;
+    visible=!hidden;
     if (!visible) {
       label();
       return;
     }
     const before=current.t;
-    current.t+=elapsed/(cleared ? .68 : duration);
+    current.t+=elapsed/(cleared ? closing : duration);
     if (current.t>=1) {
       label();
-      current=queued && !cleared ? {link:queued,t:0} : undefined;
+      current=queued ? {link:queued,t:0} : undefined;
       queued=undefined;
       return;
     }
-    label(cleared ? undefined : current.link);
-    if (!cleared && before<contact && current.t>=contact) return current.link;
+    label(current.link);
+    if (before<contact && current.t>=contact) return current.link;
   }
   function paint(ctx,w,h,full) {
     if (!current || !visible) return;
@@ -54,5 +55,14 @@ export function assistStage(container) {
     drawAssistSpell(ctx,lead,ally,current.t,w,h,full);
     drawAssist(ctx,lead,ally,current.t,w,h,full);
   }
-  return {start,advance,paint,reset,get active(){return !!current;}};
+  function prepare(ctx,call,cursor,w,h,full,now) {
+    if (!call || current) return;
+    drawPreparation(ctx,call.lead,call.ally,cursor-call.start,w,h,full,now);
+  }
+  return {start,advance,paint,prepare,reset,
+    get active(){return !!current;},
+    get pose(){return visible ? current : undefined;},
+    get remaining(){return current ? closing*(1-current.t+Number(!!queued)) : 0;},
+    get lastContact(){return current ? closing*Math.max(0,contact-current.t+Number(!!queued)) : 0;}
+  };
 }

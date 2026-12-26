@@ -5,7 +5,7 @@ const key = 'typequest-v1';
 const fresh = () => ({
   level: 0, unlocked: 0, xp: 0, plays: 0, wins: 0, team: 0,
   best: {}, arcade: {}, teams: {}, history: [], sound: true, exact: false, motion: true, pacer: true,
-  autoNext: true, cutscenes: true, hero: null, particles: true,
+  autoNext: true, cutscenes: true, shake:true, dimFlashes:false, hero: null, particles: true,
   focus: false, contrast: false, frameMeter: false, textSize: 'normal', intensity: 'full', bestFlow: 0,
 });
 
@@ -13,7 +13,7 @@ export function loadProfile() {
   try {
     const data = { ...fresh(), ...JSON.parse(localStorage.getItem(key)) };
     if (!['normal','large','xl'].includes(data.textSize)) data.textSize = 'normal';
-    if (!['soft','full'].includes(data.intensity)) data.intensity = 'full';
+    if (!['soft','full','lite'].includes(data.intensity)) data.intensity = 'full';
     if (!data.teams || typeof data.teams!=='object' || Array.isArray(data.teams)) data.teams={};
     return data;
   } catch {

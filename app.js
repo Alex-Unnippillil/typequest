@@ -1,3 +1,5 @@
+import { SoloCombo, finisherNames } from './solo-combo.js';
+import { createKeySparks } from './combat-feedback.js';
 import { practiceRange } from './practice.js';
 import { keyMove } from './key-motion.js';
 import { quotes } from './quotes.js';
@@ -30,7 +32,7 @@ import { battleReport, chapterBook, createScoreView, number, stageCard } from '.
 import { storyAt } from './chronicle.js';
 import { openChronicle, chapterNames } from './library-view.js';
 import { preferences, reflectPreferences, wireSearch } from './controls.js';
-import { callPartner, chargeKeys } from './team.js';
+import { callPartner } from './team.js';
 import { createTeamView, teamCollection } from './team-view.js';
 
 const $ = selector => document.querySelector(selector);
@@ -46,7 +48,7 @@ const inputAnchor = touch ? '\u200b' : '';
 const prefersStill = matchMedia('(prefers-reduced-motion: reduce)');
 const motion = () => profile.motion && !prefersStill.matches && !profile.focus;
 const scoreView = createScoreView(motion);
-let rhythm, score, stageArt;
+let rhythm, score, stageArt, solo, finishingMove, keySparks;
 // One small snapshot per accepted position. No raw input is retained.
 const checkpoints = [];
 const pad = value => String(value).padStart(2, '0');
@@ -60,14 +62,20 @@ let level = profile.level;
 let run, letters, match, pauseAt, noticeTimer;
 let peer = !crypto.subtle;
 let selection = 'versus', format = 1, state = 'idle', modal = '';
-const fullEffects = () => profile.particles && profile.intensity!=='soft';
+const canvasParticles = () => profile.particles && profile.intensity!=='lite';
+const fullEffects = () => canvasParticles() && profile.intensity==='full' && !profile.dimFlashes;
 const player = createPlayer($('#ground'),$('#actor'),motion,fullEffects);
-const surge = createSurge($('#surge'),() => motion() && profile.particles && !panel.open);
+const surge = createSurge($('#surge'),() => motion() && canvasParticles() && !panel.open);
 const frameMeter = createFrameMeter($('#frame-meter'));
-const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects, () => profile.particles, frameMeter);
+const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects, canvasParticles, frameMeter, {
+  shake:()=>profile.shake && motion() && !panel.open,
+  dim:()=>profile.dimFlashes,
+  partner:()=>score?.partner,
+  cursor:()=>run?.correct,
+});
 const versus = createVersusView(player,backdrop,motion,fullEffects,focusGame,icon);
 const scenery = createScenery($('#art'), backdrop);
-const battle = createBattleView(backdrop,motion,player,()=>profile.cutscenes,fullEffects,()=>profile.particles);
+const battle = createBattleView(backdrop,motion,player,()=>profile.cutscenes,fullEffects,canvasParticles);
 let resultsScreen, quest;
 const seriesAwards = [];
 const q = () => quotes[level];
@@ -75,7 +83,7 @@ const cinema = createInterlude($('#interlude'));
 const scenesOn = () => profile.cutscenes && motion();
 const faceoff = createFaceoff(scenesOn);
 const finisher = createFinisher(scenesOn,fullEffects,versus);
-const runes = createRuneView(player,()=>!versus.active && scenesOn());
+const runes = createRuneView(player,()=>!versus.active && scenesOn() && !backdrop.featured && !score?.partner);
 const opening = createOpening($('#prologue'), $('#landscape'), fullEffects);
 let previousRun, transition, stopRoster, entryRevision=0;
 
@@ -133,7 +141,7 @@ function advance(saved, fromResults = false) {
     return;
   }
   cinema.play({
-    ...saved, index, hero:player.hero.id, companion:fullEffects(), chapter:chapterNames[Math.floor(index/8)], world:worldName(index),
+    ...saved, index, followThrough:motion() && !match ? backdrop.remaining : 0, hero:player.hero.id, companion:fullEffects(), chapter:chapterNames[Math.floor(index/8)], world:worldName(index),
     author:quotes[index].author, magic:encounters[index],
     party:!!match, host:!!match?.host,
     prepare: () => begin(index,null,null,saved),
@@ -162,6 +170,7 @@ function previewNext() {
 
 prefersStill.addEventListener('change', () => {
   frameMeter.enable(profile.frameMeter === true && motion());
+  keySparks?.reset();
   surge.refresh();
   scoreView.reset();
   stopPulses();
@@ -184,12 +193,15 @@ function notify(text) {
 }
 function applySettings() {
   setSound(profile.sound);
+  if (profile.intensity==='lite') keySparks ??= createKeySparks($('#key-sparks'));
+  document.body.classList.toggle('dim-flashes',profile.dimFlashes);
   if (!motion()) cancelMenuMotion();
   if (scenesOn()) runes.prepare();
   else {
     runes.clear();
     battle.cancel();
   }
+  keySparks?.reset();
   surge.refresh();
   scoreView.reset();
   stopPulses();
@@ -272,6 +284,7 @@ function show(view, title, content, wide = false) {
   dismissEntrance();
   stopRoster?.();
   if (!match && run && run.start !== null && run.end === null) pauseAt ??= performance.now();
+  keySparks?.reset();
   surge.reset();
   scoreView.reset();
   stopPulses();
@@ -319,6 +332,7 @@ function hide() {
     const elapsed = performance.now() - pauseAt;
     if (run.start !== null) run.start += elapsed;
     rhythm.resume(elapsed);
+    solo?.resume(elapsed);
     pauseAt = null;
   }
   modal = '';
@@ -345,8 +359,11 @@ function bestPace() {
 function callAlly(slot) {
   if (match || state!=='typing' || panel.open || cinema.active || opening.active ||
       !callPartner(run,score,teamView.choice(slot))) return;
-  if (motion()) teamView.warm(slot);
-  playSound('start');
+  if (motion()) {
+    teamView.warm(slot);
+    runes.clear();
+  }
+  playSound('call');
   normalHint();
   if (document.activeElement!==input) focusGame();
 }
@@ -491,6 +508,7 @@ function equip(id, instant = false) {
   profile.hero = hero.id;
   saveProfile(profile);
   backdrop.reset();
+  keySparks?.reset();
   surge.reset();
   setHero(hero);
   runes.attune();
@@ -506,7 +524,8 @@ function equip(id, instant = false) {
   }
 }
 function setHero(hero) {
-  if (score.partner?.lead!==hero) score.partner=null;
+  score.equip(hero);
+  reflectTechnique();
   teamView.equip(hero);
   player.equip(hero.id,!!profile.hero);
   document.body.style.setProperty('--tint',hero.color);
@@ -528,11 +547,18 @@ function stopPulses() {
   pulseAnimation?.cancel();
   pulseStreak?.cancel();
 }
+function reflectTechnique() {
+  const label=$('#power-state');
+  const status=solo?.armed ? 'Finisher ready' : solo?.primed ? 'Empowered' : '';
+  if (label.textContent===status) return;
+  label.hidden=!status;
+  label.textContent=status;
+}
 function showCharge({count,cap,special}, now=performance.now()) {
   update($('#charge'),count + ' / ' + cap);
   const bar = $('#power');
   bar.querySelector('.power-track b').style.transform = 'scaleX('+count/cap+')';
-  if (motion() && special) {
+  if (motion() && special && !profile.dimFlashes) {
     pulseCharge?.cancel();
     pulseCharge = bar.animate([{filter:'brightness(1.9)',transform:'scale(1.09)'},
       {filter:'none',transform:'none'}],360);
@@ -557,7 +583,7 @@ function reflectStreak(streak) {
 // Match the progress-ring decay to the player's last interval. A stronger
 // beat receives a longer release, but fast typing never accumulates rings.
 function strikePulse(now,beat,accent,heavy) {
-  if (!motion()) return;
+  if (!motion() || profile.dimFlashes) return;
   const size=heavy ? 4.5 : accent ? 3.1 : 2.2;
   const duration=heavy ? 340 : Math.max(110,Math.min(280,beat.interval*1.18));
   pulseAnimation?.cancel();
@@ -617,6 +643,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   resultsScreen = null;
   if (!match?.series || match.series.round===1) seriesAwards.length=0;
   backdrop.reset();
+  keySparks?.reset();
   surge.reset();
   stopPulses();
   if (!match && !quest) {
@@ -627,6 +654,8 @@ function begin(i, start = null, challenge = null, recap = null) {
   checkpoints.length = 0;
   rhythm = new Rhythm();
   score = new BattleScore();
+  solo = match ? null : new SoloCombo();
+  finishingMove = null;
   const section = match?.mode==='coop' && match.players.length>1;
   stageArt = new StageArt(level,run.text,section);
   scoreView.start(level,stageArt,match);
@@ -745,7 +774,7 @@ function refresh() {
   update($('#xp span'), (profile.xp + (state === 'done' ? 0 : data.correct + runes.chain.bonus)) + ' XP');
 }
 function celebrate() {
-  if (!motion()) return;
+  if (!motion() || !canvasParticles() || profile.dimFlashes) return;
   const {deep,color} = player.hero;
   const palette = [deep,color,'#fff7df',color];
   for (let i=0;i<38;i++) {
@@ -763,17 +792,16 @@ function backspace() {
       (match?.finishBy && performance.now()>=match.finishBy)) return;
   const action = run.backspace();
   if (!action) return;
+  solo?.rewind(run);
+  reflectTechnique();
   clearTimeout(readTimer);
   delete $('#flow').dataset.repair;
   const el = letters[run.correct];
   el.classList.remove('wrong');
   if (action==='undo') {
     const prior = checkpoints.pop();
-    Object.assign(score,prior.score);
-    if (score.partner && (score.partner.lead!==player.hero || run.streak<run.correct-score.partner.start+chargeKeys))
-      score.partner=null;
+    score.rewind(prior.score,run,player.hero);
     Object.assign(stageArt,prior.art);
-    if (!run.streak) score.multiplier = 1;
     rhythm.reset();
     rhythm.best = prior.best;
     reflectFlow();
@@ -782,6 +810,7 @@ function backspace() {
     el.classList.add('current');
     $('#count').setAttribute('aria-valuenow',run.correct);
     stopPulses();
+    keySparks?.reset();
     surge.reset();
     runes.rewind(run.correct);
     if (versus.active) backdrop.reset();
@@ -798,7 +827,9 @@ function backspace() {
       paintRace(false);
     }
   }
-  player.recall(performance.now());
+  // Clearing an error leaves a protected finisher in flight. Only an
+  // actual undo rewinds the stage and its actor together.
+  if (action==='undo' || !backdrop.featured) player.recall(performance.now());
   normalHint();
   revealCaret();
   update($('#feedback'),(action==='clear' ? 'Mistake cleared. ' : 'Deleted. ')+
@@ -837,21 +868,27 @@ function press(key) {
   if (result !== 'miss') {
     checkpoints.push({score:{...score},art:{...stageArt},best:rhythm.best});
   }
-  const milestone = result !== 'miss' && run.streak % 10 === 0;
   const charge = chargeFor(player.hero.id,run,result);
   const beat = rhythm.hit(now,result==='miss');
   const captured = result !== 'miss' && runes.update(run,now);
   const special = charge.special || captured;
+  const techniqueState=solo?.hit(run,{now,result,special,hero:player.hero.id});
+  const milestone=techniqueState?.promoted ?? (result!=='miss' && run.streak%10===0);
   const overdrive = runes.chain.overdrive;
   const artHit = stageArt.update(run,{result,beat:beat.beat,special,captured,overdrive});
   const award = score.apply(run,{result,special,overdrive,stageArt:artHit});
-  if (motion() && profile.particles) {
+  if (techniqueState?.finisher) finishingMove=techniqueState.finisher;
+  if (award?.link || techniqueState?.finisher) runes.clear();
+  reflectTechnique();
+  if (motion() && profile.particles && (canvasParticles() || result!=='miss')) {
     const page = measure();
     const box = page.boxes[index];
-    surge.hit({now, hero:player.hero.id, streak:run.streak, ignition:!!award?.ignition,
+    const feedback=canvasParticles() ? surge : keySparks;
+    feedback.hit({now, hero:player.hero.id, streak:run.streak, ignition:!!award?.ignition,
       x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
       headroom:box.h*(box.y-page.scroll<box.h*.5 ? .54 : .27),
-      final:run.end!==null, special:special || artHit, overdrive, rhythm:beat, space:result==='space', intensity:profile.intensity});
+      final:run.end!==null, special:special || artHit || !!techniqueState?.finisher, overdrive,
+      rhythm:beat, space:result==='space', intensity:profile.dimFlashes ? 'soft' : profile.intensity});
   }
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
@@ -862,7 +899,7 @@ function press(key) {
   const technique=keyMove(player.hero.id,glyph,run.correct);
   const duel = versus.active ?
     versus.strike(run,result,special,overdrive,beat,!!artHit,!!award?.ignition,now,technique) :
-    battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now,award?.link,technique);
+    battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now,award?.link,technique,techniqueState);
   if (duel?.take && !duel.bossSpecial) playSound('slash');
   if (duel?.reversal) playSound('arrival');
   scoreView.reflect(score,award,now);
@@ -888,11 +925,16 @@ function press(key) {
     if (fixed) el.classList.add('fixed');
     letters[run.correct]?.classList.add('current');
     $('#count').setAttribute('aria-valuenow',run.correct);
-    if (score.art && artHit) update($('#feedback'),stageArt.name+' activated. 500 bonus points.');
+    if (techniqueState?.finisher) update($('#feedback'),techniqueState.finisher+' released.');
+    else if (solo?.armed) update($('#feedback'),finisherNames[player.hero.id]+' ready at the next space.');
+    else if (solo?.primed && run.streak===35) update($('#feedback'),'Next special empowered.');
+    else if (score.art && artHit) update($('#feedback'),stageArt.name+' activated. 500 bonus points.');
     else if (award?.ignition) update($('#feedback'),'Overdrive. 1,000 bonus points. Double key points.');
     else if (fixed || index===0) update($('#feedback'),'');
     if (result === 'space' || index===0) revealCaret();
-    if (award?.link) playSound(award.link.ally.id);
+    if (techniqueState?.finisher) playSound(player.hero.id);
+    else if (award?.link) playSound(award.link.ally.id);
+    else if (techniqueState?.empowered) playSound('empowered');
     else if ((special || artHit || milestone) && run.end === null) {
       if (special || artHit) playSound(player.hero.id);
       else playSound('streak');
@@ -978,6 +1020,7 @@ function finish(data, players = []) {
     '<div class="awards">' + goldStars(result.rating) + '<b>+' + result.xp + ' XP</b>' +
     (result.personalBest ? '<b>Speed record!</b>' : '') + '</div>' + progress +
     battleReport(score,stageArt,result,level) +
+    (finishingMove ? '<div class="flow-score">'+icon('sword-duotone')+' Combo finisher · '+finishingMove+'</div>' : '') +
     '<div class="rune-score">' + icon('sparkle-duotone') + runes.chain.earned + ' / ' + runes.chain.targets.length +
       ' runes · +' + runes.chain.bonus + ' XP' + (runes.chain.overdrive ? ' · Overdrive' : '') + '</div>' +
     (rhythm.best>=flowAt ? '<div class="flow-score">' + icon('chart-line-up') + ' Best flow · ' + rhythm.best + ' steady keys</div>' : '') +
@@ -1027,9 +1070,9 @@ function finish(data, players = []) {
   };
   // A manual clear still shows the knockout. Record the result first, then
   // reuse the same skippable transition without ever creating another run.
-  if (!match && scenesOn()) {
+  if (!match && motion() && (scenesOn() || backdrop.featured)) {
     fitOverlay();
-    cinema.play({receipt,verdict,stats,points:score.total,rating:result.rating},true);
+    cinema.play({receipt,verdict,stats,points:score.total,rating:result.rating,followThrough:backdrop.remaining},scenesOn());
   } else receipt();
 }
 
@@ -1687,7 +1730,9 @@ input.addEventListener('input',e => {
     return;
   }
   const data = e.data ?? input.value.replace(inputAnchor,'');
-  if (data===committed || /paste|drop|replacement|delete/i.test(e.inputType)) {
+  const duplicate=data===committed;
+  committed=null;
+  if (duplicate || /paste|drop|replacement|delete/i.test(e.inputType)) {
     input.value=inputAnchor;
     return;
   }

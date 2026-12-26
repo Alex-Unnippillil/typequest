@@ -1,6 +1,10 @@
 import { drawKeyAttack } from './key-art.js';
 import { clear, halo } from './halo.js';
-import {battleClock, contactAt} from './combat.js';
+import { battleClock, contactAt, comboDuration } from './combat.js';
+import { drawComboSpell } from './combo-spell.js';
+import { createStrikeParticles } from './strike-particles.js';
+import { battlefieldImpulse } from './combat-feedback.js';
+import { playSound } from './sounds.js';
 import { bossTrack } from './boss-effects.js';
 import { createGuardianStage } from './guardian-stage.js';
 import { heroPlacement, heroes } from './heroes.js';
@@ -98,7 +102,7 @@ function echoWake(c,{hero,hand},t,d,angle) {
   c.restore();
 }
 
-export function createBackdrop(container, motion = () => true, covered = () => false, player, fullEffects = () => true, particles = () => true, meter) {
+export function createBackdrop(container, motion = () => true, covered = () => false, player, fullEffects = () => true, particles = () => true, meter, options = {}) {
   const canvas = document.createElement('canvas');
   canvas.setAttribute('aria-hidden', 'true');
   canvas.style.cssText = 'position:absolute;inset:0;width:100%;height:70%;pointer-events:none';
@@ -125,6 +129,9 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   // Keep the single stage art alive through high-speed Overdrive volleys,
   // which can recycle every regular projectile before the seal opens.
   const duo = assistStage(container);
+  const motes = createStrikeParticles();
+  const camera = battlefieldImpulse(options.shake ?? (()=>false));
+  let finale=null,knockout=null;
   let stageCast, signatureCount = 0;
   let w, h, unit, theme, rand, wind, offset, light, accent, counterLight, speed, strike;
   let visible = true;
@@ -174,7 +181,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       ctx.drawImage(veil, 0, 0, w, h * .7);
       return;
     }
-    if (kind === 'lightning') {
+    if (kind === 'lightning' && !options.dim?.()) {
       const age = (time + offset) % 12;
       if (age > .52) return;
       ctx.beginPath();
@@ -228,7 +235,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const rain = kind === 'rain' || kind === 'lightning';
     const fixed = kind === 'stars' || kind === 'aurora';
     const flutter = kind === 'leaves' || kind === 'petals';
-    const total = Math.round(count * min(1, Math.sqrt(w * h / 500000)) * (pressure>.68?.56:1));
+    const total = particles() ? Math.round(count * min(1, Math.sqrt(w * h / 500000)) * (pressure>.68?.43:intricate?1:.56)) : 0;
     sky(kind);
     for (let i = 0; i < total; i++) {
       const p = weather[i];
@@ -304,13 +311,15 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   // the path, keeping several simultaneous shots distinct at high typing speeds.
   function bolt(e, t) {
     const strength = e.power;
-    if (intricate && (pressure<.68 || strength>=2) && e.hero && !e.miss && !e.assist && !e.echo) spellTrails(ctx,e,t,unit);
+    if (intricate && (pressure<.5 || strength>=2) && e.hero && !e.miss && !e.assist && !e.echo) spellTrails(ctx,e,t,unit);
     const u = max(0, t - .24);
     const yAt = a => e.y + (e.endY - e.y) * a - e.lift * a * (1 - a);
     const xAt = a => e.x + (e.endX - e.x) * a;
     const x = xAt(t), y = yAt(t), x0 = xAt(u), y0 = yAt(u);
     const mid = (u + t) * .5;
-    const radius = (2.8 + strength * .85) * unit * (e.hot ? 1.24 : 1);
+    const tier=e.combo?.tier ?? 0;
+    const force=e.combo?.empowered ? 1.42 : 1+tier*.045;
+    const radius = (2.8 + strength * .85) * unit * (e.hot ? 1.24 : 1) * force;
     const trail = ctx.createLinearGradient(x0, y0, x, y);
     trail.addColorStop(0, clear(e.color));
     if (e.hot) trail.addColorStop(.34, e.hero.deep);
@@ -326,8 +335,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     ctx.globalAlpha = .94;
     ctx.lineWidth = radius * .43;
     ctx.stroke();
-    glow(e.texture, x, y, radius * 10, radius * 8, .85);
-    const diameter = (34 + 8 * e.power + (e.miss ? 8 : 0)) * unit;
+    if (intricate && pressure<.68) glow(e.texture, x, y, radius * 10, radius * 8, .75);
+    const diameter = (34 + 8 * e.power + (e.miss ? 8 : 0)) * unit * (e.combo?.empowered ? 1.26 : 1);
     glow(e.texture, x, y, diameter * 1.6,diameter * 1.5,.35);
     if (!e.echo && !e.technique) glyph(x,y,t,e.miss,e.phase,diameter,1,e.assist ? null : e.hero);
     if (e.hero && !e.miss && !e.assist) {
@@ -340,7 +349,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       else projectile(ctx,e.hero.id,e.hero.color,t,diameter*.55,angle);
       ctx.restore();
     }
-    if (strength >= 2) {
+    if (strength >= 2 && particles()) {
       for (let i = 1; i <= 6; i++) {
         const a = max(0, t - i * .042);
         star(xAt(a), yAt(a) + i * 2 * sin(i * 7 + t * 13), radius * .75, e.color, 1 - i / 7);
@@ -406,7 +415,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       star(x, y, size * .8 * alpha, '#fffdf4', alpha);
       glow(texture, x, y, size * 3.8, 5 * unit, alpha);
     }
-    if (e.spell && !rival) {
+    if (e.spell && !rival && (power>=2 || t<.68 && pressure<.68)) {
       const size = (40 + power * 19 + 17 * Math.sin(Math.PI * t)) * unit;
       glyph(x, y - size * .25 * t, t, blocked, e.spell.phase, size, (1-t)**1.25,
         e.spell.assist ? null : e.spell.hero);
@@ -434,7 +443,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     // Primary contacts use the shared, precomputed facets. Overdrive
     // echoes shed fewer sparks to keep the main impact legible.
     const fan = intricate && shot?.hero && !shot.assist && !shot.echo;
-    const count = particles() && !fan ? [3, 7, 16, 35][shot?.echo ? 0 : power] : 0;
+    const count = particles() && !fan && (blocked || !hero || shot?.echo || !shot && power>0) ? [3, 7, 16, 35][shot?.echo ? 0 : power] : 0;
     for (let i = 0; i < count; i++) {
       const angle = rand() * tau;
       const v = (48 + 102 * rand() + power * 20) * unit;
@@ -506,12 +515,39 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     effects.push({ward:true,arriving,radius,start:time,duration:arriving ? .68 : .59,phase:rand()});
   }
 
+  // Sample the real tangent at either end of the parabolic flight. Only
+  // the primary shot owns a contact. Echoes never replay the impulse.
+  function scatter(shot,arrival) {
+    if (!shot.hero || shot.assist || shot.echo) return;
+    if (arrival && shot.special && !shot.link && !finale && !duo.active) camera.strike();
+    if (!particles()) return;
+    const {hero,x,y,endX,endY,lift,duration,combo}=shot;
+    const heavy=shot.special || shot.phaseUp;
+    motes.emit({hero,x:arrival?endX:x,y:arrival?endY:y,
+      vx:(endX-x)/duration,vy:(endY-y+(arrival?lift:-lift))/duration,
+      now:arrival ? shot.start+duration : shot.start,combo,
+      kind:arrival ? heavy?'heavy':'impact' : heavy?'special':shot.space?'word':'key',
+      full:fullEffects() && pressure<.68});
+  }
+
+  function contact(hero,combo) {
+    const x=.8*w, y=h*(w<=700 ? .488 : .44);
+    const rare=!!combo?.finisher;
+    if (!cleared) guardian.hit(time,{magic:theme.magic,phase:wardPhase,hero,combo,special:true,full:intricate});
+    if (!covered()) {
+      camera.strike(rare);
+      playSound(rare?'finishImpact':'linkImpact');
+    }
+    if (particles()) motes.emit({hero,x,y,vx:w*1.2,vy:h*.11,now:time,combo,
+      kind:rare?'finisher':'heavy',full:intricate && pressure<.68});
+  }
+
   function frame(now) {
     pending = 0;
     if (!running()) return reset();
     // Let the final cast finish under the results sheet, then leave the
     // last frame in place until the player returns to the game.
-    const idle = !rival?.active && !duo.active && !stageCast && !spirits.active && !counters.active && !guardian.active && !effects.length;
+    const idle = !rival?.active && !duo.active && !finale && !stageCast && !spirits.active && !counters.active && !guardian.active && !effects.length;
     if (idle && covered()) { last = 0; meter?.pause(); return; }
     pending = requestAnimationFrame(frame);
     // Keep idle poses at display cadence up to 120 Hz. During a volley,
@@ -521,7 +557,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const dt = last ? min(.07, max(0,now-last)*.001) : 0;
     // Shed only secondary ornament when several consecutive frames run long.
     // The idle loop intentionally samples less often and is not a slow frame.
-    if (last) pressure=clamp(pressure+(!idle && dt>.038 ? .14 : -.035));
+    if (last) pressure=clamp(pressure+(!idle && dt>.018 ? .15 : -.016));
     time = clock(now);
     // Every cast nudges the nearby weather up and forward. A block blows
     // it back. Integrate velocity so a new press never teleports a particle.
@@ -533,8 +569,24 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     intricate = fullEffects();
     if (!intricate) spirits.reset();
     const leftGuard=rival?.reaction(now);
-    player?.paint(now,leftGuard);
-    if (pressure<.68 || time-paintedSky>(pressure>.92 ? .15 : .104)) {
+    if (knockout && time>=knockout.at) {
+      guardian.hit(knockout.at,knockout);
+      knockout=null;
+    }
+    if (finale) {
+      const t=(time-finale.start)*1000/comboDuration;
+      if (t>=1) {
+        finale=null;
+        delete container.dataset.finale;
+      } else {
+        if (finale.t<.66 && t>=.66) contact(finale.hero,finale.combo);
+        finale.t=t;
+      }
+    }
+    // The vista worker already coalesces requests. Don't enqueue a UHD
+    // landscape redraw for every 144/240 Hz weapon sample.
+    const skyGap=pressure>.92 ? .10 : pressure>.68 ? .065 : canvas.width>1600 ? .031 : .016;
+    if (time-paintedSky>=skyGap) {
       theme.vista?.paint(time,gust,wardPhase,accent,danger);
       paintedSky=time;
     }
@@ -569,9 +621,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const onBanner=lead?.take && !lead.take.cancelled && time<lead.start+lead.duration*.48;
     const portrait = inset && !inset.hidden;
     if (duo.active) {
-      const strike=duo.advance(time,portrait || onBanner,cleared);
-      if (strike) guardian.hit(time,{magic:theme.magic,phase:wardPhase,hero:strike.ally,special:true,full:intricate});
+      const strike=duo.advance(time,!!finale || !cleared && (portrait || onBanner),cleared);
+      if (strike) contact(strike.ally);
     }
+    player?.paint(now,leftGuard,duo.pose);
     if (!rival && !onBanner && !cleared) guardian.paint(ctx,time,w,h,lead,intricate);
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
@@ -584,8 +637,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
         }
       } else if (time >= e.start+e.duration) {
         effects.splice(i, 1);
-        if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e, e.assist ? null : e.hero);
-      } else if (e.signature) signature(ctx,e,t,w,h);
+        if (e.shot) {
+          if (time-e.start-e.duration<.12) scatter(e,true);
+          burst(e.endX, e.endY, e.power, e.miss, e, e.assist ? null : e.hero);
+        }
+      } else if (e.signature) {
+        if (!finale && !duo.active) signature(ctx,e,t,w,h);
+      }
       else if (e.ward) shards(e,t);
       else if (e.shot) bolt(e, t);
       else impact(e, t);
@@ -593,10 +651,16 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (stageCast) {
       const age = (time-stageCast.start)/stageCast.duration;
       if (age>=1) stageCast=null;
-      else drawStageCast(ctx,stageCast,age,w,h);
+      else if (!finale && !duo.active) drawStageCast(ctx,stageCast,age,w,h);
     }
+    if (particles()) motes.paint(ctx,time,intricate && rich);
+    const partner=options.partner?.();
     if (duo.active) duo.paint(ctx,w,h,intricate && rich);
-    const spirit = spirits.advance(dt,portrait || duo.active,time);
+    else if (!finale && !portrait && !onBanner && !covered() && partner) {
+      duo.prepare(ctx,partner,options.cursor(),w,h,intricate && rich,time);
+    }
+    if (partner || finale || duo.active) spirits.reset();
+    const spirit = spirits.advance(dt,portrait,time);
     if (spirit && spirit.hero!==player?.hero) spirits.reset();
     else if (spirit) drawSummon(ctx,spirit,w,h,heroLights.get(spirit.hero.id),pressure<.68);
     if (rival) {
@@ -612,6 +676,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (counters.active) counters.paint(ctx,time,w,h,heroPlacement(w,h,player.hero.id),intricate,guardian.anchor);
     // Keep the folding limbs readable over the last explosion.
     if (!rival && (onBanner || cleared)) guardian.paint(ctx,time,w,h,lead,intricate);
+    if (finale) drawComboSpell(ctx,finale.hero,finale.t,w,h,intricate && rich);
     // Only the bottom 9% needs feathering. Masking the whole layer in CSS
     // required an extra screen-sized compositing pass on software renderers.
     if (feather) {
@@ -632,6 +697,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     guardian.reset(theme.magic,cleared);
     spirits.reset();
     duo.reset();
+    camera.reset();
+    motes.reset();
+    finale=knockout=null;
+    delete container.dataset.finale;
     stageCast = null;
     signatureCount = 0;
     effects.length = 0;
@@ -713,22 +782,34 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   // Every hero combines their weapon with this encounter's spell. A miss
   // sends the boss's own counterspell back to the player's guard.
-  function hit({ now = performance.now(), duel, correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false, link, technique }) {
+  function hit({ now = performance.now(), duel, correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false, link, technique, combo }) {
     if (!running()) return;
     time = clock(now);
     const miss = !correct;
     const hero = player?.hero;
     if (link) duo.start(link,time);
+    if (combo?.finisher && !rival && hero) {
+      finale={start:time,t:0,hero,combo};
+      container.dataset.finale=combo.finisher;
+      spirits.reset();
+    }
     const rig = heroPlacement(w,h,hero?.id);
-    const power = final ? 3 : special || stageArt || phaseUp || streak > 0 && streak % 10 === 0 ? 2 : space || miss ? 1 : 0;
-    if (fullEffects() && hero && !assist && theme.magic) {
+    const power = final ? 3 : special || stageArt || phaseUp || combo?.promoted || (!combo && streak > 0 && streak % 10 === 0) ? 2 : space || miss ? 1 : 0;
+    if (fullEffects() && hero && !assist && theme.magic && !finale && !duo.active && !options.partner?.()) {
       spirits.hit(hero,theme.magic,streak,ignition,stageArt,overdrive,miss,time);
     }
     if (!assist) theme.vista?.front?.hit(time,correct,rhythm,power>0,hero,heroLights.get(hero?.id));
     if (final) counters.reset();
     else if (!rival && hero && theme.magic?.style) counters.hit(time,duel,theme.magic,phase,hero,counterLight);
-    if (!rival && (final || miss)) guardian.hit(time,{magic:theme.magic,phase,hero,streak,
-      final,miss,fury:duel?.bossSpecial,full:fullEffects()});
+    if (!rival && (final || miss)) {
+      const reaction={magic:theme.magic,phase,hero,streak,final,miss,fury:duel?.bossSpecial,full:fullEffects()};
+      // The HP ledger is already settled. Keep the guardian on stage until
+      // the last weapon arrives, even on a simultaneous combo and assist.
+      const tail=duo.lastContact;
+      const wait=final ? tail+(finale ? max(0,(tail ? 1 : .66)-finale.t)*comboDuration*.001 : 0) : 0;
+      if (wait) knockout={...reaction,at:time+wait};
+      else guardian.hit(time,reaction);
+    }
     if (miss) {
       gust = duel?.bossSpecial ? -2.4 : -1.5;
       // A fast, local fracture acknowledges the miss. The boss track owns
@@ -751,18 +832,19 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       stageCast = {x,y,endX:boundary,endY:h*.44,hero,phase,index:theme.index,
         magic:theme.magic,texture,start:time,duration:final ? .56 : 1.08};
     }
-    if (special && caster) {
+    if (special && caster && !finale && !duo.active) {
       effects.push({signature:true,x,y,endX,endY,phase,hero,magic:theme.magic,start:time,duration:final ? .46 : .79,
         overdrive,variant:technique?.variant ?? signatureCount++%3});
     }
     const arc = assist ? 1 : hero?.id==='arcanist' ? 1.28 : hero?.id==='ranger' ? .33 : .72;
     const hand=technique?.hand ?? (streak%2 ? 1 : -1);
-    const shot={ shot:true, technique, hero, x, y, endX, endY, start:time, power, phase, color, texture, assist,
+    const shot={ shot:true, technique, combo, space, link, hero, x, y, endX, endY, start:time, power, phase, color, texture, assist,
       magic:theme.magic, streak, phaseUp, special:special || stageArt, overdrive, reversal:duel?.reversal, full:fullEffects(),
       hand, turn:technique?.turn ?? theme.index*.87+streak*1.97, hot:overdrive && !!caster,
       lift:min(h * ((technique?.arc ?? arc*(.22+.46*rand())) + arc*.075*power),4*max(0,min(y,endY)-.18*h)),
       duration:final ? .231 : technique ? technique.flight/1000 : .38 + .075 * rand() };
     effects.push(shot);
+    scatter(shot,false);
     if (rival && caster && shot.full) rival.volley(shot,now);
     if (overdrive && caster) {
       // One secondary bolt per keystroke, sharing the 44-effect limit.
@@ -813,5 +895,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   function capture(side,heroId,slot,now=performance.now()) {
     if (rival && running() && fullEffects()) rival.capture(side,heroId,slot,now,heroLights.get(heroId) ?? accent);
   }
-  return { level, hit, finish, reset, refresh, ward, enter, opponent, capture };
+  return { level, hit, finish, reset, refresh, ward, enter, opponent, capture,
+    get featured(){return !!finale || duo.active;},
+    get remaining(){return duo.remaining*1000+(finale ? (1-finale.t)*comboDuration : 0);}
+  };
 }

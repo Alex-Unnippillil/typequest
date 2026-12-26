@@ -296,7 +296,7 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
   }
   function pose(right,miss,now) {
     if (right) rival.pose(miss,now);
-    else player.hit(miss,!miss,!miss,{energy:1},{},now);
+    else player.hit(miss,!miss,!miss,{energy:1},{defeat:miss},now);
   }
   function describe() {
     const remaining=match.finishBy ? get('duel-time').textContent+'. ' : '';

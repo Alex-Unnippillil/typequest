@@ -8,7 +8,7 @@ export function createInterlude(root, draw = drawJourney) {
   const skipButton = root.querySelector('[data-action="skip"]');
   const lobby = root.querySelector('[data-action="lobby"]');
   const waiting = root.querySelector('.waiting');
-  let current, frame, start, last, cut, arrived;
+  let current, frame, start, last, cut, arrived, animateTravel;
 
   function clear() {
     cancelAnimationFrame(frame);
@@ -62,6 +62,13 @@ export function createInterlude(root, draw = drawJourney) {
   }
 
   function paint(now) {
+    // The result is already recorded. The transparent, skippable opening
+    // leaves a last-key cast visible without delaying the next input.
+    if (now<start) {
+      frame=requestAnimationFrame(paint);
+      return;
+    }
+    if (!animateTravel) return end(true);
     const ms = Math.max(last,now-start);
     if (ms>=(current.receipt ? 960 : duration)) return end(false);
     if (ms>=cutAt) {
@@ -89,7 +96,9 @@ export function createInterlude(root, draw = drawJourney) {
     current = scene;
     arrived=false;
     cut = scene.party ? null : scene.prepare;
-    start = performance.now() - (fromResults ? 850 : 0);
+    const tail=scene.party || fromResults ? 0 : scene.followThrough ?? 0;
+    animateTravel=animate;
+    start = performance.now() + tail - (fromResults ? 850 : 0);
     last = fromResults ? 850 : -1;
     lobby.hidden = !scene.host;
     waiting.hidden = true;
@@ -99,7 +108,7 @@ export function createInterlude(root, draw = drawJourney) {
       waiting.querySelector(':scope > span').textContent = scene.stats;
       waiting.querySelector(':scope > small').textContent = 'Next up · ' + scene.author;
     }
-    if (!animate) return end(true);
+    if (!animate && !tail) return end(true);
     frame = requestAnimationFrame(paint);
   }
 

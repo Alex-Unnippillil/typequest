@@ -113,7 +113,7 @@ export function createRival(motion,fullEffects=()=>true) {
 
   function pose(miss,now) {
     if (!visible || !motion()) return;
-    player.hit(miss,!miss,!miss,{energy:1},{},now);
+    player.hit(miss,!miss,!miss,{energy:1},{defeat:miss},now);
     poseUntil=now+1750;
   }
 

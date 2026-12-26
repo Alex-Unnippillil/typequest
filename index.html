@@ -28,35 +28,38 @@
   <link rel="stylesheet" href="./series.css?v=series-1">
   <link rel="stylesheet" href="./practice.css?v=keys-1">
   <link rel="stylesheet" href="./series-report.css?v=recap-1">
+  <link rel="stylesheet" href="./combat.css?v=combat-1">
   <!-- Share one version of each revised module across the animation and input graphs. -->
   <script type="importmap">
     {
       "imports": {
         "./arena.js": "./arena.js?v=facets-1",
-        "./armaments.js": "./armaments.js?v=allies-1",
-        "./assist-action.js": "./assist-action.js?v=allies-1",
-        "./assist-spell.js": "./assist-spell.js?v=allies-1",
-        "./assist-stage.js": "./assist-stage.js?v=allies-1",
-        "./backdrop.js": "./backdrop.js?v=keys-1",
+        "./armaments.js": "./armaments.js?v=combat-1",
+        "./assist-action.js": "./assist-action.js?v=combat-1",
+        "./assist-spell.js": "./assist-spell.js?v=combat-1",
+        "./assist-stage.js": "./assist-stage.js?v=combat-1",
+        "./backdrop.js": "./backdrop.js?v=combat-1",
         "./boss-guardians.js": "./boss-guardians.js?v=velocity-1",
         "./clash-effects.js": "./clash-effects.js?v=clash-1",
-        "./combat.js": "./combat.js?v=keys-1",
-        "./controls.js": "./controls.js?v=allies-1",
+        "./combat-feedback.js": "./combat-feedback.js?v=combat-1",
+        "./combat.js": "./combat.js?v=combat-1",
+        "./combo-spell.js": "./combo-spell.js?v=combat-1",
+        "./controls.js": "./controls.js?v=combat-1",
         "./duel-impact.js": "./duel-impact.js?v=series-1",
-        "./encounters.js": "./encounters.js?v=keys-1",
+        "./encounters.js": "./encounters.js?v=combat-1",
         "./engine.js": "./engine.js?v=duels-2",
         "./exchange.js": "./exchange.js?v=cooldown-1",
         "./faceoff.js": "./faceoff.js?v=series-1",
-        "./finisher-art.js": "./finisher-art.js?v=series-1",
+        "./finisher-art.js": "./finisher-art.js?v=combat-1",
         "./finisher.js": "./finisher.js?v=series-1",
-        "./flourish.js": "./flourish.js?v=allies-1",
+        "./flourish.js": "./flourish.js?v=combat-1",
         "./frame-meter.js": "./frame-meter.js?v=velocity-1",
         "./guardian-fx.js": "./guardian-fx.js?v=facets-1",
-        "./guardian-stage.js": "./guardian-stage.js?v=velocity-1",
+        "./guardian-stage.js": "./guardian-stage.js?v=combat-1",
         "./halo.js": "./halo.js?v=velocity-1",
         "./heroes.js": "./heroes.js?v=duels-2",
-        "./illustration.js": "./illustration.js?v=facets-1",
-        "./interlude.js": "./interlude.js?v=series-1",
+        "./illustration.js": "./illustration.js?v=combat-1",
+        "./interlude.js": "./interlude.js?v=combat-1",
         "./key-arcana.js": "./key-arcana.js?v=keys-1",
         "./key-arrows.js": "./key-arrows.js?v=keys-1",
         "./key-art.js": "./key-art.js?v=keys-1",
@@ -67,34 +70,39 @@
         "./living-world.js": "./living-world.js?v=velocity-1",
         "./magic-early.js": "./magic-early.js?v=duels-2",
         "./magic-late.js": "./magic-late.js?v=duels-2",
+        "./mantle.js": "./mantle.js?v=combat-1",
         "./matches.js": "./matches.js?v=recap-1",
-        "./player.js": "./player.js?v=keys-1",
+        "./player.js": "./player.js?v=combat-1",
+        "./poses.js": "./poses.js?v=combat-1",
         "./practice.js": "./practice.js?v=keys-1",
-        "./profile.js": "./profile.js?v=allies-1",
+        "./profile.js": "./profile.js?v=combat-1",
         "./ranger.js": "./ranger.js?v=duels-2",
-        "./rival.js": "./rival.js?v=keys-1",
+        "./rival.js": "./rival.js?v=combat-1",
         "./rune-view.js": "./rune-view.js?v=duels-2",
         "./runes.js": "./runes.js?v=duels-2",
         "./scenery.js": "./scenery.js?v=velocity-1",
-        "./score-view.js": "./score-view.js?v=allies-1",
-        "./score.js": "./score.js?v=allies-1",
+        "./score-view.js": "./score-view.js?v=combat-1",
+        "./score.js": "./score.js?v=combat-1",
         "./series-report.js": "./series-report.js?v=recap-1",
-        "./sounds.js": "./sounds.js?v=chains-1",
+        "./solo-combo.js": "./solo-combo.js?v=combat-1",
+        "./sounds.js": "./sounds.js?v=combat-1",
         "./spark-field.js": "./spark-field.js?v=velocity-1",
+        "./sprite-manifest.js": "./sprite-manifest.js?v=combat-1",
         "./stage-cast.js": "./stage-cast.js?v=duels-2",
+        "./strike-particles.js": "./strike-particles.js?v=combat-1",
         "./summon.js": "./summon.js?v=duels-2",
-        "./surge.js": "./surge.js?v=chains-1",
-        "./team-view.js": "./team-view.js?v=allies-1",
+        "./surge.js": "./surge.js?v=combat-1",
+        "./team-view.js": "./team-view.js?v=combat-1",
         "./team.js": "./team.js?v=allies-1",
         "./techniques.js": "./techniques.js?v=keys-1",
-        "./versus-view.js": "./versus-view.js?v=keys-1",
+        "./versus-view.js": "./versus-view.js?v=combat-1",
         "./versus.js": "./versus.js?v=clash-1",
         "./ward-light.js": "./ward-light.js?v=facets-1",
         "./weather-front.js": "./weather-front.js?v=velocity-1"
       }
     }
   </script>
-  <script type="module" src="./app.js?v=keys-1"></script>
+  <script type="module" src="./app.js?v=combat-1"></script>
 </head>
 <body>
   <div id="boot">
@@ -158,6 +166,7 @@
       </div>
     </div>
     <button id="power" data-action="heroes">
+      <span id="power-state" hidden></span>
       <span id="power-name"></span><span id="charge"></span>
       <span class="power-track"><b></b></span>
     </button>
@@ -207,6 +216,7 @@
           <button class="partner" data-action="partner" data-slot="0" aria-keyshortcuts="ArrowLeft" hidden></button>
           <button class="hint" data-action="focus" id="hint"><i data-i="keyboard"></i><span>Start typing to begin</span></button>
           <button class="partner" data-action="partner" data-slot="1" aria-keyshortcuts="ArrowRight" hidden></button>
+          <span class="link-beats" aria-hidden="true"><i></i><i></i><i></i></span>
           <span id="team-status" class="sr" role="status"></span>
         </div>
         <button id="recap" data-action="recap" hidden></button>
@@ -215,6 +225,7 @@
     </div>
     <noscript>Enable JavaScript to play TypeQuest.</noscript>
   </main>
+  <div id="key-sparks" aria-hidden="true"></div>
   <dialog id="panel" aria-labelledby="panel-title"></dialog>
   <aside id="prologue" aria-label="The Book of Voices" hidden>
     <canvas aria-hidden="true"></canvas>

@@ -1,0 +1,78 @@
+/* Keep the ability row and reading surface anchored at every ally phase. */
+#team-call:not([data-phase=""]) {position:relative;min-height:46px;grid-template-columns:1fr minmax(0,2.85fr) 1fr}
+#team-call .partner {justify-self:start;gap:.84em}
+#team-call .partner:last-of-type {justify-self:end}
+#team-call .partner kbd {font-size:1.12em;min-width:1.8em;color:var(--gold);background:#17140e;border:1px solid var(--bronze);border-bottom-width:2px}
+.partner .portrait:before,.partner .portrait:after {content:"";position:absolute;border-radius:inherit;pointer-events:none}
+.partner .portrait:before {inset:-18%;background:center/contain url(./assets/assist-seal.svg)}
+.partner .portrait:after {inset:-2px;border:2px solid var(--partner);box-shadow:inset 0 0 6px #09060a,0 0 7px color-mix(in srgb,var(--partner) 55%,transparent)}
+.partner:enabled:is(:hover,:focus-visible):after {
+  position:absolute;content:attr(data-move);bottom:calc(100% + 6px);left:0;
+  white-space:nowrap;background:#0d0b09;color:var(--paper);border:1px solid var(--partner);
+  font-size:13px;font-weight:600;padding:4px 10px;box-shadow:0 3px 10px black;border-radius:3px
+}
+.partner:last-of-type:enabled:is(:hover,:focus-visible):after {left:auto;right:0}
+#team-call[data-phase=chosen] .partner:not(.called) {opacity:.42}
+#team-call .called .portrait:after {border-color:var(--bright);box-shadow:0 0 8px var(--partner),inset 0 0 6px var(--partner)}
+#team-call .partner.used .icon {z-index:1}
+.link-beats {display:none;position:absolute;bottom:2px;left:50%;translate:-50%;align-items:center;gap:10px;color:var(--ally)}
+#team-call:is([data-phase=chosen],[data-phase=cast]) .link-beats {display:flex}
+#team-call:is([data-phase=chosen],[data-phase=cast]) #hint {padding-bottom:11px;padding-top:0}
+.link-beats:before,.link-beats:after {content:"";width:28px;height:1px;background:linear-gradient(90deg,transparent,var(--bronze))}
+.link-beats:after {scale:-1 1}
+.link-beats i {width:7px;height:7px;rotate:45deg;background:var(--well);border:1px solid var(--bronze)}
+.link-beats .lit {background:currentColor;border-color:var(--paper);box-shadow:0 0 6px currentColor}
+.link-beats .lit:last-child {color:var(--gold)}
+#team-call[data-beat="2"] .called .portrait {box-shadow:0 0 0 2px #080808,0 0 0 4px var(--ally),0 0 1.05em var(--ally)}
+#power-state {
+  position:absolute;bottom:100%;left:50%;translate:-50% 0;min-width:66%;white-space:nowrap;
+  background:linear-gradient(90deg,transparent,#0d0907ef 12% 88%,transparent);padding:3px 1.5em;
+  color:var(--bright);text-transform:uppercase;font:700 11px/1.2 Outfit,sans-serif;letter-spacing:.09em;
+  border-image:linear-gradient(90deg,transparent,var(--tint),var(--gold),var(--tint),transparent) 1;border-width:1px 0;border-style:solid
+}
+#power:has(#power-state:not([hidden])) .power-track b {background:linear-gradient(90deg,var(--tint),var(--bright))}
+#game[data-tier="4"] #combo .lit:after,#game[data-tier="5"] #combo .lit:after {outline:1px solid var(--bronze);outline-offset:1px}
+#game[data-tier="5"] #combo .lit:after {background:var(--bright);box-shadow:0 0 6px var(--tint)}
+#game[data-tier="5"] #rate {color:var(--wall);background:var(--bright);box-shadow:0 0 0 1px var(--bronze)}
+body:has(#team-call[data-phase=chosen]) #landscape #spell:not(.ultimate),
+#landscape #motes[data-team] ~ #spell,#motes[data-finale] ~ #spell,#motes[data-finale]:after {visibility:hidden}
+#motes[data-finale]:before {
+  content:attr(data-finale);position:absolute;top:56%;left:50%;translate:-50% -20%;white-space:nowrap;
+  padding:.12em 1.4em;font:italic 700 clamp(14px,min(2.25vw,var(--scene)*.056),54px)/1.2 var(--hero);
+  color:var(--paper);text-shadow:0 1px 4px #000;background:linear-gradient(90deg,transparent,#090604ee 20% 80%,transparent);
+  border-block:1px solid;border-image:linear-gradient(90deg,transparent,var(--tint),var(--bright),var(--tint),transparent) 1
+}
+#key-sparks {position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5;contain:strict}
+#key-sparks i {position:absolute;top:0;left:0;width:8px;height:2px;border-radius:50%;background:var(--tint);opacity:0}
+#key-sparks i:nth-child(2n) {background:var(--gold);width:5px}
+@media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  body:not(.still,.dim-flashes) #team-call[data-phase=ready] .partner:enabled .portrait:after {animation:illuminate .48s ease-out}
+  #team-call[data-phase=chosen] .called .portrait:before {animation:orbit-seal 3s linear infinite}
+  .link-beats .lit {animation:charge-beat .22s var(--settle)}
+  #motes[data-finale]:before {animation:team-caption .16s ease-out}
+}
+@keyframes orbit-seal {to {transform:rotate(1turn)}}
+@keyframes illuminate {25% {box-shadow:0 0 15px var(--partner), inset 0 0 10px var(--partner)}}
+@keyframes charge-beat {from {transform:scale(1.85)}}
+@media(max-width:1000px) {
+  #team-call:not([data-phase=""]) {width:min(48vw,30em);gap:5px}
+  #team-call .partner {gap:.57em}
+  #team-call .hint {font-size:13px;padding-inline:0}
+  #power-state {font-size:10px}
+}
+@media(max-width:700px) {
+  #team-call:not([data-phase=""]) {width:100%;grid-template-columns:48px minmax(0,1fr) 48px}
+  #team-call:not([data-phase=""]) #hint {max-width:none;min-height:46px;line-height:1.15}
+  #team-call .partner,#team-call .partner:last-of-type {justify-self:center}
+  .link-beats {bottom:4px}
+  #power-state {font-size:9px;letter-spacing:.02em;padding-inline:1em}
+  #motes[data-finale]:before {top:58%;font-size:clamp(12px,3.2vw,17px)}
+}
+@media(max-width:380px) {#team-call:not([data-phase=""]) #hint {font-size:12px}}
+@media(forced-colors:active) {
+  .link-beats .lit {forced-color-adjust:none;background:Highlight;border-color:HighlightText}
+  #team-call .partner kbd {color:ButtonText}
+}
+.dim-flashes #motes canvas {opacity:.79}
+.dim-flashes #flare,.dim-flashes #cut-in .inset>i {display:none}
+.dim-flashes :is(#power,#game,#team-call) * {text-shadow:none}

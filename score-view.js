@@ -47,7 +47,7 @@ export function createScoreView(motion) {
     fade?.cancel();
     flash.hidden=false;
     const label=hit.link?'Team':hit.ignition?'Overdrive':hit.art?'Stage art':hit.cast?'Special':'Streak';
-    flash.textContent=label+' +'+number(hit.gain);
+    flash.textContent=hit.link ? 'Team +'+teamBonus : label+' +'+number(hit.gain);
     fade=flash.animate([
       {transform:'translateY(6px)',opacity:0},
       {transform:'translateY(0)',opacity:1,offset:.12},
