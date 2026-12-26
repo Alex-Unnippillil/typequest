@@ -5,14 +5,16 @@ import { runeTargets } from './runes.js';
 import { standings } from './versus.js';
 import { heroFor } from './heroes.js';
 
-const version = 5;
+const version = 6;
 const intermission = 3400;
+const seriesIntermission = 5200;
 const validHero = id => heroFor(id).id === id;
 const guestId = id => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id);
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const validLevel = n => integer(n, 0, quotes.length - 1);
 const validSettings = s => validLevel(s.level) && ['versus', 'coop'].includes(s.mode) &&
   typeof s.clash === 'boolean' && (!s.clash || s.mode === 'versus') &&
+  [1,3,5].includes(s.format) && (s.format === 1 || (s.mode === 'versus' && !s.continuous)) &&
   integer(s.maxPlayers, 1, 4) && integer(s.countdown, 0, 10) && typeof s.continuous === 'boolean';
 
 function cleanName(value) {
@@ -20,20 +22,40 @@ function cleanName(value) {
   return Array.from(value.slice(0, 120).normalize('NFC')
     .replace(/[^\p{L}\p{M}\p{N} _.'-]/gu, '').trim().replace(/ +/g, ' ')).slice(0, 20).join('');
 }
-function player(id, name, hero, wins = 0) {
-  return { id, name, hero, wins, score: null, left: false };
+function player(id, name, hero, wins = 0, roundWins = 0) {
+  return { id, name, hero, wins, roundWins, score: null, left: false };
 }
-function readRoster(data, self, limit) {
-  if (!Array.isArray(data) || !integer(data.length, 1, limit)) return;
+function readRoster(message, self) {
+  const {players:data, format, seriesRound, advancing, maxPlayers, continuous, action} = message;
+  const active = format > 1 && (advancing || action === 'sync');
+  if (!Array.isArray(data) || !integer(data.length, active ? 2 : 1, maxPlayers)) return;
+  if (advancing && !continuous && !active) return;
+  // Sync repeats the entire scoreboard so a lost lobby frame is recoverable.
+  // An opening sync must have a fresh tally. No active seat can have won yet.
+  if (active && advancing) {
+    if (!integer(seriesRound, 2, message.round)) return;
+  } else if (seriesRound !== (active ? 1 : 0)) return;
+  const maxWins = active && advancing ? Math.floor(format / 2) : 0;
   const ids = new Set();
   const roster = [];
   for (const [i, p] of data.entries()) {
     if (!p || (i === 0 ? p.id !== 'host' : !guestId(p.id)) || ids.has(p.id) ||
-        !cleanName(p.name) || !validHero(p.hero) || !integer(p.wins ?? 0,0,Number.MAX_SAFE_INTEGER)) return;
+        !cleanName(p.name) || !validHero(p.hero) || !integer(p.wins,0,Number.MAX_SAFE_INTEGER) ||
+        !integer(p.roundWins,0,Math.min(maxWins,p.wins))) return;
     ids.add(p.id);
-    roster.push(player(p.id, cleanName(p.name), p.hero, p.wins));
+    roster.push(player(p.id, cleanName(p.name), p.hero, p.wins, p.roundWins));
   }
+  if (active && roundsWon(roster) >= seriesRound) return;
   if (ids.has(self)) return roster;
+}
+
+// The room generation, displayed round and passage are distinct. Draws
+// advance the first two but only decisive rounds advance the passage.
+const roundsWon = roster => roster.reduce((n,p) => n + p.roundWins, 0);
+function seriesFor(match, round) {
+  if (!round) return null;
+  const startLevel = (match.level + quotes.length - roundsWon(match.players)) % quotes.length;
+  return {round, startLevel, target:Math.ceil(match.format / 2), champion:null};
 }
 
 // A coalesced update can cross several words, or undo and retype one.
@@ -107,7 +129,7 @@ function readScore(data, limit, previous, check, snapshot = false) {
 }
 
 export class Match {
-  constructor({ id, name, hero, mode = 'versus', clash = false, level = 0, maxPlayers = 4, countdown = 3, continuous = false, peer = false, backup, ui }) {
+  constructor({ id, name, hero, mode = 'versus', clash = false, format = 1, level = 0, maxPlayers = 4, countdown = 3, continuous = false, peer = false, backup, ui }) {
     this.host = !id;
     this.peer = peer;
     this.ui = ui;
@@ -115,10 +137,13 @@ export class Match {
     this.hero = heroFor(hero).id;
     this.mode = mode;
     this.clash = mode === 'versus' && clash;
+    this.format = mode === 'coop' ? 1 : format;
+    this.series = null;
+    this.nextLevel = null;
     this.level = level;
     this.maxPlayers = maxPlayers;
     this.countdown = countdown;
-    this.continuous = continuous;
+    this.continuous = this.format === 1 && continuous;
     this.advancing = false;
     this.round = this.host ? 1 : 0;
     this.state = 'joining';
@@ -166,6 +191,7 @@ export class Match {
     this.unconfirmed = null;
     this.snapshot = null;
     this.runeChecks = null;
+    if (!advancing) this.nextLevel = null;
     this.advancing = advancing;
     this.mine = null;
     this.finalConfirmed = false;
@@ -219,17 +245,18 @@ export class Match {
     clearTimeout(this.pending.get(id));
     this.pending.delete(id);
     if (message.version !== version) return this.room.drop(id, 'Game versions differ. Refresh both pages.');
-    if (this.state !== 'lobby') return this.room.drop(id, 'A round is in progress. Try again when the host opens the lobby.');
+    if (this.state !== 'lobby' || this.advancing) return this.room.drop(id, 'A round is in progress. Try again when the host opens the lobby.');
     if (this.players.length >= this.maxPlayers) return this.room.drop(id, 'This room is full.');
     if (!validHero(message.hero)) return this.room.drop(id, 'Unknown hero. Refresh the game and try again.');
     this.players.push(player(id, this.uniqueName(message.name, id), message.hero));
     this.publish();
   }
   lineup() {
-    const { mode, clash, level, maxPlayers, countdown, continuous, advancing } = this;
+    const { mode, clash, format, level, maxPlayers, countdown, continuous, advancing } = this;
     return {
-      version, level, mode, clash, maxPlayers, countdown, continuous, advancing,
-      players: this.players.map(({ id, name, hero, wins }) => ({ id, name, hero, wins })),
+      version, level, mode, clash, format, maxPlayers, countdown, continuous, advancing,
+      seriesRound: this.series?.round ?? 0,
+      players: this.players.map(({ id, name, hero, wins, roundWins }) => ({ id, name, hero, wins, roundWins })),
     };
   }
   publish(reason = '') {
@@ -238,15 +265,16 @@ export class Match {
     return true;
   }
   configure(changes) {
-    if (this.state !== 'lobby' || (changes.hero !== undefined && !validHero(changes.hero))) return false;
+    if (this.state !== 'lobby' || this.advancing || (changes.hero !== undefined && !validHero(changes.hero))) return false;
     if (!this.host) {
       const name = cleanName(changes.name);
       if (!name && !changes.hero) return false;
       return this.send('rename', { name, hero: changes.hero });
     }
     const { mode = this.mode, clash = mode === 'versus' && this.clash, level = this.level, countdown = this.countdown,
-      maxPlayers = this.maxPlayers, continuous = this.continuous } = changes;
-    const next = { mode, clash, level, countdown, maxPlayers, continuous };
+      maxPlayers = this.maxPlayers, format = mode === 'coop' ? 1 : this.format,
+      continuous = format === 1 && mode === this.mode && this.continuous } = changes;
+    const next = { mode, clash, format, level, countdown, maxPlayers, continuous };
     if (!validSettings(next) || maxPlayers < this.players.length) return false;
     Object.assign(this, next);
     if (changes.hero) this.hero = this.players[0].hero = changes.hero;
@@ -268,6 +296,9 @@ export class Match {
     const p = this.players[index];
     p.left = true;
     const reason = p.name + ' left the room.';
+    if (this.series && !this.series.champion) {
+      return this.reset(this.level, reason + ' Series stopped. Start a new match with the remaining players.');
+    }
     if (this.state === 'lobby') {
       this.players.splice(index, 1);
       return this.publish(reason);
@@ -287,14 +318,18 @@ export class Match {
   // old score update arriving after a host reset or a co-op interruption.
   reset(level = this.level, reason = '', advancing = false) {
     if (!this.host || ['closed','joining'].includes(this.state) || !validLevel(level)) return false;
+    if (advancing && (!this.advancing || level !== this.nextLevel)) return false;
     // An immediate rematch can beat the first retry. Replay any outstanding
     // result before the lobby message changes the round number.
     if (this.unconfirmed?.size && !this.replayResults()) return false;
+    const nextRound = advancing && this.series ? this.series.round + 1 : 0;
     this.clearRound(advancing);
     this.level = level;
     this.round++;
     this.state = 'lobby';
-    this.players = this.players.filter(p => !p.left).map(p => player(p.id, p.name, p.hero, p.wins));
+    this.players = this.players.filter(p => !p.left)
+      .map(p => player(p.id, p.name, p.hero, p.wins, nextRound ? p.roundWins : 0));
+    this.series = seriesFor(this, nextRound);
     return this.publish(reason);
   }
   start() {
@@ -305,6 +340,7 @@ export class Match {
       this.begin(this.countdown * 1000);
       return true;
     }
+    if (this.format > 1 && !this.series) this.series = seriesFor(this, 1);
     this.state = 'sync';
     this.transit = new Map();
     this.ui.lobby();
@@ -326,6 +362,7 @@ export class Match {
   begin(delay) {
     clearTimeout(this.deadline);
     this.advancing = false;
+    this.nextLevel = null;
     if (this.clash && this.players.length > 1) {
       const targets = runeTargets(this.level, this.text);
       this.runeChecks = this.players.map(() => ({ targets }));
@@ -441,7 +478,7 @@ export class Match {
     let finished = 0;
     for (const [i, row] of results.entries()) {
       if (!row || row.id !== this.players[i].id || typeof row.left !== 'boolean' ||
-          (row.left && (i === this.index || i === 0))) return;
+          (row.left && (this.series || i === this.index || i === 0))) return;
       const length = this.lengthFor(i);
       const check = this.runeChecks?.[i];
       // A local edit can miss the host's deadline. In that case the last
@@ -471,22 +508,33 @@ export class Match {
     // A replay of 'done' only sends an acknowledgement, never another win.
     if (this.mode==='versus' && this.players.length>1) {
       const {victor}=standings(this.players,this.text.length,this.clash,true);
-      if (victor) victor.player.wins++;
+      if (victor) {
+        victor.player.wins++;
+        if (this.series) {
+          victor.player.roundWins++;
+          if (victor.player.roundWins === this.series.target) this.series.champion = victor.player.id;
+        }
+      }
+      if (this.series && !this.series.champion) {
+        this.nextLevel = victor ? (this.level + 1) % quotes.length : this.level;
+      }
     }
     if (snapshot) {
       this.snapshot = snapshot;
       this.unconfirmed = new Set(snapshot.results.filter(p => !p.left && p.id !== 'host').map(p => p.id));
       this.confirmResults();
     }
-    this.advancing = this.continuous && validLevel(this.level + 1);
+    if (this.continuous && validLevel(this.level + 1)) this.nextLevel = this.level + 1;
+    this.advancing = this.nextLevel !== null;
     // Only the host advances. A fresh lobby generation fences out old scores
     // while both sides keep the results visible until the new clock is set.
     if (this.advancing) {
+      const delay = this.series ? seriesIntermission : intermission;
       if (this.host) {
         this.deadline = setTimeout(() => {
-          if (this.state === 'done' && this.advancing && this.reset(this.level + 1, '', true)) this.start();
-        }, intermission);
-      } else this.waitForStart(intermission);
+          if (this.state === 'done' && this.advancing && this.reset(this.nextLevel, '', true)) this.start();
+        }, delay);
+      } else this.waitForStart(delay);
     }
     this.ui.finish(this.mine, this.players);
   }
@@ -515,19 +563,21 @@ export class Match {
       if (m.version !== version || !validSettings(m) || typeof m.advancing !== 'boolean') {
         return this.fail('Incompatible room settings. Try a new invite.');
       }
-      const roster = readRoster(m.players, this.room.self, m.maxPlayers);
+      const roster = readRoster(m, this.room.self);
       if (!roster) return;
-      this.clearRound(this.advancing && m.advancing && m.continuous);
+      this.clearRound(m.advancing);
       if (this.advancing) this.waitForStart();
       this.players = roster;
       this.name = roster[this.index].name;
       this.hero = roster[this.index].hero;
       this.mode = m.mode;
       this.clash = m.clash;
+      this.format = m.format;
       this.maxPlayers = m.maxPlayers;
       this.countdown = m.countdown;
       this.continuous = m.continuous;
       this.level = m.level;
+      this.series = seriesFor(this, m.seriesRound);
       this.round = m.round;
       if (m.action === 'sync') {
         this.state = 'sync';

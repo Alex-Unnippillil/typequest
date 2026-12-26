@@ -95,9 +95,9 @@ export function createInterlude(root, draw = drawJourney) {
     waiting.hidden = true;
     root.hidden = canvas.hidden = skipButton.hidden = false;
     if (scene.party) {
-      waiting.querySelector('strong').textContent = scene.verdict;
-      waiting.querySelector('span').textContent = scene.stats;
-      waiting.querySelector('small').textContent = 'Next up · ' + scene.author;
+      waiting.querySelector(':scope > strong').textContent = scene.verdict;
+      waiting.querySelector(':scope > span').textContent = scene.stats;
+      waiting.querySelector(':scope > small').textContent = 'Next up · ' + scene.author;
     }
     if (!animate) return end(true);
     frame = requestAnimationFrame(paint);

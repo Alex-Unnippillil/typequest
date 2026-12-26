@@ -1,0 +1,182 @@
+/* A crown is a round win. A diamond is always a passage rune. */
+#panel.multi .format-picker {margin-block:8px 4px}
+#panel.multi .format-picker span {min-height:33px}
+#panel.lobby .config:has(#format) {grid-template-columns:1.15fr 1fr .77fr .83fr;gap:9px}
+#panel.lobby .config:has(#format) select {padding-inline:7px}
+.series-rule {display:flex;align-items:center;gap:9px;font-size:14px;line-height:1.24;color:var(--label);min-height:46px}
+.series-rule .icon {flex:none;color:var(--gold);font-size:22px}
+@media(max-width:610px) {
+  #panel.lobby .config:has(#format) {grid-template-columns:1fr 1fr;gap:8px}
+  #panel.lobby .config:has(#format) select {height:38px;padding-block:4px}
+  #panel.multi .format-picker span {min-height:30px}
+  .series-rule {justify-content:center;min-height:32px}
+}
+
+#level .series-short {display:none}
+.in-series #race .round-tally {
+  width:auto;max-width:none;flex:none;display:inline-flex;gap:2px;align-items:center;
+  font-size:clamp(13px,1.2vw,23px);color:#776e60;overflow:visible;
+}
+.round-tally i {display:inline-flex}
+.round-tally .won {color:var(--bright);filter:drop-shadow(0 0 3px #f9aa326e)}
+.round-tally .icon {width:1em;height:1em}
+.in-series .faceoff-dial span {font-size:calc(var(--seal)*.086);letter-spacing:.03em}
+.in-series #race>div>span:first-child,.in-series #race button {max-width:30%}
+@media(max-width:1080px) {
+  .in-series #level {font-size:11px;letter-spacing:1.3px;white-space:nowrap}
+  .in-series #level:before,.in-series #level:after {width:14px}
+}
+@media(max-width:700px) {
+  #level .series-label {display:none}
+  #level .series-short {display:inline}
+}
+@media(max-width:600px) {
+  .in-series #race>div {grid-template-columns:minmax(0,1fr) auto}
+  .in-series #race>div>span:first-child,.in-series #race button {max-width:100%}
+  .in-series #race .round-tally {grid-row:1;grid-column:2;justify-self:end}
+  .in-series #race small {grid-row:3;grid-column:1/-1;font-size:11px}
+}
+@media(min-width:1100px) and (max-width:1250px) {
+  .in-series #race small b {display:none}
+}
+.series-margin {text-align:center;color:var(--label);font-size:14px;margin-bottom:7px}
+.in-series #panel .duel-series {padding-block:10px;border-block:1px solid var(--bronze)}
+.in-series .duel-series span {color:var(--paper)}
+.in-series .duel-series b {color:var(--bright);font:700 18px var(--hero)}
+/* Results stay up until the synchronized start, including for a draw. */
+.in-versus #interlude .waiting {
+  background:radial-gradient(ellipse at center,#090806f7 20%,#090806ee 49%,#000d);
+  overflow:auto;justify-content:safe center;padding:12px 0 60px;
+}
+.in-versus #interlude .waiting>strong {font:700 clamp(26px,4vw,62px)/1.1 var(--hero);color:var(--bright)}
+.in-versus #interlude .waiting>span {font-size:clamp(15px,1.4vw,22px)}
+.in-versus #round-results {
+  background:var(--panel);border:1px solid var(--brass);border-image:var(--etched) / 17px;
+  box-shadow:0 0 0 1px var(--bronze);padding:18px 21px;text-align:left;
+  width:min(92vw,620px);margin:8px auto;
+}
+.in-versus #round-results .duel-place strong {font:600 15px var(--mono)}
+.in-versus #round-results .duel-place small {font-size:12px}
+.in-versus #round-results .duel-place div+div small {display:none}
+.in-versus #round-results .duel-place {padding:9px 6px}
+.in-versus #interlude .waiting>small {color:var(--gold)}
+@media(max-width:600px),(max-height:565px) {
+  .in-versus #round-results {margin:0 auto;padding:11px 10px}
+  .in-versus #round-results .duel-place {padding:6px 3px;gap:4px 7px}
+  .in-versus #round-results .duel-place strong {font-size:12px}
+  .in-versus #round-results .duel-summary {font-size:16px;margin:3px}
+  .in-versus #round-results .duel-place small {font-size:10px}
+}
+@media(max-height:485px) {
+  .in-versus #interlude .waiting {padding:6px 0 25px;gap:4px}
+  .in-versus #interlude .waiting>span,.in-versus #round-results .duel-place small {display:none}
+  .in-versus #round-results .duel-place {--seal:21px;padding:3px;font-size:12px}
+  .in-versus #round-results .duel-series {margin-top:4px;font-size:12px}
+}
+
+/* Winner close-up and stage. Only the magic layer is reflected. */
+#landscape[data-finish] #versus-hud,
+#landscape[data-finish] ~ #stage .level-title>:not(.finish-title) {visibility:hidden}
+#landscape[data-finish] ~ :is(#power,#stage-art) {visibility:hidden}
+#landscape[data-finish] #art {animation:finish-dusk 1.85s both}
+#landscape[data-finish] #motes {opacity:.46}
+.duel-fx {position:absolute;inset:0;width:100%;height:100%;z-index:2}
+[data-winner=right] .duel-fx {scale:-1 1}
+[data-winner=left] #rival-actor,[data-winner=right] #actor {
+  animation:finish-recoil 1.85s both;--kick:-1;
+}
+[data-winner=left] #rival-actor {--kick:1}
+.finish-strip {
+  position:absolute;z-index:3;top:1.6%;left:50%;translate:-50% 0;
+  width:min(64%,calc(2.18 * var(--scene)));height:17%;isolation:isolate;
+  display:flex;flex-direction:column;justify-content:center;padding-inline:6%;gap:4%;
+  text-shadow:0 2px 4px #000;overflow:hidden;
+  background:linear-gradient(105deg,#0a0806 36%,var(--finish-shade) 105%);
+  border-block:1px solid var(--brass);
+  clip-path:polygon(3% 0,100% 0,97% 100%,0 100%);
+  animation:finish-open .32s var(--settle) both;
+}
+.finish-strip:after {
+  content:"";position:absolute;inset:3px 0;border-block:1px solid #edc5825c;
+  background:linear-gradient(115deg,transparent 28%,#fff3 36%,transparent 42%) 140%/250% 100%;
+  animation:finish-light .78s .12s ease-out both;
+}
+.finish-strip i {
+  position:absolute;z-index:-1;right:-1%;width:61%;height:100%;overflow:hidden;
+  mask-image:linear-gradient(90deg,transparent,#000 21% 87%,transparent);
+}
+.finish-strip i:after {
+  content:"";position:absolute;top:50%;left:42%;translate:-50% -50%;height:214%;
+  aspect-ratio:4.55;background:url(assets/cutins.webp) center var(--portrait)/100% 305%;
+  scale:-1 1;animation:finish-portrait 1.85s ease-out both;
+}
+.finish-strip bdi {
+  font:700 clamp(16px,min(2.5vw,var(--scene)*.068),66px)/1 var(--hero);
+  color:var(--paper);max-width:48%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;
+}
+.finish-strip span,.finish-title small {
+  font-size:clamp(10px,min(1.06vw,var(--scene)*.032),24px);text-transform:uppercase;
+  letter-spacing:.18em;font-weight:700;color:var(--finish-tone);
+}
+.in-versus .level-title:has(.finish-title) {position:relative}
+.finish-title {
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;
+  isolation:isolate;animation:finish-legend .36s var(--settle) both;
+}
+.finish-title:before {
+  content:"";position:absolute;inset:-18% -20%;z-index:-1;
+  background:radial-gradient(ellipse,#000e 26%,#000a 43%,transparent 72%);
+}
+.finish-title b {font:700 clamp(24px,3.1vw,78px)/1.1 var(--hero);white-space:nowrap;color:var(--bright)}
+.finish-title small {display:flex;align-items:center;gap:10px;white-space:nowrap}
+.finish-title small:before,.finish-title small:after {
+  content:"";width:3em;height:1px;background:linear-gradient(90deg,transparent,var(--finish-tone));
+}
+.finish-title small:after {scale:-1 1}
+.finish-title button {font-size:13px;gap:6px;color:var(--label);margin-top:3px;padding:2px 10px}
+.finish-title button kbd {font-size:11px}
+@keyframes finish-open {from {clip-path:polygon(48% 0,55% 0,52% 100%,45% 100%)}}
+@keyframes finish-light {to {background-position:-40%}}
+@keyframes finish-portrait {from {scale:-1.13 1.13}}
+@keyframes finish-legend {from {translate:0 10px;opacity:0}}
+@keyframes finish-dusk {0%,100% {opacity:1} 23%,53% {opacity:.43} 64% {opacity:.75} 78% {opacity:.52}}
+@keyframes finish-recoil {
+  0%,60% {translate:0 0}
+  64% {translate:calc(var(--kick)*5%) -2%;filter:brightness(1.8)}
+  71% {translate:calc(var(--kick)*2%) 0;filter:brightness(1)}
+  77% {translate:calc(var(--kick)*3%) 0}
+  100% {translate:0 0}
+}
+@media(max-width:700px) {
+  .finish-strip {height:20%;width:92%;padding-inline:7%}
+  .finish-strip i:after {height:185%}
+  .finish-strip span {font-size:9px;letter-spacing:.08em}
+  .finish-title:before {inset:-10% 0}
+  .finish-title button kbd {display:none}
+}
+@media(max-height:570px) and (orientation:landscape) {
+  .finish-strip {height:22%;top:1%;width:54%}
+  .finish-strip span,.finish-title small,.finish-title button {display:none}
+  .finish-title b {font-size:20px}
+}
+
+.in-series #race .round-tally .won {color:#ffda76}
+.in-series #race .won .icon {filter:drop-shadow(0 0 2px #c87724)}
+.in-versus #round-results .duel-summary[style] {
+  display:flex;align-items:center;position:relative;isolation:isolate;overflow:hidden;
+  font-size:clamp(16px,2vw,22px);min-height:68px;border-block:1px solid var(--bronze);
+  color:var(--bright);text-align:left;padding:9px 39% 9px 12px;text-shadow:0 2px 4px #000;
+  background:linear-gradient(115deg,#0b0906,#1b140d);
+}
+.in-versus #round-results .duel-summary[style]:before {
+  content:"";position:absolute;z-index:-1;inset:0 -6% 0 auto;width:67%;
+  background:url(assets/cutins.webp) center var(--portrait)/100% 305% no-repeat;
+  mask-image:linear-gradient(90deg,transparent 3%,#000 35%,#000 58%,transparent 97%);
+}
+@media(max-width:600px) {
+  .in-versus #round-results .duel-summary[style] {min-height:54px}
+  .in-versus #round-results .duel-summary[style]:before {width:80%;right:-16%}
+}
+@media(max-height:485px) {
+  .in-versus #round-results .duel-summary[style] {min-height:26px;font-size:14px;padding-block:3px}
+}

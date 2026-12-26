@@ -16,6 +16,23 @@ function jewels(marks) {
     '<i role="img" data-mark="'+mark+'" aria-label="Rune '+(i+1)+' '+jewelState[mark]+'"></i>').join('')+'</em>';
 }
 
+// Match crowns stay separate from passage runes, including in Focus mode.
+function crowns(player,series,icon) {
+  if (!series) return '';
+  return '<span class="round-tally" role="img" data-wins="'+player.roundWins+'" aria-label="'+player.roundWins+
+    ' rounds won of '+series.target+' needed">'+Array.from({length:series.target},(_,i)=>
+      '<i'+(i<player.roundWins?' class="won"':'')+'>'+icon('crown-duotone')+'</i>').join('')+'</span>';
+}
+function roundLabel(match) {
+  const {round,target}=match.series;
+  const point=match.players.filter(p=>p.roundWins===target-1).length;
+  const stakes=point===match.players.length ? 'Decider' : point ? 'Match point' : 'Best of '+match.format;
+  const label=get('level');
+  label.innerHTML='<span class="series-label">Round '+round+' · '+stakes+'</span>'+
+    '<span class="series-short">R'+round+' · BO'+match.format+'</span>';
+  label.title='Best of '+match.format+' · Round '+round+' · Level '+(match.level+1);
+}
+
 function fighter(row,mine) {
   const {player}=row;
   const hero=heroFor(player.hero);
@@ -92,7 +109,7 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
   }
   race.addEventListener('click',event=>{
     const seat=event.target.closest('[data-watch]');
-    if (match && seat && !seat.disabled) {
+    if (match?.state==='playing' && seat && !seat.disabled) {
       watch(Number(seat.dataset.watch));
       focus();
     }
@@ -102,6 +119,7 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     const active=!!match;
     document.body.classList.toggle('in-versus',active);
     document.body.classList.toggle('in-clash',!!match?.clash);
+    document.body.classList.toggle('in-series',!!match?.series);
     get('battle-score').querySelector('small').textContent=active ? 'Style' : 'Score';
     get('author').title=active ? 'Versus passage' : 'Boss abilities and quote source';
     get('duel-time').hidden=true;
@@ -114,6 +132,7 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     rival.equip(null);
     board=prior=null;
     if (!match) return;
+    if (match.series) roundLabel(match);
     passage=match.text;
     magic=encounter;
     events={specials:0,overdrives:0};
@@ -126,7 +145,7 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
       const name=index===match.index?'You':player.name;
       return '<div style="'+palette(hero)+(index===match.index ? ';order:-1' : '')+'">'+(selectable ?
         '<button type="button" data-watch="'+index+'" title="Watch '+name+'" aria-label="Watch '+name+'">'+name+'</button>' :
-        '<span>'+name+'</span>')+'<div class="meter"><div></div></div><small><b></b><span></span></small></div>';
+        '<span>'+name+'</span>')+crowns(player,match.series,icon)+'<div class="meter"><div></div></div><small><b></b><span></span></small></div>';
     }).join('');
     watch((match.index+1)%board.seats.length);
   }
@@ -146,7 +165,7 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     if (!!next.charged!==!!old?.charged) rival.charge(!!next.charged);
     if (!miss && !advanced && !special) return;
     const interval=(next.elapsed-(old?.elapsed||0))/Math.max(1,next.correct-(old?.correct||0));
-    rival.hit(miss,special,row.finished,{interval,energy:Math.min(1,next.streak/15)},{
+    rival.hit(miss,special || row.finished,false,{interval,energy:Math.min(1,next.streak/15)},{
       magic,previousStreak:old?.streak || 0,streak:next.streak,space:passage[next.correct-1]===' ',overdrive:!!next.charged,
       ignition,phase:Math.min(2,Math.floor(3*next.correct/passage.length))
     },now);
@@ -242,18 +261,41 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     const phase=Math.min(2,Math.floor(3*run.correct/passage.length));
     if (special || stageArt) events.specials++;
     if (ignition) events.overdrives++;
-    player.hit(miss,special || stageArt,final,rhythm,{space,overdrive,streak,stageArt},now);
+    player.hit(miss,special || stageArt || final,false,rhythm,{space,overdrive,streak,stageArt},now);
     backdrop.hit({now,correct:!miss,streak,phase,space,final,special,overdrive,ignition,rhythm,stageArt});
     const label=final ? 'Finished' : ignition ? 'Overdrive' : special ? player.hero.ability : '';
     if (label) callout(hud.firstElementChild,label,motion);
   }
+  function settle(outcome) {
+    // In a party the winner may be off camera. Frame them opposite each
+    // viewer. The winner faces the runner-up, regardless of spectator picks.
+    board=outcome.board;
+    const opponent=outcome.won ? board.order[1] : outcome.victor;
+    if (opponent && opponent.index!==target) watch(opponent.index);
+    reflect(hud.firstElementChild,mine());
+    reflect(hud.lastElementChild,remote());
+    get('duel-time').hidden=true;
+    hud.querySelector('.duel-clock').textContent='VS';
+    board.seats.forEach((row,i)=>{
+      const track=race.children[i];
+      text(track.querySelector('small span'),row.finished ? row.hp+' HP' : row.player.left ? 'Left' : 'DNF');
+      const tally=track.querySelector('.round-tally');
+      if (tally) tally.outerHTML=crowns(row.player,match.series,icon);
+    });
+  }
+  function pose(right,miss,now) {
+    if (right) rival.pose(miss,now);
+    else player.hit(miss,!miss,!miss,{energy:1},{},now);
+  }
   function describe() {
     const remaining=match.finishBy ? get('duel-time').textContent+'. ' : '';
     const runes=match.clash ? 'You hold '+captured(mine())+' runes. '+remote().player.name+' holds '+captured(remote())+'. ' : '';
-    return remaining+runes+'You have '+mine().hp+' HP. '+remote().player.name+' has '+remote().hp+
+    const wins=match.series ? 'Round '+match.series.round+'. You have won '+mine().player.roundWins+
+      ' rounds. '+remote().player.name+' has won '+remote().player.roundWins+'. ' : '';
+    return remaining+wins+runes+'You have '+mine().hp+' HP. '+remote().player.name+' has '+remote().hp+
       ' HP and '+remote().correct+' keys complete.';
   }
-  return { begin, paint, strike, tick, describe, prompt, get active(){return !!match;},
+  return { begin, paint, strike, tick, describe, prompt, settle, pose, reset:backdrop.reset, get active(){return !!match;},
     metrics(data,charged,charge,results) {
       if (!match) return data;
       const score={...data,...events,charged,charge};
@@ -265,12 +307,13 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     } };
 }
 
-export function duelResult(players,length,index,icon,clash=false) {
-  const {seats,order,winners,uncontested,victor}=standings(players,length,clash,true);
+export function duelResult(players,length,index,icon,clash=false,series=null) {
+  const board=standings(players,length,clash,true);
+  const {seats,order,winners,uncontested,victor}=board;
   const me=seats[index];
   const tied=winners.length>1;
   const won=me===victor;
-  const title=uncontested ? 'Opponent left' : !me.finished ? 'Time’s up' : tied && me.rank===1 ?
+  const title=series?.champion ? (won ? 'Series won!' : 'Series complete') : uncontested ? 'Opponent left' : !me.finished ? 'Time’s up' : tied && me.rank===1 ?
     'Draw!' : won ? 'You won!' : tied ? 'Draw for first' : 'Duel complete';
   const lines=order.map(row=>{
     const p=row.player;
@@ -289,10 +332,16 @@ export function duelResult(players,length,index,icon,clash=false) {
   const summary=uncontested ? 'Uncontested · No win recorded' : tied ? 'Equal HP, mistakes and time' :
     leader.player.name+' wins '+(!runner.finished ? 'by completion' : leader.hp>runner.hp ?
       'by '+(leader.hp-runner.hp)+' HP' : leader.errors<runner.errors ? 'on fewer mistakes' : 'on time');
-  const series=seats.map(({player})=>'<span>'+player.name+' <b>'+player.wins+'</b></span>').join('');
+  const tally=seats.map(({player})=>'<span>'+player.name+' <b>'+(series ? player.roundWins : player.wins)+'</b></span>').join('');
   const art=victor ? ' style="'+palette(heroFor(victor.player.hero))+'"' : '';
-  const other='<div class="duel-results"><div class="duel-summary"'+art+'>'+summary+'</div>'+lines+
-    '<div class="duel-series">'+icon('trophy')+' Room wins '+series+'</div></div>';
-  return {won,title,other,me,verdict:won ? 'YOU WIN!' : tied && me.rank===1 ? 'DRAW!' :
-    !me.finished ? 'TIME’S UP' : uncontested ? 'NO CONTEST' : 'FINISH!'};
+  const margin=series && seats.length===2 ? ' '+Math.max(...seats.map(r=>r.player.roundWins))+'–'+
+    Math.min(...seats.map(r=>r.player.roundWins)) : '';
+  const banner=series?.champion ? leader.player.name+' wins the series'+margin :
+    series && tied ? 'Draw · Replay this passage' : summary;
+  const caption=series ? 'Best of '+(2*series.target-1)+' · Round '+series.round : 'Room wins';
+  const other='<div class="duel-results"><div class="duel-summary"'+art+'>'+banner+'</div>'+
+    (series?.champion ? '<div class="series-margin">Final round · '+summary+'</div>' : '')+lines+
+    '<div class="duel-series">'+icon('trophy')+caption+' '+tally+'</div></div>';
+  return {board,victor,won,title,other,me,verdict:won ? 'Round won' : tied && me.rank===1 ? 'Draw' :
+    !me.finished ? 'Time’s up' : uncontested ? 'No contest' : 'Round complete'};
 }

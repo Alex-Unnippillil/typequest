@@ -2,7 +2,8 @@ import { heroFor, heroPlacement } from './heroes.js';
 import { drawRunner } from './runner.js';
 import { drawArcanist } from './arcanist.js';
 import { drawRanger } from './ranger.js';
-import { combatMotion } from './combat.js';
+import { combatMotion, guardPose } from './combat.js';
+import { lean } from './duel-impact.js';
 import { impactAt } from './boss-combat.js';
 import { actionCostume } from './flourish.js';
 import { arrivalEffects, weaponEffects } from './techniques.js';
@@ -148,7 +149,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
   const combat = combatMotion();
   let overdrive = false;
 
-  function paint(now) {
+  function paint(now,contact) {
     if (!rig || !c) return;
     const animated = motion();
     if (!animated) {
@@ -156,10 +157,12 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
       now = 0;
     }
     const state = combat.sample(hero.id,now);
+    if (animated && contact) guardPose(hero.id,state,contact);
     c.clearRect(0,0,width,height);
     const full = fullEffects();
     if (state.arrival!=null && full) arrivalEffects(c,hero,rig,state);
     if (overdrive) orbit(c,rig,hero,now,false);
+    const recoil=animated && lean(c,rig,hero.id,state,contact);
     if (full && (state.action==='guard' || state.action==='return' || state.pose==='special')) {
       wake(c,rig,hero,state);
     }
@@ -168,6 +171,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     const action = extra ? state.action : state.pose;
     if (actor.dataset.action!==action) actor.dataset.action=action;
     if (animated) weaponEffects(c,hero,rig,state,combat.contacts,now,full);
+    if (recoil) c.restore();
     if (overdrive) orbit(c,rig,hero,now,true);
   }
 

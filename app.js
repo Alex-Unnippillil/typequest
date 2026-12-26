@@ -8,6 +8,7 @@ import { createScenery, worldName } from './scenery.js';
 import { createBattleView, encounters } from './encounters.js';
 import { sprites } from './frames.js';
 import { Match } from './matches.js';
+import { createFinisher } from './finisher.js';
 import { createFaceoff } from './faceoff.js';
 import { createVersusView, duelResult } from './versus-view.js';
 import { warmStage, sceneKey } from './preload.js';
@@ -55,7 +56,7 @@ document.querySelectorAll('[data-i]').forEach(el => el.outerHTML = icon(el.datas
 let level = profile.level;
 let run, letters, match, pauseAt, noticeTimer;
 let peer = !crypto.subtle;
-let selection = 'versus', state = 'idle', modal = '';
+let selection = 'versus', format = 1, state = 'idle', modal = '';
 const fullEffects = () => profile.particles && profile.intensity!=='soft';
 const player = createPlayer($('#ground'),$('#actor'),motion,fullEffects);
 const surge = createSurge($('#surge'),() => motion() && profile.particles && !panel.open);
@@ -69,6 +70,7 @@ const q = () => quotes[level];
 const cinema = createInterlude($('#interlude'));
 const scenesOn = () => profile.cutscenes && motion();
 const faceoff = createFaceoff(scenesOn);
+const finisher = createFinisher(scenesOn,fullEffects,versus);
 const runes = createRuneView(player,()=>!versus.active && scenesOn());
 const opening = createOpening($('#prologue'), $('#landscape'), fullEffects);
 let previousRun, transition, stopRoster, entryRevision=0;
@@ -113,12 +115,19 @@ function entrance(start = performance.now()) {
 }
 
 function advance(saved, fromResults = false) {
-  const index = saved.index + 1;
+  const index = saved.nextLevel ?? match?.nextLevel ?? saved.index + 1;
   if (panel.open) hide();
   $('#announcer').textContent = saved.title + ' ' + saved.stats + '. Level ' +
     (index+1) + ', ' + quotes[index].author + '. ' + storyAt(index);
   fitOverlay();
   if (match) $('#round-results').innerHTML = saved.standings;
+  // PvP has just played the winning move. Use the rest of the host's
+  // intermission for the scorecard, even when one peer skips the movie.
+  if (match && versus.active) {
+    $('#announcer').textContent = saved.title + '. ' + saved.stats + '. Next up, ' + quotes[index].author;
+    cinema.play({...saved,party:true,host:match.host,author:quotes[index].author},false);
+    return;
+  }
   cinema.play({
     ...saved, index, hero:player.hero.id, companion:fullEffects(), chapter:chapterNames[Math.floor(index/8)], world:worldName(index),
     author:quotes[index].author, magic:encounters[index],
@@ -138,6 +147,7 @@ function previewNext() {
   if (!match && !quest && level===quotes.length-1 && scenesOn()) {
     for (const hero of heroes) warmPoses(hero.id);
   }
+  if (match?.series) return warmStage((level+1)%quotes.length);
   if (quest || level + 1 >= quotes.length || (match && !match.continuous)) return;
   warmStage(level+1);
   if (scenesOn()) {
@@ -158,6 +168,7 @@ prefersStill.addEventListener('change', () => {
     dismissEntrance();
     runes.clear();
     if (cinema.active) cinema.skip();
+    finisher.skip();
   } else if (profile.hero) player.prepare();
 });
 
@@ -577,6 +588,7 @@ function reflectFlow(hit) {
 }
 
 function begin(i, start = null, challenge = null, recap = null) {
+  finisher.cancel();
   if (!recap) {
     cinema.cancel();
     $('#round-results').replaceChildren();
@@ -624,7 +636,8 @@ function begin(i, start = null, challenge = null, recap = null) {
   $('#multi').classList.toggle('active', !!match);
   $('#campaign').setAttribute('aria-current',match ? 'false' : 'page');
   $('#multi').setAttribute('aria-current',match ? 'page' : 'false');
-  const label=$('#level span');
+  const label=document.createElement('span');
+  $('#level').replaceChildren(label);
   label.textContent='Level '+pad(level+1);
   if (match || quest) {
     const prefix=document.createElement('span');
@@ -642,7 +655,7 @@ function begin(i, start = null, challenge = null, recap = null) {
     $('#spell').hidden=true;
     delete $('#landscape').dataset.phase;
   } else battle.begin(i, run, match);
-  $('#level').title = 'Chapter ' + (1 + Math.floor(i / 8)) + ' · ' + worldName(i);
+  if (!match?.series) $('#level').title = 'Chapter ' + (1 + Math.floor(i / 8)) + ' · ' + worldName(i);
   $('#race').hidden = !match;
   $('#map').innerHTML = match ? icon('sign-out') + 'Leave room' : icon('map-trifold') + 'Level map';
   $('#restart').hidden = !!match && !match.host;
@@ -665,7 +678,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   // A skipped transition can start typing before a scroll event is delivered.
   layout = null;
   if (!recap && profile.hero && !versus.active) entrance();
-  if (match?.continuous) previewNext();
+  if (match?.continuous || match?.series) previewNext();
 }
 function paintRace(remote = true) {
   if (!match) return;
@@ -899,7 +912,8 @@ function finish(data, players = []) {
   document.body.classList.remove('playing');
   const mode = match?.mode || (quest ? quest.pace ? 'challenge' : 'daily' : 'solo');
   const party = players.length > 1;
-  const outcome = mode==='versus' && party ? duelResult(players,run.text.length,match.index,icon,match.clash) : null;
+  const series = match?.series;
+  const outcome = mode==='versus' && party ? duelResult(players,run.text.length,match.index,icon,match.clash,series) : null;
   // Never convert a partial run into XP, a personal best or an unlock.
   if (data) profile.bestFlow = Math.max(rhythm.best,profile.bestFlow);
   const result = data ? record(profile, data, level, quotes.length, mode, outcome?.won, quest?.day, runes.chain.earned, score) :
@@ -921,17 +935,19 @@ function finish(data, players = []) {
       (score.points!=null ? '<small>'+number(score.points)+' pts</small>' : '') + '</b>' +
       '<span>' + score.wpm + ' WPM</span><span>' + (score.elapsed/1000).toFixed(2) + 's</span></div>').join('') + '</div>');
   const controls = match && !match.host ? '<p class="dim">Waiting for the host to choose the next round.</p>' :
+    series ? '<div class="buttons">'+button('lobby','Lobby','users','secondary')+
+      button('retry','Rematch','arrow-clockwise','primary')+'</div>' :
     '<div class="buttons">' + button('retry',match ? 'Rematch' : 'Retry','arrow-clockwise','secondary') +
     (quest ? button('home','Campaign','map-trifold','primary') :
      button(last ? (match ? 'lobby' : 'all') : 'next',last ? match ? 'Lobby' : 'Level map' : 'Next level',last ? 'map-trifold' : 'arrow-right','primary')) + '</div>';
-  playSound('level');
+  if (!outcome) playSound('level');
   const progress = mode === 'daily' ? '<div class="seal">' + icon('fire-fill') + profile.daily.streak +
     ' day streak' + (result.bonus ? ' · 100 bonus XP included' : '') + '</div>' : mode === 'challenge' ?
     '<div class="seal">' + icon('flag-banner') + quest.pace + ' WPM target · ' +
     (Math.abs(quest.elapsed - data.elapsed)/1000).toFixed(2) + 's ' + (data.elapsed < quest.elapsed ? 'ahead' : 'behind') + '</div>' : complete ? '<div class="seal">' + icon('shield-star-duotone') + chapterNames[chapter] + ' · ' +
     chapterStars(chapter) + ' / 24 stars</div>' : '';
   const follow = !match && !quest && !last ? '<div class="upnext">Next · ' + worldName(level+1) + ' · ' + quotes[level+1].author + '</div>' : '';
-  const actions = match ? '<div class="below">' + (match.host && !last ? button('lobby','Lobby','users','plain') : '') + button('leave','Leave room','sign-out','plain') + '</div>' :
+  const actions = match ? '<div class="below">' + (match.host && !last && !series ? button('lobby','Lobby','users','plain') : '') + button('leave','Leave room','sign-out','plain') + '</div>' :
     '<div class="below">' + button('map','Level map','map-trifold','plain') + button('board','Leaderboard','trophy','plain') + '</div>';
   // Keep the board optional and off the input path. Only complete solo runs qualify.
   if (!match) rememberRun(data);
@@ -955,14 +971,32 @@ function finish(data, players = []) {
     (!result.saved ? '<p>Storage is unavailable. Progress lasts until you reload.</p>' : '') +
     share;
   resultsScreen = [title,details + controls + follow + actions];
-  const more = !quest && !last && (!match || match.advancing);
+  const more = match ? match.advancing : !quest && !last;
   const verdict = party ? (outcome?.verdict ?? 'TEAM CLEAR!') :
     complete ? 'CHAPTER CLEAR!' : data.errors ? 'VICTORY!' : 'PERFECT!';
   const stats = data ? data.wpm + ' WPM   ·   ' + data.accuracy + '%   ·   +' + result.xp + ' XP' : 'Passage unfinished';
+  if (outcome) {
+    // Store the run immediately above. Only presentation waits for the
+    // confirmed winner. A fresh lobby/round always cancels stale callbacks.
+    if (panel.open) hide();
+    if (!more) input.blur();
+    versus.settle(outcome);
+    const nextLevel=match.nextLevel;
+    const reveal=()=>{
+      playSound('level');
+      if (more) return advance({index:level,nextLevel,title,verdict,stats,standings:other});
+      show('results', ...resultsScreen);
+      if (outcome.won) celebrate();
+    };
+    if (outcome.victor) hint(outcome.won ? 'Victory' : outcome.victor.player.name+' wins','trophy');
+    if (outcome.victor) finisher.play(outcome.victor,match,reveal);
+    else reveal();
+    return;
+  }
   if (more) {
     const recapControls = '<div class="buttons">' + button('replay','Retry','arrow-clockwise','secondary') +
       button('close','Continue','arrow-right','primary') + '</div>';
-    transition = {index:level, title, verdict, stats, points:outcome ? (data ? outcome.me.hp : 0) : score.total, rating:result.rating, data,
+    transition = {index:level, title, verdict, stats, points:score.total, rating:result.rating, data,
       standings:other, screen:[title,details + recapControls + actions]};
     if (match || profile.autoNext) {
       advance(transition);
@@ -972,7 +1006,7 @@ function finish(data, players = []) {
   input.blur();
   const receipt=()=>{
     show('results', ...resultsScreen);
-    if (!outcome || outcome.won) celebrate();
+    celebrate();
   };
   // A manual clear still shows the knockout. Record the result first, then
   // reuse the same skippable transition without ever creating another run.
@@ -1084,13 +1118,20 @@ function roomRules(mode) {
     mode === 'clash' ? 'Most HP wins. <b>650 accuracy</b> + <b>290 speed</b>. First clean capture of each rune earns <b>20 guard</b>.' :
     'Most HP at the finish wins. <b>65% accuracy</b> + <b>35% speed</b>.';
 }
+const formats = [[1,'Single'],[3,'Best of 3'],[5,'Best of 5']];
+function formatPicker() {
+  return '<fieldset class="segments format-picker"'+(selection==='coop'?' hidden':'')+
+    '><legend class="sr">Match format</legend><div>'+formats.map(([n,label]) =>
+      '<label><input type="radio" name="format" value="'+n+'"'+(format===n?' checked':'')+
+      '><span>'+label+'</span></label>').join('')+'</div></fieldset>';
+}
 function multiplayer() {
   const choice = (id, name, symbol) => '<button class="choice ' + (selection === id ? 'selected' : '') +
     '" data-action="' + id + '" aria-pressed="' + (selection === id) + '">' + icon(symbol) + '<span>' + name +
     '</span>' + icon(selection === id ? 'check-circle-fill' : 'caret-right') + '</button>';
   show('multi','Multiplayer','<div class="modes">' +
     choice('versus','Versus','sword-duotone') + choice('clash','Rune Clash','sparkle-duotone') + choice('coop','Co-op','users-duotone') +
-    '</div><p class="room-rules" aria-live="polite">' + roomRules(selection) + '</p>' + roomHeroes() +
+    '</div>'+formatPicker()+'<p class="room-rules" aria-live="polite">' + roomRules(selection) + '</p>' + roomHeroes() +
     '<div class="roster-fields">' + playerField(true) + '<label class="level-select">Starting passage' + chooseLevel(level,'pick') +
     '</label></div>' + (location.protocol === 'https:' ?
     '<label class="setting"><span>Prefer direct connection<small>WebRTC may share your IP address. An encrypted relay is the backup.</small></span>' +
@@ -1108,6 +1149,7 @@ function multiplayer() {
   };
 }
 function stopRoomClock() {
+  finisher.cancel();
   faceoff.clear();
   if (state === 'typing' || state === 'countdown') state = 'idle';
   document.body.classList.remove('playing');
@@ -1135,19 +1177,22 @@ function lobby(reason = '') {
     '<small>' + heroFor(hero).name + ' · ' + (mode==='versus' && wins ? wins+' win'+(wins===1?'':'s') : match.lengthFor(i)+' keys') + '</small></span>' +
     (host && i > 0 && !sync ? '<button class="tool" aria-label="Remove ' + name + '" title="Remove player" data-action="kick" data-id="' + id + '">' + icon('x') + '</button>' : '') +
     '</div>').join('');
+  const seriesRule=match.format>1 ? 'First to '+Math.ceil(match.format/2)+' wins. Draws replay.' : '';
   const options = host && !sync ? '<div class="config">' +
     config('mode','Mode',[['versus','Versus'],['clash','Rune Clash'],['coop','Co-op']],selectedMode) +
+    (mode==='versus' ? config('format','Format',formats,match.format) : '') +
     config('maxPlayers','Party size',[1,2,3,4].filter(n => n >= count).map(n => [n,n]),maxPlayers) +
     config('countdownTime','Countdown',[0,3,5,10].map(n => [n,n ? n+' sec' : 'Off']),countdown) + '</div>' +
     '<div class="room-options"><label class="level-select">Passage' + chooseLevel(match.level,'partyLevel') + '</label>' +
+    (seriesRule ? '<div class="series-rule">'+icon('trophy')+seriesRule+'</div>' :
     '<label class="setting" title="Start the next passage together after each round."><span>Continuous rounds</span>' +
-    '<input type="checkbox" id="continuous"' + (match.continuous ? ' checked' : '') + '></label></div>' :
-    '<p class="room-passage">Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author + ' · ' + (countdown ? countdown + 's countdown' : 'Instant start') + (match.continuous ? ' · Continuous rounds' : '') + '</p>';
+    '<input type="checkbox" id="continuous"' + (match.continuous ? ' checked' : '') + '></label>')+'</div>' :
+    '<p class="room-passage">'+(seriesRule ? '<b>Best of '+match.format+'</b> · '+seriesRule+'<br>' : '')+'Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author + ' · ' + (countdown ? countdown + 's countdown' : 'Instant start') + (match.continuous ? ' · Continuous rounds' : '') + '</p>';
   const invite = host && !sync && maxPlayers > 1 ? '<div class="invite"><input id="link" readonly aria-label="Invite link">' +
     button('copy','Copy invite','copy',count === 1 ? 'primary' : 'secondary') + button('copy-code','Copy code',null,'secondary') +
     (navigator.share ? '<button class="tool" data-action="share" aria-label="Share invite">' + icon('share-network') + '</button>' : '') +
     '</div><div id="copyNotice" role="status">Keep this tab open. Only share with friends.</div>' : '';
-  const start = count === 1 ? 'Practice solo' : (mode === 'versus' ? 'Start duel' : 'Start co-op') + ' · ' + count + ' players';
+  const start = count === 1 ? 'Practice solo' : (seriesRule ? 'Start series' : mode === 'versus' ? 'Start duel' : 'Start co-op') + ' · ' + count + ' players';
   const rename = sync ? '' : '<div id="renameRow" class="invite"' + (editing ? '' : ' hidden') + '>' +
     '<input id="nickname" aria-label="Display name" maxlength="20" placeholder="New nickname" autocomplete="off">' +
     button('save-name','Save',null,'secondary') + '</div>';
@@ -1194,7 +1239,7 @@ function connect(id, i, usePeer = peer, backup) {
   saveProfile(profile);
   if (run.start !== null && run.end === null) pauseAt ??= performance.now();
   show('joining',id ? 'Joining room' : 'Creating room','<p class="dim">Connecting…</p>' + button('leave','Cancel',null,'secondary full'));
-  match = new Match({id, name:profile.nickname, hero:profile.hero, ...roomMode(selection), level:i, peer:usePeer, backup, ui:{
+  match = new Match({id, name:profile.nickname, hero:profile.hero, ...roomMode(selection), format, level:i, peer:usePeer, backup, ui:{
     error(reason) {
       stopRoomClock();
       const completed = modal === 'results';
@@ -1264,6 +1309,7 @@ async function copyLink(btn) {
 }
 function act(action, el) {
   opening.stop();
+  if (finisher.active) return finisher.skip();
   if (action==='begin-now') return focusGame();
   if (action==='replay-opening' && state==='idle' && scenesOn() && !match) {
     hide();
@@ -1324,7 +1370,7 @@ function act(action, el) {
       battle.preview(panel);
       break;
     case 'next': case 'retry': {
-      const i = level + Number(action === 'next');
+      const i = match?.series?.startLevel ?? level + Number(action === 'next');
       if (match) { if (match.reset(i)) match.start(); }
       else if (action === 'next' && transition) return advance(transition,true);
       else begin(i,null,action === 'retry' ? quest : null);
@@ -1343,6 +1389,7 @@ function act(action, el) {
     case 'clash': case 'coop': case 'versus': {
       // Preserve form values, focus and scroll position when changing sides.
       selection = action;
+      $('.format-picker').hidden=selection==='coop';
       $('.room-rules').innerHTML = roomRules(selection);
       for (const choice of panel.querySelectorAll('.modes .choice')) {
         const selected = choice.dataset.action===selection;
@@ -1422,10 +1469,15 @@ panel.addEventListener('click',event => {
   if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeView();
 });
 panel.addEventListener('change', event => {
+  if (event.target.name==='format') { format=Number(event.target.value); return; }
   if (match?.host && event.target.id === 'continuous') return match.configure({continuous:event.target.checked});
   if (event.target.id === 'direct') { peer = event.target.checked; return; }
   if (event.target.id === 'ranking') return renderRanking();
   const key = event.target.dataset.config;
+  if (match?.host && key==='format') {
+    if (match.configure({format:Number(event.target.value)})) format=match.format;
+    return;
+  }
   if (match?.host && key==='mode') return match.configure(roomMode(event.target.value));
   if (match?.host && key) return match.configure({[key === 'countdownTime' ? 'countdown' : key]:Number(event.target.value)});
   if (match?.host && event.target.id === 'partyLevel') return match.configure({level:Number(event.target.value)});
@@ -1485,6 +1537,11 @@ window.addEventListener('keydown',event => {
     return;
   }
   if (event.ctrlKey || event.metaKey || event.altKey) return;
+  if (finisher.active && ['Enter','Escape',' ','Tab'].includes(event.key)) {
+    event.preventDefault();
+    if (!event.repeat) finisher.skip();
+    return;
+  }
   if (opening.active && ['Enter','Escape',' ','Tab'].includes(event.key)) {
     event.preventDefault();
     if (!event.repeat) {

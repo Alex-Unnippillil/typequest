@@ -31,11 +31,16 @@ async function open(t, options = {}) {
     finish(me, roster){ finishes.push([me?.correct ?? null, roster.map(p => p.score?.correct)]); },
   };
   const host = new Match({ countdown: 0, ...options, ui });
-  t.after(() => {
+  t.after(async () => {
     host.close();
     for (const p of peers) p.close();
+    const closed = once(server,'close');
     server.close();
     server.closeAllConnections();
+    // Let aborted stream readers release watchdogs before the next test
+    // installs a fresh mock clock with a new set of timeout IDs.
+    await closed;
+    await wait(0);
     delete globalThis.location;
   });
   await until(() => host.state === 'lobby');
@@ -361,10 +366,10 @@ test('hero selection follows the seat through renames and rematches, never accep
 
 test('a mismatched protocol is rejected on admission without reserving a seat', async t => {
   const {host,join,problems} = await open(t);
-  assert.equal(host.lineup().version,5);
+  assert.equal(host.lineup().version,6);
   const send = Match.prototype.send;
   const old = t.mock.method(Match.prototype,'send',function(action,fields,to) {
-    return send.call(this,action,action === 'join' ? {...fields,version:4} : fields,to);
+    return send.call(this,action,action === 'join' ? {...fields,version:5} : fields,to);
   });
   const outdated = await join('Older page');
   assert.equal(outdated.state,'closed');
@@ -374,7 +379,7 @@ test('a mismatched protocol is rejected on admission without reserving a seat', 
   old.mock.restore();
   const current = await join('Refreshed');
   assert.equal(current.state,'lobby');
-  current.receive({...host.lineup(),action:'sync',round:1,version:4},'host');
+  current.receive({...host.lineup(),action:'sync',round:1,version:5},'host');
   assert.equal(current.state,'closed');
   assert.match(problems.pop(),/Incompatible/);
 });
@@ -771,4 +776,194 @@ test('Rune Clash rejects rewritten finishes and releases a late guest’s rune a
   assert.deepEqual(guest.players,host.players);
   assert.deepEqual(rival.players,host.players);
   assert.deepEqual(guest.players.map(p => p.wins),[1,0,0]);
+});
+
+test('only hosts can set first-to-two or first-to-three, and practice and co-op stay single rounds', async t => {
+  const {host,join} = await open(t,{format:3,continuous:true});
+  assert.equal(host.continuous,false);
+  assert.equal(host.series,null);
+  assert.ok(host.start());
+  host.update(score(host.text.length));
+  assert.equal(host.series,null);
+  assert.equal(host.players[0].roundWins,0);
+  assert.equal(host.advancing,false);
+  host.reset();
+  const guest = await join();
+  assert.equal(guest.format,3);
+  for (const format of [0,2,4,7,-1,null,'5',true]) assert.equal(host.configure({format}),false);
+  assert.equal(guest.configure({format:5}),false);
+  assert.equal(host.configure({continuous:true}),false);
+  assert.ok(host.configure({mode:'coop'}));
+  await until(() => guest.mode === 'coop');
+  assert.equal(guest.format,1);
+  assert.equal(host.configure({format:3}),false);
+  assert.ok(host.configure({mode:'versus',continuous:true}));
+  assert.ok(host.configure({clash:true,format:5}));
+  await until(() => guest.format === 5);
+  assert.ok(guest.clash && !guest.continuous);
+});
+
+for (const {format,clash,seats,sequence} of [
+  {format:3,clash:false,seats:2,sequence:[1,null,0,1]},
+  {format:5,clash:true,seats:2,sequence:[0,1,0,1,0]},
+  {format:3,clash:true,seats:4,sequence:[0,1,2,3,3]},
+  {format:5,clash:false,seats:3,sequence:[2,2,2]},
+]) {
+  test((clash?'Rune Clash':'Versus')+' best of '+format+' settles once with '+seats+' players and keeps the invite', async t => {
+    t.mock.timers.enable({apis:['setTimeout']});
+    const startLevel = quotes.length-1;
+    const {host,join,finishes,problems} = await open(t,{format,clash,level:startLevel});
+    const party = [host];
+    while (party.length < seats) party.push(await join('Guest'));
+    const target = Math.ceil(format/2);
+    const invite = host.invite;
+    const wins = Array(seats).fill(0);
+    const send = host.room.send;
+    // Roster sync has to restore the ongoing series even if a lobby frame is lost.
+    t.mock.method(host.room,'send',(packet,to) => packet.action === 'lobby' || send(packet,to));
+    assert.ok(host.start());
+    let level = startLevel;
+    for (const [i,winner] of sequence.entries()) {
+      await allIn(party,'playing');
+      const round = i+1;
+      for (const [seat,m] of party.entries()) {
+        assert.deepEqual(m.series,{round,target,champion:null,startLevel});
+        assert.deepEqual(m.players.map(p=>p.roundWins),wins);
+        assert.equal(m.level,level);
+        assert.equal(m.nextLevel,null);
+        // The clash winner prevails on checkpoint times alone.
+        const ahead = winner === seat || winner === null;
+        const finish = score(m.text.length,clash || ahead ? 8000 : 9500);
+        if (clash) finish.runes = ahead ? [1000,2000,3000] : [1100,2200,3300];
+        m.update(finish);
+      }
+      await allIn(party,'done');
+      const replay = {action:'done',round:host.round,...host.snapshot};
+      if (winner !== null) wins[winner]++;
+      const champion = wins.indexOf(target);
+      const next = champion < 0 ? (winner === null ? level : (level + 1) % quotes.length) : null;
+      for (const m of party) {
+        if (!m.host) m.receive(replay,'host');
+        assert.deepEqual(m.players,host.players);
+        assert.deepEqual(m.players.map(p=>p.roundWins),wins);
+        assert.deepEqual(m.players.map(p=>p.wins),wins);
+        assert.deepEqual(m.series,{round,target,champion:party[champion]?.room.self ?? null,startLevel});
+        assert.equal(m.nextLevel,next);
+        assert.equal(m.advancing,champion < 0);
+      }
+      assert.equal(finishes.length,round*seats);
+      t.mock.timers.tick(5199);
+      assert.equal(host.state,'done');
+      t.mock.timers.tick(1);
+      if (next !== null) {
+        await allIn(party,'playing');
+        level = next;
+        party[1].receive(replay,'host');
+        assert.equal(party[1].players[0].score,null);
+      }
+    }
+    t.mock.timers.tick(6000);
+    assert.ok(party.every(m=>m.state === 'done' && m.series.champion));
+    assert.ok(host.reset(host.series.startLevel));
+    assert.ok(host.start());
+    await allIn(party,'playing');
+    for (const m of party) {
+      assert.deepEqual(m.series,{round:1,target,champion:null,startLevel});
+      assert.deepEqual(m.players.map(p=>p.wins),wins);
+      assert.ok(m.players.every(p=>p.roundWins === 0));
+    }
+    assert.equal(host.invite,invite);
+    assert.deepEqual(problems,[]);
+  });
+}
+
+test('a manual reset or departure drops the series and pending rollover, retaining earned room wins', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {host,join,problems} = await open(t,{format:3});
+  const a = await join('A'), b = await join('B');
+  const party = [host,a,b];
+  const finish = async () => {
+    assert.ok(host.start());
+    await allIn(party,'playing');
+    for (const m of party) m.update(score(m.text.length,m.host ? 6000 : 9000));
+    await allIn(party,'done');
+  };
+  await finish();
+  assert.equal((await join('Late')).state,'closed');
+  assert.match(problems.pop(),/progress/);
+  assert.ok(host.reset());
+  await allIn(party,'lobby');
+  t.mock.timers.tick(5200);
+  assert.ok(party.every(m=>m.state==='lobby' && !m.series && m.players[0].roundWins===0));
+  await finish();
+  b.close();
+  await allIn([host,a],'lobby');
+  t.mock.timers.tick(5200);
+  for (const m of [host,a]) {
+    assert.equal(m.format,3);
+    assert.equal(m.advancing,false);
+    assert.equal(m.nextLevel,null);
+    assert.equal(m.series,null);
+    assert.equal(m.players[0].wins,2);
+    assert.equal(m.players[0].roundWins,0);
+  }
+  host.start();
+  await allIn([host,a],'playing');
+  host.update(score(host.text.length));
+  a.close();
+  await until(() => host.state==='lobby');
+  assert.equal(host.series,null);
+  assert.equal(host.players[0].wins,2);
+});
+
+test('a timeout awards one round, dropped results recover once, and championship survives departure', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {host,join,finishes} = await open(t,{format:3});
+  const guest = await join();
+  const party = [host,guest];
+  const send = host.room.send;
+  let dropped = false;
+  t.mock.method(host.room,'send',(packet,to) => {
+    if (!dropped && packet.action === 'done') { dropped = true; return true; }
+    return send(packet,to);
+  });
+  host.start();
+  await allIn(party,'playing');
+  host.update(score(host.text.length));
+  await until(() => guest.finishBy);
+  t.mock.timers.tick(30_000);
+  assert.equal(host.state,'done');
+  assert.equal(guest.state,'playing');
+  t.mock.timers.tick(1000);
+  await allIn(party,'done');
+  assert.deepEqual(guest.players,host.players);
+  assert.equal(guest.players[0].roundWins,1);
+  t.mock.timers.tick(4200);
+  await allIn(party,'playing');
+  host.update(score(host.text.length));
+  guest.update(score(guest.text.length,9000));
+  await allIn(party,'done');
+  assert.equal(finishes.length,4);
+  assert.equal(guest.series.champion,'host');
+  guest.close();
+  await until(() => host.players[1].left);
+  assert.equal(host.series.champion,'host');
+  assert.equal(host.players[0].roundWins,2);
+  assert.equal(host.state,'done');
+});
+
+test('sync rejects impossible series tallies before changing the roster', async t => {
+  const {host,join} = await open(t,{format:3});
+  const guest = await join();
+  const sync = {...host.lineup(),action:'sync',round:host.round + 1,advancing:true,seriesRound:2};
+  for (const [seriesRound,roundWins,wins] of [[0,0,0],[1,0,0],[3,0,0],[2,2,2],[2,1,0],[2,-1,1],[2,0.5,1]]) {
+    const players = [{...sync.players[0],roundWins,wins},sync.players[1]];
+    guest.receive({...sync,players,seriesRound},'host');
+    assert.equal(guest.state,'lobby');
+    assert.equal(guest.series,null);
+    assert.equal(guest.players[0].roundWins,0);
+  }
+  const players = sync.players.map(p=>({...p,wins:1,roundWins:1}));
+  guest.receive({...sync,players},'host');
+  assert.equal(guest.state,'lobby');
 });

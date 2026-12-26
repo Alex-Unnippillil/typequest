@@ -19,9 +19,9 @@ async function verify(browser,width,height) {
     const w=canvas.width=document.getElementById('landscape').clientWidth;
     const h=document.getElementById('landscape').clientHeight;
     canvas.height=Math.round(h*.7);
-    window.frame=time=>{
+    window.frame=(time,contact)=>{
       c.clearRect(0,0,w,h);
-      rival.paint(c,time,w,h);
+      rival.paint(c,time,w,h,true,contact);
       if (!c.getTransform().isIdentity || c.globalAlpha!==1) throw Error('Leaked canvas state');
       const pixels=c.getImageData(0,0,w,canvas.height).data;
       let sum=0,count=0;
@@ -70,6 +70,30 @@ async function verify(browser,width,height) {
     assert.equal(final.pose,'finale');
     assert.equal(victory.pose,'victory');
     for(const still of [reset,idle]) assert.deepEqual(still,{pose:'idle',active:false,x:null});
+
+    const exchange=await page.evaluate(()=>{
+      strike(91000,{streak:1});
+      const incoming=rival.reaction(91442);
+      // An incoming bolt is mirrored by the shared canvas. Reuse the
+      // contact to test the waiting opponent's response in isolation.
+      frame(91442);
+      rival.reset();
+      const guard=frame(91442,incoming);
+      const clear=rival.reaction(91443);
+      rival.pose(false,92000);
+      const finisher=frame(92200),hold=frame(92800),rest=frame(94000);
+      rival.pose(true,95000);
+      const loss=frame(95200);
+      rival.reset();
+      return {guard,clear,finisher,hold,rest,loss};
+    });
+    assert.equal(exchange.guard.pose,'guard');
+    assert.ok(exchange.guard.x>0);
+    assert.equal(exchange.clear,undefined);
+    assert.deepEqual(exchange.finisher,{pose:'finale',active:true,x:null});
+    assert.equal(exchange.hold.pose,'victory');
+    assert.equal(exchange.loss.pose,'guard');
+    assert.deepEqual(exchange.rest,{pose:'idle',active:false,x:null});
   }
   await page.emulateMedia({reducedMotion:'reduce'});
   assert.deepEqual(await page.evaluate(()=>{

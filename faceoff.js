@@ -30,7 +30,10 @@ function lineup(match) {
   const dial=document.createElement('div');
   dial.className='faceoff-dial';
   const label=document.createElement('span');
-  label.textContent=match.clash ? 'Clash' : 'VS';
+  if (match.series) {
+    dial.classList.add('series-dial');
+    label.textContent='Round '+match.series.round;
+  } else label.textContent=match.clash ? 'Clash' : 'VS';
   dial.append(label);
   panel.append(dial);
   return panel;

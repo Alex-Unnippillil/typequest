@@ -10,6 +10,7 @@ import { summonTrack, drawSummon } from './summon.js';
 import { drawStageCast } from './stage-cast.js';
 import { assistStage } from './assist-stage.js';
 import { interception } from './clash-effects.js';
+import { incoming, deflect } from './duel-impact.js';
 
 // Decorative layer only. Nothing here controls hit detection, score or match timing.
 const tau = 2 * Math.PI;
@@ -403,7 +404,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       star(x, y, size * .8 * alpha, '#fffdf4', alpha);
       glow(texture, x, y, size * 3.8, 5 * unit, alpha);
     }
-    if (e.spell) {
+    if (e.spell && !rival) {
       const size = (40 + power * 19 + 17 * Math.sin(Math.PI * t)) * unit;
       glyph(x, y - size * .25 * t, t, blocked, e.spell.phase, size, (1-t)**1.25,
         e.spell.assist ? null : e.spell.hero);
@@ -529,7 +530,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     ctx.clearRect(0, 0, w, h);
     intricate = fullEffects();
     if (!intricate) spirits.reset();
-    player?.paint(now);
+    const leftGuard=rival?.reaction(now);
+    player?.paint(now,leftGuard);
     if (pressure<.68 || time-paintedSky>(pressure>.92 ? .15 : .104)) {
       theme.vista?.paint(time,gust,wardPhase,accent,danger);
       paintedSky=time;
@@ -538,17 +540,21 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (!rival) orbit();
     // Resolve contact before drawing the body. A returning bolt and its
     // reaction must appear on the same frame, even after a missed paint.
-    let major,minor;
+    let major,minor,rightGuard;
     if (!cleared) for (const e of effects) {
       const shot=e.shot ? e : e.spell;
       if (!shot || shot.echo) continue;
       const at=shot.start+shot.duration;
+      if (rival) {
+        rightGuard=incoming(rightGuard,shot,(time-at)*1000);
+        continue;
+      }
       if (time<at) continue;
-      if (!rival && e.shot && time-at<.4) guardian.hit(at,shot);
+      if (e.shot && time-at<.4) guardian.hit(at,shot);
       // Each wave stays attached to the shot when it becomes a burst.
       // Only the newest pair survives a fast volley, ordered by contact
       // instead of launch (flight times vary with the casting arc).
-      if (!rival && intricate && shot.hero && !shot.assist && time-at<wardSpan(shot)) {
+      if (intricate && shot.hero && !shot.assist && time-at<wardSpan(shot)) {
         if (shot.power>=2) {
           if (!major || at>major.start+major.duration) major=shot;
         } else if (!minor || at>minor.start+minor.duration) minor=shot;
@@ -591,8 +597,16 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const spirit = spirits.advance(dt,portrait || duo.active,time);
     if (spirit && spirit.hero!==player?.hero) spirits.reset();
     else if (spirit) drawSummon(ctx,spirit,w,h,heroLights.get(spirit.hero.id),pressure<.68);
-    if (rival) rival.paint(ctx,now,w,h,rich);
-    else guardian.particlesAt(ctx,time,w,h,intricate && pressure<.88);
+    if (rival) {
+      rival.paint(ctx,now,w,h,rich,rightGuard);
+      if (intricate && leftGuard && player) {
+        ctx.save();
+        ctx.translate(w,0);
+        ctx.scale(-1,1);
+        deflect(ctx,leftGuard,player.hero,heroPlacement(w,h,player.hero.id).height,rich);
+        ctx.restore();
+      }
+    } else guardian.particlesAt(ctx,time,w,h,intricate && pressure<.88);
     if (counters.active) counters.paint(ctx,time,w,h,heroPlacement(w,h,player.hero.id),intricate,guardian.anchor);
     // Keep the folding limbs readable over the last explosion.
     if (!rival && (onBanner || cleared)) guardian.paint(ctx,time,w,h,lead,intricate);

@@ -6,6 +6,7 @@ import { splinters, wardSpan } from './ward-light.js';
 import { summonTrack, drawSummon } from './summon.js';
 import { halo } from './halo.js';
 import { clashTrack, interception } from './clash-effects.js';
+import { incoming, deflect } from './duel-impact.js';
 
 function layer(id) {
   const canvas=document.createElement('canvas');
@@ -30,11 +31,13 @@ function bolt(c,shot,t,lift,r,light) {
 // Mirror once on the shared effects canvas, just as CSS mirrors the actor.
 export function createRival(motion,fullEffects=()=>true) {
   let actor,ground,player,light,visible=false,prepared=false,variant=0;
+  let poseUntil=0;
   const shots=[];
   const spirits=summonTrack();
   const clashes=clashTrack();
 
   function clear() {
+    poseUntil=0;
     clashes.reset();
     spirits.reset();
     shots.length=variant=0;
@@ -90,15 +93,28 @@ export function createRival(motion,fullEffects=()=>true) {
     if (shots.length>16) shots.shift();
   }
 
-  function paint(c,now,w,h,rich=true) {
+  function reaction(now) {
+    let contact;
+    for (const shot of shots) contact=incoming(contact,shot,now-shot.start-shot.duration);
+    return contact;
+  }
+
+  function pose(miss,now) {
+    if (!visible || !motion()) return;
+    player.hit(miss,!miss,!miss,{energy:1},{},now);
+    poseUntil=now+1750;
+  }
+
+  function paint(c,now,w,h,rich=true,contact) {
     if (!visible) return;
     if (!motion()) return reset();
     if (!prepared) {
       player.prepare();
       prepared=true;
     }
-    player.paint(now);
-    if (!shots.length && !spirits.active && !clashes.active) return;
+    if (now>=poseUntil) poseUntil=0;
+    player.paint(now,contact);
+    if (!shots.length && !spirits.active && !clashes.active && !contact) return;
     const rig=heroPlacement(w,h,player.hero.id);
     const size=rig.height;
     const unit=Math.min(1.45,size/190);
@@ -150,12 +166,13 @@ export function createRival(motion,fullEffects=()=>true) {
       }
     }
     c.restore();
+    if (full) deflect(c,contact,player.hero,size,rich);
     clashes.paint(c,now,w,h,rich);
   }
 
   return {
-    equip, hit, paint, reset,
-    get active() { return shots.length>0 || spirits.active || clashes.active; },
+    equip, hit, paint, reset, reaction, pose,
+    get active() { return poseUntil>0 || shots.length>0 || spirits.active || clashes.active; },
     volley(shot,now) { if (visible && motion()) clashes.fire('left',shot,now,shot.duration*1000); },
     capture(side,id,slot,now,texture) { if (visible && motion()) clashes.capture(side,id,slot,now,texture); },
     charge(active) { if (visible) player.charge(active); },

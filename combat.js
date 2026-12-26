@@ -96,6 +96,17 @@ function gesture(id,move,body,t) {
   return cel;
 }
 
+// A duel hit borrows guard cels only on an idle frame. It never calls
+// combat.hit(), so it cannot consume a cast, parry, or the next keystroke.
+export function guardPose(id,state,contact) {
+  if (state.pose!=='idle' || state.arrival!=null) return;
+  const {shot,heavy,wind,t}=contact;
+  state.style=heavy ? 'break' : shot.power || shot.hot ? 'brace' : 'guard';
+  state.t=wind*impactAt+t*(1-impactAt);
+  state.action='guard';
+  state.cel=gesture(id,state,state.body,state.t);
+}
+
 // Sample on the existing battle clock. There is only one active gesture.
 // Contacts have short, independent lifetimes so fast hands can light the
 // weapon repeatedly even while the body is still committed to a jump.
