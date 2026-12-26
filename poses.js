@@ -55,10 +55,32 @@ export function warmPoses(id,{preview=false}={}) {
   return entry.ready;
 }
 
+async function bitmapPlate(entry,id,spec,url,priority) {
+  try {
+    const response=await fetch(url,{priority});
+    if (!response.ok || sheets.get(id)!==entry) return false;
+    const bitmap=await createImageBitmap(await response.blob());
+    if (sheets.get(id)!==entry || bitmap.width!==spec.width*2 || bitmap.height!==spec.height*2) {
+      bitmap.close();
+      return false;
+    }
+    registerDensity(bitmap,2);
+    entry.image=bitmap;
+    return true;
+  } catch { return false; }
+}
+
 function decodePlate(entry,id,spec,density) {
+  const url=new URL('./assets/'+spec.sources[density],import.meta.url);
+  const priority=id==='stride' || id.includes('-') ? 'low' : 'high';
+  // HTMLImageElement.decode() permits eviction before first use. Drawing
+  // from that element can then decode a whole WebP on the combat frame.
+  // Decode the compressed bytes into an independent bitmap asynchronously.
+  if (density===2 && globalThis.createImageBitmap && url.protocol!=='file:')
+    return bitmapPlate(entry,id,spec,url,priority);
   const img = new Image();
   img.decoding = 'async';
-  img.fetchPriority = id==='stride' || id.includes('-') ? 'low' : 'high';
+  img.fetchPriority = priority;
   return new Promise(resolve=>{
     img.onload = async () => {
       try {
@@ -90,7 +112,7 @@ function decodePlate(entry,id,spec,density) {
       } catch { resolve(false); }
     };
     img.onerror = () => resolve(false);
-    img.src = new URL('./assets/'+spec.sources[density],import.meta.url);
+    img.src = url;
   });
 }
 

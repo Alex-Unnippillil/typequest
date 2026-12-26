@@ -52,7 +52,7 @@ async function check(browser) {
       if (!sources[2]) continue;
       await warmPoses(id);
       const sheet=poseImage(id);
-      if (spriteDensity(sheet)!==2 || !(sheet instanceof HTMLImageElement))
+      if (spriteDensity(sheet)!==2 || !(sheet instanceof ImageBitmap))
         throw Error('Missing direct high-density image for '+id);
       const original=new Image();
       original.src='assets/'+sources[1];

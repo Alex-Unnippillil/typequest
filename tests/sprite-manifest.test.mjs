@@ -15,6 +15,8 @@ test('density selection rounds up only to registered plates, capped at double sc
   assert.deepEqual(spriteChoices(spec,1,3840,{deviceMemory:8}),[2,1.5,1]);
   assert.deepEqual(spriteChoices(spec,2,3840,{deviceMemory:4}),[1]);
   assert.deepEqual(spriteChoices(spec,2,3840,{connection:{saveData:true}}),[1]);
+  assert.deepEqual(spriteChoices(spec,3,390,{deviceMemory:8}),[1]);
+  assert.deepEqual(spriteChoices(spec,3,480,{deviceMemory:8}),[2,1.5,1]);
   for (const hero of heroes) {
     for (const suffix of ['','-arts','-spirit']) {
       const id=hero.id+suffix;

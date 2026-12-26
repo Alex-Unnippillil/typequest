@@ -18,6 +18,9 @@ for (const id of ['vanguard','arcanist','ranger']) {
 // decodes to 24 MiB, so bound upgrades and opt out on constrained devices.
 export function spriteDemand(dpr=globalThis.devicePixelRatio || 1,width=globalThis.innerWidth,nav=globalThis.navigator) {
   if (nav?.connection?.saveData || nav?.deviceMemory<=4) return 1;
+  // On the compact stage the standing hero occupies at most 24.9% of
+  // the width. A 1x cel still covers a 300-device-pixel figure there.
+  if (width<=700 && width*dpr<=1200) return 1;
   return width>=3000 ? 2 : Math.min(2,Math.max(1,dpr));
 }
 export function spriteChoices(entry,dpr,width,nav) {
