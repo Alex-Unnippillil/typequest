@@ -150,6 +150,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
   let hero = heroFor(), rig, width, height, costume, alternate;
   const combat = combatMotion();
   let overdrive = false;
+  let selected=false, demand, revision=0;
 
   function paint(now,contact,assist) {
     if (!rig || !c) return;
@@ -186,7 +187,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
   }
 
   function resize() {
-    if (!base || !c) return;
+    if (!base || !c || demand===undefined) return;
     const w = actor.parentElement.clientWidth;
     width = actor.clientWidth;
     height = actor.clientHeight;
@@ -225,13 +226,14 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
   // Prepare at most one in each available idle period. Never force work
   // onto a busy frame or retain an unequipped hero through a callback.
   let pending=null;
-  function warmCostumes(retries=8) {
+  function warmCostumes(retries=32) {
     if (pending!==null || !window.requestIdleCallback || !motion()) return;
     pending=window.requestIdleCallback(deadline=>{
       pending=null;
       if (document.hidden || !motion()) return;
-      if (deadline.timeRemaining()<4) {
-        // Persistently busy browsers can keep drawing on demand.
+      if (deadline.timeRemaining()<1.5) {
+        // A 240 Hz frame lasts only 4.17 ms. Accept short idle windows,
+        // retry through a busy entrance, then fall back to on-demand cels.
         if (retries) warmCostumes(retries-1);
         return;
       }
@@ -239,12 +241,12 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     });
   }
 
-  let selected=false, demand;
   function loadCostumes() {
     const id = hero.id;
+    const request=++revision;
     demand=spriteDemand();
     warmPoses(id).then(ok=>{
-      if (ok && hero.id===id) {
+      if (ok && request===revision) {
         costume=costumeSet(hero,costume);
         actor.dataset.art='sprite';
         actor.dataset.density=String(spriteDensity(costume.sheet));
@@ -256,7 +258,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     if (fullEffects()) warmPoses(id+'-spirit');
     if (costume || alternate) warmCostumes();
     warmPoses(id+'-arts').then(ok=>{
-      if(ok && hero.id===id) {
+      if(ok && request===revision) {
         alternate=actionCostume(hero,alternate);
         actor.dataset.arts='ready';
         warmCostumes();
@@ -269,14 +271,30 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     loadCostumes();
   }
 
+  function dropCostumes() {
+    if (pending!==null) window.cancelIdleCallback(pending);
+    pending=null;
+    costume = alternate = null;
+    delete actor.dataset.arts;
+    delete actor.dataset.density;
+  }
+
+  // The rival's canvases and observers survive between matches. Discard
+  // their pixels and lit cels, leaving the shared source sheets for allies.
+  function releaseSurfaces() {
+    revision++;
+    dropCostumes();
+    demand=undefined;
+    rig=null;
+    selected=overdrive=false;
+    combat.reset();
+    delete actor.dataset.art;
+    delete actor.dataset.action;
+    for (const layer of [ground,actor]) layer.width=layer.height=1;
+  }
+
   function equip(id, chosen = true) {
-    if (hero.id!==id) {
-      if (pending!==null) window.cancelIdleCallback(pending);
-      pending=null;
-      costume = alternate = null;
-      delete actor.dataset.arts;
-      delete actor.dataset.density;
-    }
+    if (hero.id!==id) dropCostumes();
     hero = heroFor(id);
     combat.reset();
     overdrive = false;
@@ -306,7 +324,7 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     if (changed) loadCostumes();
     if (!observed || changed) resize();
   });
-  return { equip, prepare, paint, hit, entrance,
+  return { equip, prepare, paint, hit, entrance, releaseSurfaces,
     recall(now) { if (motion()) combat.recall(now); },
     charge(active) {
       overdrive = active;

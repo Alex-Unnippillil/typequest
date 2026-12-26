@@ -47,7 +47,7 @@ export function createRival(motion,fullEffects=()=>true) {
   }
 
   function equip(id) {
-    if (!id && !player) return;
+    if (!id && !visible) return;
     if (!player) {
       ground=layer('rival-ground');
       actor=layer('rival-actor');
@@ -58,7 +58,13 @@ export function createRival(motion,fullEffects=()=>true) {
     visible=!!id;
     actor.hidden=ground.hidden=!visible;
     clear();
-    if (!visible) return;
+    if (!visible) {
+      light=null;
+      // A new Versus round clears the old seat and selects its opponent
+      // synchronously. Keep the warmed cels through that handoff.
+      queueMicrotask(()=>{ if (!visible) player.releaseSurfaces(); });
+      return;
+    }
     player.equip(id);
     prepared=motion();
     light=halo(player.hero.color);
