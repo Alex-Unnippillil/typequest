@@ -75,18 +75,83 @@ export function drawRelic(c,magic,t,full,hit=false) {
 }
 
 function caption(c,words,x,y,width,size,face,color) {
-  c.fillStyle=color;
   c.font='700 '+size+'px '+face;
   c.textAlign='center';
   c.textBaseline='middle';
+  // A shallow ink offset keeps the type legible without a blur pass.
+  c.fillStyle='#050505';
+  c.fillText(words,x,y+max(1,size*.035),width);
+  c.fillStyle=color;
   c.fillText(words,x,y,width);
 }
+
+function lettering(c,magic,fury,w,size,x) {
+  const compact=w<=700, width=w*(compact ? .43 : .325);
+  if (size>=64) {
+    const banner=compact ? (fury?'F U R Y':'D U E L') :
+      (fury?'FURY':'DUEL')+'   ✦   '+guardianNames[magic.index].toUpperCase();
+    caption(c,banner,x,-size*.24,width,min(max(10,size*.094),w*.029),'Outfit, sans-serif',magic.accent);
+  }
+  caption(c,fury ? magic.style.name : magic.counter,x,0,width,max(13,min(size*.255,w*.038)),'Vollkorn, serif',ivory);
+  caption(c,magic.rite.line,x,size*.223,width,max(10,min(size*.126,w*.027)),'Outfit, sans-serif','#f9edf0');
+}
+
+// One small strip per live stage or study. The text is static throughout
+// a challenge, while its travel and opacity still follow the cast clock.
+let strips=new WeakMap();
+if (typeof document!=='undefined') {
+  document.fonts?.addEventListener?.('loadingdone',()=>{ strips=new WeakMap(); });
+}
+function captionStrip(c,magic,fury,w,h,size) {
+  if (typeof document==='undefined' || !document.createElement || !c?.canvas || !c.drawImage) return;
+  const {width:pw,height:ph}=c.canvas;
+  const old=strips.get(c);
+  if (old && old.magic===magic && old.fury===fury && old.w===w && old.h===h &&
+      old.size===size && old.pw===pw && old.ph===ph) return old;
+  const scale=c.getTransform?.()?.a ?? pw/w;
+  const pad=max(6,size*.035);
+  const width=Math.ceil((w*(w<=700 ? .43 : .325)+2*pad)*scale);
+  const height=Math.ceil((size*.7+2*pad)*scale);
+  // Oversized canvases use the original vector lettering at full density.
+  if (!(width>0 && height>0) || max(width,height)>4096 || width*height>1_500_000) return;
+  const sheet=document.createElement('canvas');
+  sheet.width=width;
+  sheet.height=height;
+  const pen=sheet.getContext('2d');
+  if (!pen) return;
+  pen.setTransform(scale,0,0,scale,width/2,height/2);
+  lettering(pen,magic,fury,w,size,0);
+  const strip={sheet,magic,fury,w,h,size,pw,ph,scale};
+  strips.set(c,strip);
+  sheet.addEventListener?.('contextrestored',()=>{
+    if (strips.get(c)===strip) strips.delete(c);
+  });
+  return strip;
+}
+
+// Optional idle preparation. Rendering never waits for the strip or fonts.
+export function warmChallenge(c,magic,w,h) {
+  if (!magic?.style || !magic.rite || !w || !h) return false;
+  const [start,end]=challengeRegion(w,h);
+  return end-start>=25 && !!captionStrip(c,magic,true,w,h,end-start);
+}
+
+// The sunburst rotates as a unit. Group non-overlapping rays by ink and
+// engraved ticks by weight, retaining their phase.
+const rays=Array.from({length:18},(_,i)=>{
+  const a=(i+1)*turn/18, x=cos(a), y=sin(a);
+  return [3*x+.29*y,3*y-.29*x,3*x-.24*y,3*y+.24*x];
+});
+const ticks=Array.from({length:16},(_,i)=>{
+  const a=(i+1)*turn/16;
+  return [cos(a),sin(a)];
+});
 
 // One sweep reveals three planes: the moving sky, a boss-specific relic
 // and a fully posed guardian. Leave the HP meter and passage uncovered.
 export function drawChallenge(c,e,t,w,h,full) {
   const {magic,bossSpecial,take}=e;
-  const {color,accent,index}=magic;
+  const {color,accent}=magic;
   const u=t/revealEnd;
   if (u<=0 || u>1.13) return;
   const compact=w<=700;
@@ -120,15 +185,30 @@ export function drawChallenge(c,e,t,w,h,full) {
   c.save();
   c.translate(cx,0);
   c.rotate(-u*.38);
-  for (let i=0;i<18;i++) {
-    c.rotate(turn/18);
-    path(c,[[0,0],[3*r,-r*.29],[3*r,.24*r]],i%2?color+'29':'#f1bf8826');
+  for (let band=0;band<2;band++) {
+    c.beginPath();
+    for (let i=band;i<rays.length;i+=2) {
+      const [x,y,X,Y]=rays[i];
+      c.moveTo(0,0);
+      c.lineTo(x*r,y*r);
+      c.lineTo(X*r,Y*r);
+      c.closePath();
+    }
+    c.fillStyle=band ? color+'29' : '#f1bf8826';
+    c.fill();
   }
   ring(c,0,0,r*1.04,accent,1);
   ring(c,0,0,r*.93,ivory,stroke);
-  for (let i=0;i<16;i++) {
-    c.rotate(PI/8);
-    path(c,[[r*.9,0],[r*1.18,0]],null,accent,i%2 ? 1 : stroke*1.8);
+  c.strokeStyle=accent;
+  for (let band=0;band<2;band++) {
+    c.beginPath();
+    for (let i=band;i<ticks.length;i+=2) {
+      const [x,y]=ticks[i];
+      c.moveTo(.9*r*x,.9*r*y);
+      c.lineTo(1.18*r*x,1.18*r*y);
+    }
+    c.lineWidth=band ? 1 : stroke*1.8;
+    c.stroke();
   }
   c.restore();
   const n=full?52:14;
@@ -149,22 +229,19 @@ export function drawChallenge(c,e,t,w,h,full) {
 
   // Separate the typography from the two moving silhouettes. Both names
   // and the short fictional challenge are painted with local game fonts.
-  c.save();
-  c.globalAlpha*=ease((u-.05)/.2);
-  const dx=w*(.5+.033*(1-align)-.02*travel);
-  const title=bossSpecial ? magic.style.name : magic.counter;
-  const width=w*(compact ? .43 : .325);
-  const small=min(max(10,size*.094),w*.029);
-  c.shadowColor='#050505';
-  c.shadowBlur=4;
-  if (size>=64) {
-    const banner=compact ? (bossSpecial?'F U R Y':'D U E L') :
-      (bossSpecial?'FURY':'DUEL')+'   ✦   '+guardianNames[index].toUpperCase();
-    caption(c,banner,dx,-size*.24,width,small,'Outfit, sans-serif',accent);
+  if (u>.05 && cut>0) {
+    c.save();
+    c.globalAlpha*=ease((u-.05)/.2);
+    const dx=w*(.5+.033*(1-align)-.02*travel);
+    const strip=captionStrip(c,magic,bossSpecial,w,h,size);
+    if (strip) {
+      const {sheet,scale}=strip;
+      const x=Math.round(dx*scale-sheet.width/2)/scale;
+      const y=Math.round(cy*scale-sheet.height/2)/scale-cy;
+      c.drawImage(sheet,x,y,sheet.width/scale,sheet.height/scale);
+    } else lettering(c,magic,bossSpecial,w,size,dx);
+    c.restore();
   }
-  caption(c,title,dx,0,width,max(13,min(size*.255,w*.038)),'Vollkorn, serif',ivory);
-  caption(c,magic.rite.line,dx,size*.223,width,max(10,min(size*.126,w*.027)),'Outfit, sans-serif','#f9edf0');
-  c.restore();
   c.save();
   c.translate(cx-w*.036*travel,0);
   const zoom=r/54*(.52+.48*ease(u/.3)+.09*travel);
