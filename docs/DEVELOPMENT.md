@@ -12,6 +12,14 @@ Run `node tests/key-art.browser.cjs` to render all 285 moves in Chromium at full
 
 Run `node tests/menu-polish.browser.cjs` to interrupt menu transitions, navigate the Chronicle and swap heroes by keyboard. The test types immediately after closing menus, checks focus and streak continuity, and repeats at 320 × 568 with reduced motion.
 
+Run `node tests/combat.browser.cjs` for six ordered team releases, charge indicators, an invariant reading panel, all three solo finishers, camera targets and limits, a simultaneous final-key finisher and assist, and the 24-slot mobile path. Set `CAPTURE_COMBAT` to an output directory to save the corresponding gameplay WebPs. The test uses isolated profiles and a controlled page clock. See [the combat review](COMBAT.md) for the captures and performance results.
+
+Run `node tests/live-combat.browser.cjs` with real browser timers to type a full passage, check the cursor on each accepted key and track the typing panel during two assists and a combo finisher. Set `CAPTURE_LIVE` to a file path such as `docs/combat/rome.webm` to save a muted recording. Playwright needs its FFmpeg binary to record video. Keep recording separate from the performance benchmark.
+
+Run `node tests/combat-audio.browser.cjs` to check the actual Web Audio clip offsets and rates during a call, the handoff to the impact, muting and the lifetime of the 24 Light spark nodes over five restarts. Chromium mutes the speaker output. This checks scheduling and cleanup, without measuring sound at the speaker.
+
+Run `node tests/input-burst.browser.cjs` for controlled 100 and 160 WPM keyboard input. It checks corrections, repeat suppression, touch composition, simultaneous rune and ally awards, interruption and a single-key handoff to the next passage. These simulated intervals test correctness. Use the real-time benchmark below to measure frame gaps.
+
 Run `node tests/team.browser.cjs` to call both allies with each hero, interrupt a call with a mistake, rewind and replay a cast, and verify damage, points and saved discoveries. The small layouts use touch and reduced motion. The tests in `tests/team.test.mjs` cover both ally orders on all 64 passages.
 
 Run `node tests/clean-combat.browser.cjs` to check all five streak thresholds, partial fills, recovery after a miss, rewind, reduced motion and the saved Combat FPS preference. It also checks that old benchmark links leave the meter off.
@@ -59,6 +67,16 @@ The two keyboard banks in `key-motion.js` cover printable ASCII. Index 47 is Spa
 
 In multiplayer the passage position reproduces each accepted character without sharing raw input. For two or three accepted characters in one update spanning at most 240 ms, the rival renders supporting projectiles. Only the newest drives recoil, clashes and special feedback. Older batches never queue a backlog. No additional packets or changes to scoring are required.
 
+### Solo input and presentation
+
+The accepted cursor in `Run` drives `BattleScore`, rune collection, stage objectives and `SoloCombo`. Selecting an ally never calls `Run.press`. A miss invalidates a partial call. Undo restores a shallow score snapshot, recalculates the multiplier from the surviving streak and checks both the original lead and invalidated calls. Mistakes, time, the furthest cursor, a spent finisher and the boss banner cooldown survive undo. A new passage resets the solo technique. The 35-second automatic banner cooldown lives in the existing `Exchange` instance across passages.
+
+Solo key 35 primes a subsequent rune or class special. The finisher gate uses the exact ratio of accepted keys to accepted keys plus errors. At a streak of at least 50 and a ratio of at least 0.98, the next space or final key fires once. The same key can qualify and release. Hits carry a tier, rolling speed and quality to rendering. No technique state goes into room packets, result standings, XP or style points.
+
+The separate roadmap was unavailable when this revision was built. The chosen presentation formula weights precision three times as heavily as speed. It uses the existing sixth-power accuracy curve. For N accepted timestamps within the last five active seconds, use zero until there are two samples. Then use `round(12000 × (N − 1) / max(500, lastMs − firstMs))` WPM. Quality is `0.75 × accuracy⁶ + 0.25 × min(1, rollingWpm / 160)` with accuracy in [0, 1]. Undo removes a timestamp, leaving correction time in the next gap. Solo menus pause the window. No raw timing log is saved.
+
+`assist-stage.js` samples the lead, guest and projectile from one 1,120 ms timeline. The launch is at 40% and contact at 72%. It holds at most one additional attack through interruptions. The compact 880 ms solo move takes priority and contacts at 66%. Last-key assists use a 680 ms timeline. HP and results settle synchronously, with the remaining animation inside a skippable transparent opening of the interlude. Multiplayer victory scenes remain in `finisher.js`.
+
 ## Gameplay captures
 
 Set `CAPTURE_SERIES` to an existing temporary directory when running `tests/series.browser.cjs` to save full-size desktop and phone WebPs during attacks, at match point and on the scorecard. The gallery uses the desktop frames for Vanguard round 1, Arcanist round 1, Ranger round 3 and the first Rune Clash scorecard.
@@ -73,7 +91,7 @@ The solo gallery script opens a clean browser context per shot, selects stages t
 
 For a quick check, turn on **Settings → Effects → Combat FPS**. The game samples completed arena draws using their animation timestamps. It updates the meter once a second, discarding partial samples on idle, resize or pause. Only the saved browser preference enables the meter. The default is off. Timing data stays in the tab.
 
-With `npm start` running and other tests stopped, run `node tests/render-budget.browser.cjs`. The default headless run compares 1366 × 768, 3840 × 2160 and 390 × 844 at 1× density. Select one with `--viewport=laptop`, `--viewport=4k` or `--viewport=phone`. Use `--viewport=hidpi` for 1920 × 1080 at 2× density. Both 4K tests target 3840 × 2160 device pixels, with different CSS layouts. To test a deployment, set `TYPEQUEST_URL` to its public URL including the trailing slash. The capture script accepts the same variable.
+With `npm start` running and other tests stopped, run `node tests/render-budget.browser.cjs`. Add `--team` for both assists. The `inputP95ms` column times synchronous keystroke dispatch. See [the GPU runs](COMBAT.md#performance-measurements) for reference values. The default headless run compares 1366 × 768, 3840 × 2160 and 390 × 844 at 1× density. Select one with `--viewport=laptop`, `--viewport=4k` or `--viewport=phone`. Use `--viewport=hidpi` for 1920 × 1080 at 2× density. Both 4K tests target 3840 × 2160 device pixels, with different CSS layouts. To test a deployment, set `TYPEQUEST_URL` to its public URL including the trailing slash. The capture script accepts the same variable.
 
 Add `--team` to the benchmark to call both allies during the timed passage. The test checks that both attacks completed and the arrow keys dealt no extra damage. Leave the flag off to compare against the original solo run.
 
@@ -88,6 +106,7 @@ Each run loads level 39 as the Arcanist, waits 1.5 seconds after the arena is re
 
 * `raf` counts browser animation callbacks. `battle` counts distinct document timeline ticks when the foreground `#motes` canvas clears for a new frame. The probe leaves frame pacing unchanged and reads no pixels.
 * `fps` divides each count by actual elapsed seconds. `medianMs` and `p95Ms` show the median and 95th percentile gaps between successive frames. `over25ms` counts gaps longer than 25 ms. The optional limits apply to unrounded **battle** values. The commands above fail below 60 FPS or above a 17 ms p95. A strict 60 FPS average leaves little margin for timing variation on a 60 Hz display.
+* `inputP95ms` is the 95th percentile of synchronous dispatch time for the benchmark’s correct keydown events. It includes JavaScript listeners and excludes OS input, compositor and display latency. Arrow selections and initial misses are outside this sample.
 * Chromium reports the renderer, compositing, Canvas 2D and rasterization status through the DevTools Protocol. `--require-gpu` rejects unknown or recognized software renderers and requires enabled GPU compositing and accelerated Canvas 2D. These are browser capabilities. They cannot confirm hardware use for every draw or how many frames reached the display.
 
 For comparisons, repeat each run three times on the same machine with the same browser version, refresh rate and power settings. Record the renderer alongside the results. Check a full passage at native resolution, turn on Soft particles, rewind across a rune and switch between Focus and the arena. Verify that the caret, trail origin and next glyph remain aligned.
@@ -102,6 +121,10 @@ For comparisons, repeat each run three times on the same machine with the same b
 | `controls.js`, `interface.css` | Reading preferences, keyboard controls, level search and Flow display |
 | `engine.js`, `profile.js`, `rhythm.js` | Typing rules, scoring, local records and cadence estimation |
 | `score.js`, `score-view.js`, `score.css` | Multipliers, per-hit awards, live feedback and score breakdown |
+| `solo-combo.js`, `combo-spell.js` | Solo timing checkpoints, empowerment, exact finisher eligibility and the three battlefield finishers |
+| `combat-feedback.js`, `combat.css`, `assets/assist-seal.svg` | Reusable Light sparks, camera impulses, engraved partner controls, charge pips and technique labels |
+| `strike-particles.js` | Pooled directional weapon and contact fragments |
+| `sprite-manifest.js`, `mantle.js` | Density selection, plate fallback and secondary movement |
 | `team.js`, `team-view.js`, `team.css` | Solo partner choices, clean-key checks, HUD controls and discovery history |
 | `assist-stage.js`, `assist-action.js`, `assist-spell.js` | Shared clock for guest movement and weapon release, queued effects during cut-ins and hit timing |
 | `stage-arts.js`, `stage-cast.js` | 64 optional objectives and illustrated spell seals |
@@ -153,6 +176,14 @@ Each guardian reuses one sheet of rigid costume details up to 1024 × 768 pixels
 The particle layer groups additive sparks by ink, caches both edges from a single gradient strip and skips glints whose tails are fully offscreen. Health, charge, progress and pacer animations use transforms. The moving tip and its pulse have their own transform so they keep their shape.
 
 The moving hero canvas has a 1.45 MP budget. The large-screen layout keeps it at native density on a 3840 × 2160 viewport at 1×. The static ward and platform details are drawn on resize, hero changes and phase transitions. The shared impact clock drives the arc and shards. Adaptive effects can drop secondary detail and move keystroke trails onto a smaller surface around the text. The bounds of the passage are measured in viewport coordinates and translated once into that local surface. For especially wide lines a 1024 × 424 tile moves in steps with the caret. Surviving sparks retain their screen positions when the tile moves.
+
+### Combat rendering
+
+Register additional original actor plates in `sprite-manifest.js` using a numeric density and exact whole-sheet multiples of the logical dimensions. Only the source crop and cached artwork scale. Reuse the existing logical feet, sockets and headwear pins. The loader tries registered plates up to 2×, checks dimensions and falls back on failure. The checked-in character sheets remain 1×. Density tests use simulated 2× plates.
+
+The 128-slot `strike-particles.js` pool batches fragments by ink. Sample the derivative of the projectile at launch and contact. Angular speed, drag, gravity and lifetime use seconds. The 1.25 MP ceiling applies only to the transparent passage and edge overlay. New input can draw on the next frame regardless of its decorative cadence. Under pressure the engine reduces overlapping jets, weather, extra glows and panorama refresh before changing actor detail. A single pending worker job retains the newest state. Light mode uses 24 prebuilt DOM nodes and reusable Web Animations targeting CSS opacity and transform. The layout cache supplies all coordinates.
+
+Only battlefield canvases receive camera impulses. The normal heavy envelope peaks at 2.37 CSS pixels over 104 ms, and the rare envelope peaks at 3.83 pixels over 144 ms. Overlapping shakes replace one another. Reduced motion and Focus bypass movement. Sound cues reuse decoded effects, cap concurrent sources at 24 and skip suspended devices.
 
 ## Release
 

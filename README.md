@@ -1,6 +1,6 @@
 # TypeQuest
 
-**[Play in your browser](https://alex-unnippillil.github.io/typequest/)** · [Player guide](docs/PLAYING.md) · [Multiplayer](#host-a-party) · [Development](docs/DEVELOPMENT.md)
+**[Play the published game](https://alex-unnippillil.github.io/typequest/)** · [Run this checkout](#development) · [Player guide](docs/PLAYING.md) · [Multiplayer](#host-a-party) · [Development](docs/DEVELOPMENT.md)
 
 Battle 64 guardians across eight illustrated chapters by typing historical passages. Every correct key lands a hit, including spaces and punctuation. Collect three rune words to fire twin shots, or challenge up to three friends to an accuracy-first duel.
 
@@ -56,8 +56,10 @@ Try **Eclipse Blade** in Rome. Pick Vanguard, type **The h** including the space
 
 | Eclipse Blade | Ember Volley | Moonbow |
 | --- | --- | --- |
-| [![Vanguard and Arcanist launch a two-tone blade against the Aurelian Griffin in Rome.](docs/gameplay/eclipse.webp)](docs/gameplay/eclipse.webp) | [![Ranger and Vanguard fire a fan of burning arrows in the Castle of Storms.](docs/gameplay/ember.webp)](docs/gameplay/ember.webp) | [![Arcanist and Ranger fire a crescent bow across Autumn Harbour.](docs/gameplay/moonbow.webp)](docs/gameplay/moonbow.webp) |
-| Vanguard + Arcanist | Vanguard + Ranger | Arcanist + Ranger |
+| [![Vanguard and Arcanist launch a two-tone blade against the Aurelian Griffin in Rome.](docs/gameplay/eclipse.webp)](docs/gameplay/eclipse.webp) | [![Ranger and Vanguard send fire down a wind tunnel in the Castle of Storms.](docs/gameplay/ember.webp)](docs/gameplay/ember.webp) | [![Arcanist and Ranger fire a crescent bow across Autumn Harbour.](docs/gameplay/moonbow.webp)](docs/gameplay/moonbow.webp) |
+| Vanguard leads Arcanist | Ranger leads Vanguard | Arcanist leads Ranger |
+
+Three diamonds mark your progress. Reversing the lead changes how each attack plays out. [See all six moves, the three solo finishers and before-and-after captures](docs/COMBAT.md).
 
 Five more clean keys let you call the other ally. Each pair can strike once per passage, with a limit of two team attacks. A miss cancels a pending call. Finish a passage to add your attacks to **Stats → Team attacks**.
 
@@ -81,7 +83,9 @@ Each correct key fills the line below **Streak**. Reach a diamond to raise your 
 
 Your multiplier rises at streaks of **5, 10, 20, 35 and 50**. The key that reaches a threshold earns the higher rate. At a streak of 20, a special earns 30 key points plus 300 bonus points. During Overdrive the same hit earns 60 plus 300.
 
-![Rome results showing WPM, accuracy, best streak, time, runes, stage score and the historical source.](docs/gameplay/results.webp)
+At **35** consecutive keys in solo play, your next special is empowered. At **50 or more** and **98% accuracy**, type a space or finish the passage to release Phoenix Requiem, Astral Collapse or Jade Tempest. You can keep typing during the move. Each run allows one combo finisher, even if you undo the release key.
+
+![Rome results showing Jade Tempest, WPM, accuracy, best streak, runes, score and the historical source.](docs/gameplay/results.webp)
 
 Select **Breakdown** on the results screen to review the rewards. Turn off **Auto-advance** in Settings to see results after every boss. With auto-advance on, you can start typing the next passage during its entrance.
 
@@ -106,7 +110,7 @@ Open **Level map → Chronicle** to browse recovered pages. Use the arrow keys t
 
 **Ctrl + comma** opens Settings during solo play. Adjust passage size, high contrast, sound, particle intensity, cutscenes or exact capitalization.
 
-**Full** sends particles into the sky and along the edges. **Soft** keeps sparks near the caret. Turn off **Key particles** to hide those effects. The operating system’s reduced motion setting takes priority.
+**Full** sends particles into the sky and along the edges. **Soft** keeps sparks near the caret. **Light** uses one or two sparks per key. You can turn off **Key particles** or **Camera shake** independently and enable **Reduce flashes**. The operating system’s reduced motion setting takes priority.
 
 *Level 12 · Temple Above the Clouds, shown in a phone-sized browser viewport.*
 

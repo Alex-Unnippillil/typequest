@@ -6,7 +6,7 @@ const root=new URL('../',import.meta.url);
 const read=file=>readFileSync(file,'utf8');
 
 test('local documentation links, gameplay images and section anchors resolve',()=>{
-  for(const file of ['README.md','docs/DEVELOPMENT.md','docs/PLAYING.md']) {
+  for(const file of ['README.md','docs/DEVELOPMENT.md','docs/PLAYING.md','docs/COMBAT.md']) {
     const url=new URL(file,root);
     for(const [,ref] of read(url).matchAll(/(?:\]\(|<img src=")([^")]+)[")]/g)) {
       const target=new URL(ref,url);
@@ -32,4 +32,19 @@ test('each gameplay capture is a WebP referenced in the README and kept out of t
     assert.ok(readme.includes('docs/gameplay/'+shot),shot);
   }
   assert.doesNotMatch(read(new URL('index.html',root)),/docs\/gameplay/);
+});
+
+test('combat review references every capture and keeps them outside play',()=>{
+  const dir=new URL('docs/combat/',root);
+  const review=read(new URL('docs/COMBAT.md',root));
+  for (const file of readdirSync(dir)) {
+    assert.ok(review.includes('combat/'+file),file);
+    const data=readFileSync(new URL(file,dir));
+    if (file.endsWith('.webm')) assert.equal(data.readUInt32BE(),0x1a45dfa3,file);
+    else {
+      assert.equal(data.toString('ascii',8,12),'WEBP',file);
+      assert.equal(data.readUInt32LE(4)+8,data.length,file);
+    }
+  }
+  assert.doesNotMatch(read(new URL('index.html',root)),/docs\/combat/);
 });

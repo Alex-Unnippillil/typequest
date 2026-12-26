@@ -34,11 +34,15 @@ In solo battles, the typed character picks the move. In multiplayer, the charact
 
 During any solo passage, land five clean keys to reveal two ally portraits below the text. Your hero stays equipped. Press **←** or **→** to choose the portrait on that side, or tap it. Then type the next three passage characters cleanly. Spaces count, and you can take your time. Choosing an ally adds no keystrokes to your run. The clock keeps running.
 
+Hover over a portrait or focus it to see the move name. The three diamonds follow the passage cursor. The first lights as your ally readies a weapon, the second links your attacks and the third releases the spell. You can keep typing throughout the attack. A summoned animal steps aside when you call a partner.
+
 | Lead hero | ← Left ally | → Right ally |
 | --- | --- | --- |
 | Vanguard | Arcanist · Eclipse Blade | Ranger · Ember Volley |
 | Arcanist | Vanguard · Eclipse Blade | Ranger · Moonbow |
 | Ranger | Vanguard · Ember Volley | Arcanist · Moonbow |
+
+The lead changes the move. Vanguard sends a red crescent through a violet lens or lights a fan of arrows. Arcanist splits an eclipse with a descending sword or gathers stars for a crescent shot. Ranger drives flames through a wind tunnel or splits a tracer through lunar gates. [Compare the six attacks](COMBAT.md).
 
 Each successful attack adds **250 points**. Type five more clean characters to charge again. You can use each pair once and earn up to two attacks per passage. Swapping lead heroes cancels a pending call and preserves earned attacks. If you miss, correct the key and type five fresh clean characters to try again. Rewinding past a cast removes its points and restores the previous step when the same hero still has the streak.
 
@@ -62,7 +66,7 @@ The challenge is optional. In a split co-op passage, each player can cast the le
 
 Completed letters turn ivory. A corrected letter turns coral and keeps a dotted underline. Rune words and special moves use the equipped hero’s accent. Ranger uses green, Arcanist uses purple and Vanguard uses red. Switching heroes updates the prompts immediately and preserves your progress. **Settings → Reading** previews the same colors at your chosen text size and contrast.
 
-Each passage has three underlined rune words, marked by diamonds on the progress bar. Type a marked word without a mistake to collect its rune, cast your hero’s special attack and earn **5 bonus XP**. The first rune triggers a short close-up above the passage. Keep typing through it. An error outside the marked word still breaks your streak but leaves the rune intact.
+Each passage has three underlined rune words, marked by diamonds on the progress bar. Type a marked word without a mistake to collect its rune, cast your hero’s special attack and earn **5 bonus XP**. The first rune can trigger a short close-up above the passage. An active team attack or combo finisher takes priority. Keep typing through it. An error outside the marked word still breaks your streak but leaves the rune intact.
 
 Collect all three in one run to activate **Overdrive**. Activation awards **1,000 points**. A ring lights up at your feet and each remaining strike fires two projectiles for double key points. Ranger sends up green arrows, Arcanist spins purple stars and Vanguard summons red swords. Each hero’s attacks, keystroke particles and Overdrive share that palette. You still deal one damage per correct character. Neither changing heroes nor turning off cutscenes changes these rewards. A missed rune can be retried on the next run.
 
@@ -74,11 +78,19 @@ Collect all three in one run to activate **Overdrive**. Activation awards **1,00
 
 **Streak** counts consecutive correct keys. Each key fills the line below the count. A diamond lights up at 5, 10, 20, 35 and 50 keys. Backspace rewinds the line with the passage. Each press sends sparks from the letter you typed. The Vanguard scatters embers, the Arcanist calls down stars and the Ranger sends shards along the arrow path. Word endings, ability casts and finishers get an extra burst. A miss shatters the trail and shows the key to press.
 
-After a mistake, the rhythm meter shows the required key. Type it to resume, including **Space** between words. In exact mode, **⇧** marks an uppercase letter. The next prompt appears even if you have a previous score to review. Bonuses appear under your score. The number includes all rewards from that hit.
+After a mistake, the rhythm meter shows the required key. Type it to resume, including **Space** between words. In exact mode, **⇧** marks an uppercase letter. The next prompt appears even if you have a previous score to review. Bonuses appear under your score. Team shows the 250-point assist separately. The score total also includes the key and any other rewards it earned.
 
 **Flow** tracks how evenly you type. Set your own pace for eight correct keys to light the meter. Every fourth steady beat gives the weather an extra push. In Full mode, watch the particle trails cross like blades, curve into orbit or converge like arrows. A big change of tempo or a long rest resets Flow while preserving your streak. A mistake resets both. Opening a solo menu pauses the clock and the rhythm tracker together. Find your best Flow in Results and Stats.
 
 With sound on, the key clicks brighten as your streak grows. A space or a new multiplier gets a stronger tap. Once Flow starts, listen for an accent every fourth beat. You earn the same XP and deal the same damage at every tempo. The game keeps a running estimate of your pace in memory. It saves the longest count on this device without recording individual keystroke times.
+
+### Solo combo finishers
+
+At **35** consecutive correct keys, look for **Empowered** above the ability meter. The next special gets a stronger release. A rune and a full ability meter on the same key count as a single special.
+
+At **50** or more with at least **98% accuracy**, the meter says **Finisher ready**. Type the next space or complete the passage to release **Phoenix Requiem** as Vanguard, **Astral Collapse** as Arcanist or **Jade Tempest** as Ranger. A qualifying space at 50 triggers it immediately. A mistake breaks an unspent charge. Backspace restores unspent progress with the streak, but a finisher can only fire once per passage. The results screen names the move you released.
+
+Speed and accuracy influence the effects. Neither empowerment nor a combo finisher adds damage or points. The separate victory moves in multiplayer still follow the confirmed results.
 
 ## Boss battles
 
@@ -128,7 +140,7 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 
 ### Reading and controls
 
-Open **Settings** for a live text preview, three passage sizes, high contrast and separate controls for animations, particles and cutscenes. **Full** adds streak summons, layered weapon trails, flying sparks across the sky and milestone bursts at the edges. The sky particles leave the passage clear. **Soft** keeps smaller sparks around the typed letter. Switch off **Key particles** to keep only the arena effects. The device’s reduced motion preference takes priority.
+Open **Settings** for a live text preview, three passage sizes, high contrast and separate controls for animations, particles and cutscenes. **Full** adds streak summons, layered weapon trails, flying sparks across the sky and milestone bursts at the edges. The sky particles leave the passage clear. **Soft** keeps smaller sparks around the typed letter. **Light** sends one or two short sparks behind each accepted key. Switch off **Key particles** for a clear reading area. Turn off **Camera shake** to keep the scenery still on heavy hits. **Reduce flashes** softens the lighting, suppresses lightning flashes and trims extra effects. The device’s reduced motion preference takes priority.
 
 The FPS meter is off by default. Turn on **Settings → Effects → Combat FPS** to see the rate of arena draws while you type. This setting is saved in your browser. The meter appears after a second of sustained action and hides at rest. On wider screens, **P95** gives the time within which 95% of consecutive draws occurred over the sample. A high P95 can reveal stutters even when the average looks good. The dimensions are the browser viewport in device pixels. Use full screen to check a 4K display. The browser and display can drop a frame after the game draws it. Focus mode and reduced motion pause the meter with the arena.
 
@@ -156,7 +168,7 @@ The last key banks your score. A victory banner shows battle points, stars, WPM,
 
 Clear all 64 levels to see the three heroes reunite at dawn. Reopen **Stats** to replay the celebration. With reduced motion you see the final illustration.
 
-Turn off **Cutscenes** in Settings for immediate transitions. Turn off **Auto-advance** if you prefer to see results after every boss. Daily quests, pace races and the campaign finale keep their results screen. During solo play, **Esc** restarts the current passage. Use the speaker button to mute effects. The game respects the device’s reduced-motion setting.
+Turn off **Cutscenes** in Settings to skip travel. You can still skip a last-key team attack or finisher with **Enter** or **Escape**. Turn off **Auto-advance** if you prefer to see results after every boss. Daily quests, pace races and the campaign finale keep their results screen. During solo play, **Esc** restarts the current passage. Use the speaker button to mute effects. The game respects the device’s reduced-motion setting.
 
 ## Versus duels
 
