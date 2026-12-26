@@ -52,7 +52,13 @@ body:has(#team-call[data-phase=chosen]) #landscape #spell:not(.ultimate),
   #motes[data-finale]:before {animation:team-caption .16s ease-out}
 }
 @keyframes orbit-seal {to {transform:rotate(1turn)}}
-@keyframes illuminate {25% {box-shadow:0 0 15px var(--partner), inset 0 0 10px var(--partner)}}
+/* Animate a single engraved ring instead of rerasterizing a new blur
+   radius on each frame of the readiness pulse. */
+@keyframes illuminate {
+  from {opacity:.42;transform:scale(.91)}
+  34% {opacity:1;transform:scale(1.18)}
+  to {opacity:1;transform:scale(1)}
+}
 @keyframes charge-beat {from {transform:scale(1.85)}}
 @media(max-width:1000px) {
   #team-call:not([data-phase=""]) {width:min(48vw,30em);gap:5px}

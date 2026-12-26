@@ -5,7 +5,8 @@ import { drawComboSpell } from './combo-spell.js';
 import { createStrikeParticles } from './strike-particles.js';
 import { battlefieldImpulse } from './combat-feedback.js';
 import { playSound } from './sounds.js';
-import { bossTrack } from './boss-effects.js';
+import { bossTrack, primeCast } from './boss-effects.js';
+import { warmChallenge } from './boss-cinema.js';
 import { createGuardianStage } from './guardian-stage.js';
 import { heroPlacement, heroes } from './heroes.js';
 import { projectile, signature } from './techniques.js';
@@ -608,7 +609,9 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     // The vista worker already coalesces requests. Don't enqueue a UHD
     // landscape redraw for every 144/240 Hz weapon sample.
-    const skyGap=pressure>.92 ? .10 : pressure>.68 ? .065 : canvas.width>1600 ? .031 : .016;
+    const lead=counters.lead;
+    const onBanner=lead?.take && !lead.take.cancelled && time<lead.start+lead.duration*.48;
+    const skyGap=pressure>.92 ? .10 : pressure>.68 || onBanner ? .065 : canvas.width>1600 ? .031 : .016;
     if (time-paintedSky>=skyGap) {
       theme.vista?.paint(time,gust,wardPhase,accent,danger);
       paintedSky=time;
@@ -640,8 +643,6 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const rich=pressure<.68;
     if (major) wardWave(ctx,major,time-(major.start+major.duration),w,h,wardPhase,rich);
     if (minor && (rich || !major)) wardWave(ctx,minor,time-(minor.start+minor.duration),w,h,wardPhase,rich);
-    const lead=counters.lead;
-    const onBanner=lead?.take && !lead.take.cancelled && time<lead.start+lead.duration*.48;
     const portrait = inset && !inset.hidden;
     if (duo.active) {
       const strike=duo.advance(time,!!finale || !cleared && (portrait || onBanner),cleared);
@@ -770,7 +771,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
   }
 
+  let idleTitle, primed=false, started=false;
+  function cancelWarmup() {
+    if (idleTitle!==undefined) window.cancelIdleCallback(idleTitle);
+    idleTitle=undefined;
+  }
   function level(index, config = {}) {
+    cancelWarmup();
     theme = { ...defaults, ...config, index };
     rand = sequence(index);
     speed = currents[theme.weather] || currents.fireflies;
@@ -791,6 +798,24 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     time = 0;
     reset();
     refresh();
+    if (!started && theme.magic && running() && window.requestIdleCallback) {
+      let retries=24;
+      const warm=deadline=>{
+        idleTitle=undefined;
+        if (!running() || rival || counters.active) return;
+        if (deadline.timeRemaining()<1.5) {
+          if (retries-- > 0) idleTitle=window.requestIdleCallback(warm);
+          return;
+        }
+        warmChallenge(ctx,theme.magic,w,h);
+        if (!primed && player?.hero) {
+          const rig=heroPlacement(w,h,player.hero.id);
+          primed=primeCast(ctx,theme.magic,player.hero,counterLight,w,h,rig,guardian.anchor,
+            fullEffects() && !largeSurface);
+        }
+      };
+      idleTitle=window.requestIdleCallback(warm);
+    }
   }
 
   function glyph(x,y,t,miss,phase,diameter,alpha,hero) {
@@ -810,6 +835,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   // Every hero combines their weapon with this encounter's spell. A miss
   // sends the boss's own counterspell back to the player's guard.
   function hit({ now = performance.now(), duel, correct, streak = 0, phase = 0, phaseUp, assist, final, special, stageArt, overdrive, ignition, rhythm, space = false, link, technique, combo }) {
+    started=true;
+    cancelWarmup();
     if (!running()) return;
     time = clock(now);
     const miss = !correct;

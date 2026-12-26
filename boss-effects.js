@@ -163,6 +163,27 @@ function contact(f,e,t,hero) {
   }
 }
 
+// A cold graphics process compiles the combinations of clips, gradients
+// and strokes the first time it sees a cast. Submit the actual art once
+// during idle on a detached layer, at the same scale as the stage. This
+// has no connection to the exchange clock, sound or live effect queues.
+export function primeCast(c,magic,hero,light,w,h,rig,anchor,full) {
+  if (!globalThis.createImageBitmap || !c.getTransform || !magic?.rite || !hero ||
+      !anchor || !w || !h || globalThis.navigator?.deviceMemory<=4) return false;
+  const surface=document.createElement('canvas');
+  surface.width=c.canvas.width;
+  surface.height=c.canvas.height;
+  const pen=surface.getContext('2d');
+  if (!pen) return false;
+  pen.setTransform(c.getTransform());
+  const cast={bossSpecial:true,magic,phase:0,hero,light,take:{span:furyMs}};
+  // Sample the opening, fully engraved plate, flight and contact. A
+  // snapshot submits pending drawing without a synchronous pixel read.
+  for (const t of [.033,.15,.54,.79]) paintBossCast(pen,cast,t,w,h,rig,full,anchor);
+  createImageBitmap(surface).then(bitmap=>bitmap.close(),()=>{});
+  return true;
+}
+
 export function paintBossCast(c,e,t,w,h,rig,full,anchor) {
   if (t<0 || t>=1 || e.take?.cancelled || !w || !h) return;
   const {magic,take}=e;

@@ -4,12 +4,12 @@
   display:flex;align-items:stretch;white-space:nowrap;
 }
 #duel-rail #boss-fury {position:static;translate:none}
-#landscape[data-duel] #boss-fury {border-radius:0 0 0 12px}
+#landscape[data-duel] #boss-fury {border-radius:0}
 #reply {
   display:flex;align-items:center;position:relative;overflow:hidden;
   font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
   padding:2px 14px 4px;color:var(--special);border:1px solid var(--brass);border-left:0;
-  background:linear-gradient(var(--surface),var(--wall));border-radius:0 0 12px;
+  background:var(--surface);
 }
 #reply b {
   position:absolute;bottom:0;left:0;width:100%;height:3px;

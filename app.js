@@ -582,8 +582,10 @@ function setHero(hero) {
   reflectStreak(run.streak);
 }
 
-let pulseCharge, pulseAnimation, pulseStreak;
+let pulseCharge, pulseAnimation, pulseStreak, missAnimation;
 function stopPulses() {
+  missAnimation?.cancel();
+  missAnimation=undefined;
   pulseCharge?.cancel();
   pulseAnimation?.cancel();
   pulseStreak?.cancel();
@@ -839,6 +841,8 @@ function backspace() {
   delete $('#flow').dataset.repair;
   const el = letters[run.correct];
   el.classList.remove('wrong');
+  missAnimation?.cancel();
+  missAnimation=undefined;
   if (action==='undo') {
     const prior = checkpoints.pop();
     score.rewind(prior.score,run,player.hero);
@@ -956,8 +960,10 @@ function press(key) {
     el.classList.add('wrong');
     correctHint(duel);
     if (duel?.bossSpecial && motion()) playSound('break');
-    if (motion()) el.animate([{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], 135);
+    if (motion()) missAnimation=el.animate([{transform:'translateX(-3px)'},{transform:'translateX(3px)'},{transform:'none'}], 135);
   } else {
+    missAnimation?.cancel();
+    missAnimation=undefined;
     strikePulse(now,beat,result==='space' || (beat.beat>=flowAt && beat.beat%4===0),
       milestone || special || artHit || award?.promoted);
     const fixed = run.misses.has(index);

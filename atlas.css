@@ -97,7 +97,9 @@ nav button.active {background:radial-gradient(ellipse 75% 56% at bottom,#bd85332
   width:min(490px,49vw);background:linear-gradient(90deg,#000000e6,#0c0c0cf7 25% 75%,#000000e6);
   border:1px solid var(--bronze);border-radius:4px;
   border-image:var(--etched) / clamp(16px,2vw,26px);
-  filter:drop-shadow(0 2px 5px #00000091);
+  /* The Fury rail and HP bar change independently. Keep their pixels
+     out of the frame's shadow pass. */
+  filter:none;box-shadow:0 2px 5px #00000091;
 }
 #boss-label {color:var(--paper)}
 #boss-hud .icon {color:var(--gold)}

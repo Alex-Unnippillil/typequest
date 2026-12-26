@@ -146,7 +146,7 @@ body:has(#race:not([hidden])) #landscape:after {
 #boss-fury[aria-valuenow="1"] i:first-child,
 #boss-fury[aria-valuenow="2"] i:not(:last-child),
 #boss-fury[aria-valuenow="3"] i {
-  background:#ff605a;border-color:#ffe3ac;box-shadow:0 0 7px #ef3746,inset 0 0 0 1px #d3283e;
+  background:#ff605a;border-color:#ffe3ac;box-shadow:0 0 0 1px #b32738,inset 0 0 0 1px #d3283e;
 }
 #boss-fury[aria-valuenow="2"],#boss-fury[aria-valuenow="3"] {
   color:var(--coral);border-color:#fa8676;

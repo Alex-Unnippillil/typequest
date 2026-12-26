@@ -9,7 +9,7 @@
 #team-call[data-phase=cast] #hint {color:var(--gold)}
 #team-call .partner {
   isolation:isolate;position:relative;gap:.52em;min-height:44px;min-width:44px;
-  color:var(--partner);border-radius:2em;padding:0 .18em;
+  color:var(--partner);border-radius:2em;padding:0 .18em;transition:none;
 }
 #team-call .partner:last-of-type {flex-direction:row-reverse}
 .partner kbd {background:var(--well);color:var(--label);border-color:var(--bronze);font:600 1.05em/1 Outfit,sans-serif}
@@ -23,7 +23,7 @@
   box-shadow:0 0 0 2px #080808,0 0 0 3px var(--bright),0 0 .95em var(--partner);
 }
 #team-call .called {opacity:1}
-#team-call .partner:disabled:not(.called) .portrait {filter:grayscale(1)}
+#team-call .partner:disabled:not(.called) .portrait {opacity:.65}
 .partner .icon {display:none}
 .partner.used .icon {
   display:block;position:absolute;right:0;bottom:0;background:#090909;
@@ -61,7 +61,6 @@
   #team-call:not([data-phase=""]) #hint .icon {display:none}
 }
 @media(prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  #team-call .portrait {transition:transform .16s ease-out,box-shadow .17s}
   #team-call .partner:enabled:is(:hover,:focus-visible) .portrait {transform:translateY(-3px)}
   #team-call[data-phase=ready] .partner:enabled .portrait {animation:join-party .28s var(--settle)}
   #team-call .partner.called .portrait {animation:select-ally .22s ease-out}
