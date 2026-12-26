@@ -1,5 +1,6 @@
 import { lightCostume } from './illustration.js';
 import { poseImage } from './poses.js';
+import { spriteDensity, drawSprite } from './sprite-manifest.js';
 import { fitCostume, litCels } from './armaments.js';
 
 // Atlas bounds, weight-bearing pivot and physical weapon contact, all in
@@ -60,6 +61,32 @@ function sweep(c,hero,x,y,tx,ty,power) {
 }
 
 const ref = {vanguard:316,arcanist:319,ranger:316};
+// The leap release has a bare recurve. These intermediate string drawings
+// bridge the full draw to the settled bow, anchored to the two gold nocks.
+const recoil=[[0,-51],[11,34],[23,-21],[36,14],[54,-8],[72,4],[92,0]];
+function string(c,rig,state) {
+  const [,,,base,pivot]=actionCels.ranger[6];
+  const age=state.body.celAge ?? 92;
+  let bend=0;
+  for (let i=1;i<recoil.length;i++) {
+    const [end,to]=recoil[i];
+    if (age>end) continue;
+    const [start,from]=recoil[i-1];
+    bend=from+(to-from)*(age-start)/(end-start);
+    break;
+  }
+  const s=rig.height/ref.ranger;
+  c.save();
+  c.translate(rig.x+rig.height*state.body.dx-pivot*s,rig.y-rig.height*state.body.lift-base*s);
+  c.scale(s,s);
+  c.strokeStyle='#cef4dda8';
+  c.lineWidth=1.65;
+  c.beginPath();
+  c.moveTo(1074,411);
+  c.quadraticCurveTo(1047+bend,513+bend*.26,1022,614);
+  c.stroke();
+  c.restore();
+}
 export function actionCostume(hero) {
   const sheet = poseImage(hero.id+'-arts');
   if (!sheet) return;
@@ -70,9 +97,9 @@ export function actionCostume(hero) {
     const [x,y,r,b]=cels[i];
     const w=r-x,h=b-y;
     return lightCostume(w,h,hero.color,1,ctx=>{
-      ctx.drawImage(sheet,x,y,w,h,0,0,w,h);
+      drawSprite(ctx,sheet,x,y,w,h,0,0,w,h);
       return true;
-    },ctx=>fitCostume(ctx,hero,i,cels[i]));
+    },ctx=>fitCostume(ctx,hero,i,cels[i]),spriteDensity(sheet));
   });
   function stamp(c,rig,state) {
     const i = state.cel;
@@ -82,7 +109,7 @@ export function actionCostume(hero) {
     const top=rig.y-state.body.lift*rig.height-h*scale;
     const render=lit.get(i);
     if (render) render(c,left,top,scale);
-    else c.drawImage(sheet,x,y,w,h,left,top,w*scale,h*scale);
+    else drawSprite(c,sheet,x,y,w,h,left,top,w*scale,h*scale);
   }
   function socket(rig,state) {
     const [,,,b,pivot,tipX,tipY] = cels[state.cel];
@@ -94,13 +121,14 @@ export function actionCostume(hero) {
     const [x,y]=socket(rig,state), size=rig.height;
     const guard = state.action==='guard';
     const bright = guard ? '#ff6c80' : hero.color;
-    const active = !guard && state.t>.14 && state.t<.74;
+    const active = !guard && state.action!=='defeat' && state.t>.14 && state.t<.74;
     if (full && active) {
       const heavy=state.pose==='special' || state.action==='return';
       // Sample once, even at very high refresh rates. A short exposure
       // keeps fast combos readable and the hero remains fully opaque.
-      const ghost=combat.sample(hero.id,now-(heavy ? 58 : 39));
-      const [tx,ty]=socket(rig,ghost);
+      const exposureMs=heavy ? 58 : 39;
+      const ghost=combat.sample(hero.id,now-exposureMs,state.assist,exposureMs);
+      const [tx,ty]=ghost.cel===undefined ? [x,y] : socket(rig,ghost);
       const span=Math.hypot(x-tx,y-ty)/size;
       if (span>.075) {
         const exposure=Math.sin(Math.PI*(state.t-.14)/.6);
@@ -111,14 +139,15 @@ export function actionCostume(hero) {
           stamp(c,rig,ghost);
         }
         c.globalAlpha=.75*exposure;
-        sweep(c,hero,x,y,tx,ty,Math.min(1,.62/span));
+        sweep(c,hero,x,y,tx,ty,Math.min(1,.62/span)*(1+(state.tier ?? 0)*.042));
         c.restore();
       }
     }
+    if (hero.id==='ranger' && state.cel===6) string(c,rig,state);
     stamp(c,rig,state);
     c.save();
     c.translate(x,y);
-    const glow=size*(active ? .136 : .064);
+    const glow=size*(active ? state.empowered ? .168 : .124+.004*(state.tier ?? 0) : .064);
     c.globalCompositeOperation='lighter';
     const g=c.createRadialGradient(0,0,0,0,0,glow);
     g.addColorStop(0,'#fffde9');g.addColorStop(.21,bright+'cb');g.addColorStop(1,bright+'00');

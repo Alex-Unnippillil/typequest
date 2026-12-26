@@ -4,6 +4,8 @@ import { strikeMs, furyMs, impactAt, furyLimit } from './boss-combat.js';
 const clamp = x => Math.min(1,Math.max(0,x));
 const smooth = t => clamp(t)**2*(3-2*clamp(t));
 const resting = () => ({pose:'idle', start:0, duration:0});
+export const comboDuration=880;
+const linkClock={duration:1120};
 
 // [beat %, drawing, horizontal step, lift] with distances in hundredths
 // of standing height. Hold the drawing between beats while the pivot
@@ -12,6 +14,8 @@ const rest = [100];
 const impact = 100*impactAt;
 const footwork = {
   vanguard: {
+    // Phoenix Requiem. One high crosscut, then a second descending stroke.
+    combo:[[0,8],[8,9,-5],[16,1,-6],[24,2,3],[31,3,12,4],[39,4,11,11],[46,5,9,18],[56,6,17,9],[65,7,19],[78,8,13],[89,0,5],[96,11]],
     // Brace low, lift the sword into the other hero's path and cut through.
     link: [[0,8],[12,9,-4],[24,1,-6],[40,2,1],[50,3,7,3],[63,10,9],[74,0,7],[85,8,3],[96,11]],
     // Set the back foot, drive through the cut and skid on the landing.
@@ -29,6 +33,8 @@ const footwork = {
     draw: [[0,0],[18,1,-4],[36,10,9],[54,2,13],[72,3,9],[91,11]]
   },
   arcanist: {
+    // Astral Collapse. Raise and compress a field between the palm and staff.
+    combo:[[0,0],[8,1,-3],[15,2,-4,6],[22,3,-1,15],[31,6,7,18],[43,4,4,15],[56,2,1,11],[65,7,12],[77,8,8],[88,9,2],[95,11]],
     // Feed the joint spell with a levitating two-handed staff sweep.
     link: [[0,9],[11,10,-3,3],[22,2,-4,7],[36,3,-2,11],[51,4,2,13],[65,6,5,9],[77,7,6,4],[90,9,1],[98,11]],
     // Hold the staff aloft, float through the apex and lower it slowly.
@@ -47,6 +53,8 @@ const footwork = {
     draw: [[0,1],[17,9,-2,3],[39,3,2,10],[61,2,7,8],[80,10,4,3],[96,11]]
   },
   ranger: {
+    // Jade Tempest. Draw low, leap, loose and catch the recoil with a roll.
+    combo:[[0,8],[8,0,-4],[15,1,-3],[22,2,1],[30,4,5,6],[37,6,-4,14],[47,5,-9,15],[56,6,-13,9],[65,7,-15],[78,8,-10],[89,9,-5],[96,11]],
     // Drop to one knee, aim up at the guest and kick back on release.
     link: [[0,9],[11,8,-3],[20,0,-4],[35,1,-2],[46,2,1],[57,3,2,2],[68,10,-7],[83,9,-5],[96,11]],
     // Loose on the rise, nock in mid-air and brake in a three-point crouch.
@@ -66,6 +74,24 @@ const footwork = {
   }
 };
 
+// Main actor choreography paired with the guest in assist-action.js.
+// Release at 40%, settle through contact at 72%. Different launch arcs
+// and recovery poses matter even with every particle disabled.
+const pairTracks={
+  vanguard:{
+    arcanist:[[0,8],[10,9,-4],[21,1,-6],[31,2,3],[39,3,12,2],[53,10,14],[68,0,8],[81,8,4],[94,11]],
+    ranger:[[0,0],[10,1,-5],[20,4,-3,4],[26,5,1,8],[33,6,10,4],[39,7,16],[55,0,15],[67,8,11],[78,9,6],[89,10,4],[97,11]],
+  },
+  arcanist:{
+    vanguard:[[0,9],[9,10,-2,3],[18,2,-4,6],[28,3,-1,12],[39,6,6,14],[51,7,9,4],[64,8,7],[74,10,3,2],[88,2,1,3],[97,11]],
+    ranger:[[0,0],[10,1,-4],[21,2,-3,8],[31,3,0,14],[42,4,2,17],[54,6,6,13],[68,9,4,7],[81,10,2,3],[92,11]],
+  },
+  ranger:{
+    vanguard:[[0,8],[10,0,-5],[20,1,-3],[30,2,2],[39,4,6,8],[49,6,-4,10],[62,7,-11],[74,8,-9],[83,9,-4],[96,11]],
+    arcanist:[[0,9],[9,10,-3],[18,0,-4],[24,1,-2],[31,2,3],[39,3,5],[48,10,-8],[58,9,-6],[72,8,-3],[86,0,-2],[96,11]],
+  },
+};
+
 // Zero velocity at a reversal, continuous velocity through intermediate
 // drawings. The harmonic mean keeps every segment between its two keys.
 function slope(a,b,d) {
@@ -83,8 +109,7 @@ function track(steps,i,u,d) {
   return .01*((a[d] ?? 0)+(b[0]-a[0])*(speed*u*u*(3-2*u)+u*v*(enter*v-exit*u)));
 }
 
-function gesture(id,move,body,t) {
-  const steps=move.track ?? footwork[id][move.style];
+function gesture(id,move,body,t,steps=move.track ?? footwork[id][move.style]) {
   let i=0;
   // Avoid slipping one cel when subtracting fractional rAF timestamps.
   while (i+1<steps.length && steps[i+1][0]<=100*t+1e-7) i++;
@@ -93,6 +118,7 @@ function gesture(id,move,body,t) {
   const u=clamp((100*t-beat)/(end-beat));
   body.dx=track(steps,i,u,2);
   body.lift=track(steps,i,u,3);
+  body.celAge=Math.max(0,t-beat*.01)*(move.duration ?? 0);
   return cel;
 }
 
@@ -123,13 +149,28 @@ export function combatMotion() {
     for (const contact of contacts) contact.start = -Infinity;
   }
 
-  function sample(id,now) {
+  function sample(id,now,assist,exposure=0) {
     const age = Math.max(0,now-move.start);
     const done = age>=move.duration;
     const win = done && move.final && age<move.duration+1100;
-    const pose = done ? (win ? 'victory' : 'idle') : move.pose;
+    const loss = done && move.defeat && age<move.duration+1100;
+    const pose = done ? (win ? 'victory' : loss ? 'defeat' : 'idle') : move.pose;
     const t = done ? now%3200/3200 : age/move.duration;
-    const stride = now/1660;
+    const stride = now/(id==='arcanist' ? 3020 : id==='vanguard' ? 2640 : 2320);
+    // The stage owns the visible link clock. A queued second assist or
+    // a paused cut-in must not advance the lead independently of its ally.
+    if (assist?.link.lead.id===id && (done || (move.action!=='combo' && move.pose!=='hurt'))) {
+      const p=clamp(assist.t-exposure/linkClock.duration);
+      const body=samplePose(id,'special',p,stride);
+      const track=pairTracks[id][assist.link.ally.id];
+      const cel=gesture(id,linkClock,body,p,track);
+      if (move.link===assist.link && p<.065) {
+        const carry=1-smooth(p/.065);
+        body.dx+=(move.x-body.dx)*carry;
+        body.lift+=(move.y-body.lift)*carry;
+      }
+      return {body,pose:'special',t:p,stride,action:'link',cel,style:'link',assist};
+    }
     if (pose==='entrance') {
       const air = clamp(t/.69);
       const stance = air<1 ? 'leap' : t<.95 ? 'land' : 'idle';
@@ -139,6 +180,11 @@ export function combatMotion() {
       return {body,pose:stance,t,stride,arrival:air};
     }
     const body = samplePose(id,pose,t,stride,move.reverse);
+    if (loss) {
+      const fold=smooth((age-move.duration)/180);
+      body.dx=-.075*fold;
+      return {body,pose,t:fold,stride,action:'defeat',style:'defeat',cel:id==='vanguard' ? 8 : id==='arcanist' ? 0 : 7};
+    }
     const action = !done && move.action;
     const cel = action ? gesture(id,move,body,t) : undefined;
     if (!done) {
@@ -154,7 +200,7 @@ export function combatMotion() {
     } else if (pose==='idle' && move.duration) {
       body.lift *= smooth((age-move.duration)/180);
     }
-    if (action) return {body,pose,t,stride,action,cel,style:move.style};
+    if (action) return {body,pose,t,stride,action,cel,style:move.style,tier:move.tier,empowered:move.empowered};
     return {body,pose,t,stride};
   }
 
@@ -167,7 +213,9 @@ export function combatMotion() {
     const recover = event?.parry || move.pose==='hurt' && gap<Math.max(720,move.duration);
     const heavy = miss && (event?.bossSpecial || event?.missChain===furyLimit);
     const brace = miss && event?.missChain===2;
-    if (event && !miss && (final || event.phaseUp)) special = true;
+    const combo=event?.combo;
+    const finisher=!!combo?.finisher;
+    if (event && !miss && (final || event.phaseUp || finisher || event.link)) special = true;
     const energy = clamp(rhythm.energy ?? 0);
     const flow = clamp(rhythm.flow ?? 0);
     const interval = Math.max(70,Math.min(800,rhythm.interval ?? gap));
@@ -180,9 +228,14 @@ export function combatMotion() {
     const variant = technique?.variant ?? Math.max(0,(event?.streak ?? 1)-1)%3;
     Object.assign(contact,{start:now,technique,recall:false,miss,special,reverse,energy,flow,variant,hot:!!event?.overdrive,
       duration:miss ? 210 : special ? 335 : 169+flow*24});
-    // One airborne motion can release several bolts. A miss is an
-    // immediate interrupt and the final keystroke always wins.
-    if (!miss && !event?.link && move.pose==='special' && now-move.start<move.duration*.8) {
+    // Protect the finisher through contact. Other casts can still be
+    // broken by a miss. Weapon contacts above never wait on the body.
+    if (!finisher && move.action==='combo' && now-move.start<move.duration*.89) {
+      move.final ||= final;
+      return;
+    }
+    if (!miss && !finisher && !event?.link && !combo?.empowered &&
+        move.pose==='special' && now-move.start<move.duration*.8) {
       move.final ||= final;
       return;
     }
@@ -194,31 +247,40 @@ export function combatMotion() {
     let action;
     if (event) {
       if (miss) action='guard';
-      else if (event.link && !final) action='link';
+      else if (finisher) action='combo';
+      else if (event.link) action='link';
       else if (special) {
         casts++;
         action = final || event.stageArt ? 'finale' :
-          event.overdrive || casts%2===0 ? 'vault' : 'launch';
+          combo?.empowered || event.overdrive || casts%2===0 ? 'vault' : 'launch';
       } else if (recover) action='return';
       else if (technique) action=technique.style;
       else if (event.space || event.overdrive && event.streak%4===0) action='draw';
       else if (variant) action=variant===1 ? 'rise' : 'drive';
     }
-    const duration = action==='link' ? 780 : action==='finale' ? 566 : action==='vault' ? 504-energy*34 :
+    const duration = action==='combo' ? comboDuration : action==='link' ? 780 : action==='finale' ? 566 : action==='vault' ? 504-energy*34 :
       heavy ? (event.take?.span ?? furyMs) : miss ? strikeMs : special ? 457-energy*56 :
       action==='draw' || action==='return' ? 258-energy*24 :
       142+Math.min(91,(interval-70)*.56);
     const keyed=technique && !miss && !special && !recover && !event.link;
+    const tempo=keyed ? technique.tempo*(1-.008*(combo?.tier ?? 0)) : 1;
     begin(now,miss ? 'hurt' : special ? 'special' : 'attack',
-      keyed ? duration*technique.tempo : duration,body.dx,body.lift,final);
-    if (keyed) move.track=technique.track;
+      duration*tempo,body.dx,body.lift,final);
+    move.tier=combo?.tier ?? 0;
+    move.empowered=!!combo?.empowered;
+    move.defeat=miss && !!event?.defeat;
+    if (action==='link' && event.link.ally) {
+      move.track=pairTracks[id][event.link.ally.id];
+      move.link=event.link;
+    } else if (keyed) move.track=technique.track;
     move.action=action;
     move.style=heavy ? 'break' : brace ? 'brace' : action;
   }
 
-  // Undo pulls just the weapon trail back. It never queues a strike or
-  // changes the timing of a guard, a special or the next attack.
+  // Undo withdraws the trail and any cancelled featured sequence.
+  // It never queues a strike or extends the timing of a regular attack.
   function recall(now) {
+    if (move.link || move.action==='combo') move=resting();
     Object.assign(contacts[cursor],{start:now,recall:true,technique:null,miss:false,special:false,
       reverse:true,energy:0,flow:0,variant:2,hot:false,duration:190});
     cursor=(cursor+1)%contacts.length;

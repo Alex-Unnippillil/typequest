@@ -1,3 +1,5 @@
+import { spriteManifest, spriteChoices, registerDensity, drawSprite } from './sprite-manifest.js';
+
 // Each combat cell is [left, top, width, height, foot pivot, reference height].
 // The pivot follows the weight-bearing foot, not the bounding box of the
 // cape or weapon. Keeping the same scale through a crouch avoids a size pop.
@@ -32,17 +34,28 @@ export const poseImage = id => sheets.get(id)?.image;
 // for data-saving browsers, missing art and the first frame on slow links.
 export function warmPoses(id) {
   if (sheets.has(id)) return sheets.get(id).ready;
+  const spec=spriteManifest[id];
+  if (!spec) return Promise.resolve(false);
   const entry = {};
   sheets.set(id,entry);
+  entry.ready=(async()=>{
+    for (const density of spriteChoices(spec)) {
+      if (await decodePlate(entry,id,spec,density)) return true;
+    }
+    return false;
+  })();
+  return entry.ready;
+}
+
+function decodePlate(entry,id,spec,density) {
   const img = new Image();
   img.decoding = 'async';
   img.fetchPriority = id==='stride' || id.includes('-') ? 'low' : 'high';
-  entry.ready = new Promise(resolve=>{
+  return new Promise(resolve=>{
     img.onload = async () => {
       try {
         await img.decode?.();
-        const [w,h]=id.endsWith('-spirit') ? [1774,887] : [1536,1024];
-        if (img.naturalWidth!==w || img.naturalHeight!==h) return resolve(false);
+        if (img.naturalWidth!==spec.width*density || img.naturalHeight!==spec.height*density) return resolve(false);
         // The map has no alpha matte. Draw the decoded plate directly
         // instead of retaining a second six-megabyte copy in a canvas.
         if (id==='grimoire') {
@@ -61,14 +74,13 @@ export function warmPoses(id) {
           c.drawImage(img,0,0);
         }
         entry.image = c ? surface : img;
+        registerDensity(entry.image,density);
         resolve(true);
       } catch { resolve(false); }
     };
     img.onerror = () => resolve(false);
-    const asset = id==='grimoire' ? 'grimoire.webp?folio=2' : id+'.webp';
-    img.src = new URL('./assets/'+asset,import.meta.url);
+    img.src = new URL('./assets/'+spec.sources[density],import.meta.url);
   });
-  return entry.ready;
 }
 
 const tau = Math.PI*2;
@@ -87,10 +99,14 @@ export function samplePose(id,pose,t,stride=0,reverse=false) {
   if (pose==='leap') return {frame:9,dx:0,lift:0};
   if (pose==='land') return {frame:t<.5 ? 4 : 7,dx:0,lift:0};
   if (pose==='hurt') return {frame:t<.72 ? 8 : 7,dx:-.126*arc(t),lift:.032*arc(t*1.35)};
+  if (pose==='defeat') return {frame:8,dx:0,lift:0};
   if (pose==='victory') return {frame:11,dx:0,lift:0};
   if (pose==='idle') {
     const cycle = (stride%1+1)%1;
-    return {frame:[0,1,2,3,2,1][Math.floor(cycle*6)],dx:0,lift:mage ? .02*(1-Math.cos(cycle*tau)) : 0};
+    // One inhale and a slightly longer exhale. The fourth cel is the
+    // relaxed shoulder, so don't snap back to a windblown cape after it.
+    const frame=cycle<.16 ? 0 : cycle<.36 ? 1 : cycle<.57 ? 2 : cycle<.8 ? 1 : 3;
+    return {frame,dx:0,lift:mage ? .02*(1-Math.cos(cycle*tau)) : 0};
   }
   if (pose==='special' || pose==='slash') {
     const leap = pose==='special';
@@ -119,6 +135,6 @@ export function paintPose(c,id,{x,y,height,pose,t,stride,body}) {
   const scale = height/ref;
   const left = x+height*dx-pivot*scale;
   const top = y-height*lift-(running ? ref : h)*scale;
-  c.drawImage(image,u,v,w,h,left,top,w*scale,h*scale);
+  drawSprite(c,image,u,v,w,h,left,top,w*scale,h*scale);
   return true;
 }

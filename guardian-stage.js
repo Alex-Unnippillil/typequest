@@ -30,15 +30,22 @@ export class GuardianTimeline {
     this.score=guardianScores[index];
     this.down=this.damage=-Infinity;
     this.span=.31;
+    this.force=0;
+    this.hold=0;
     this.state='idle';
     this.t=0;
     this.cutin=0;
   }
-  hit(time,heavy=false) {
-    if (time<=this.damage || this.down!==-Infinity) return;
-    if (!heavy && time-this.damage<.095) return;
+  hit(time,heavy=false,word=false,finisher=false) {
+    if (time<this.damage || this.down!==-Infinity) return;
+    const force=finisher ? 1.24 : heavy ? 1 : word ? .74 : .42;
+    // A stray dart must not restart a stagger on its recoil frame.
+    // A stronger hit can still promote a lighter one at the same instant.
+    if (force<=this.force && time-this.damage<(this.force>=1 ? .168 : .095)) return;
     this.damage=time;
-    this.span=heavy?.415:.31;
+    this.force=force;
+    this.span=finisher ? .475 : heavy ? .415 : word ? .31 : .235;
+    this.hold=finisher ? .045 : heavy ? .027 : 0;
   }
   defeat(time) { this.down=time; }
   sample(time,cast) {
@@ -64,7 +71,11 @@ export class GuardianTimeline {
     }
     if (time-this.damage<this.span) {
       this.state='damage';
-      this.t=max(0,(time-this.damage)/this.span);
+      // Pin only the guardian rig at the peak of its authored reaction.
+      // Actor travel, particles, input and the duel clock never stop.
+      const travel=this.span-this.hold;
+      const elapsed=max(0,time-this.damage);
+      this.t=(elapsed-min(this.hold,max(0,elapsed-.235*travel)))/travel;
     } else {
       this.state='idle';
       this.t=(time/this.score.seconds)%1;
@@ -161,7 +172,8 @@ export function createGuardianStage(canvas,particles) {
   function hit(time,event) {
     if (!magic) return;
     if (event.final) timeline.defeat(time);
-    else if (!event.miss) timeline.hit(time,event.special || event.phaseUp || event.reversal);
+    else if (!event.miss) timeline.hit(time,event.special || event.phaseUp || event.reversal,
+      event.space || event.power===1,!event.shot && (event.combo?.finisher || event.finisher));
     if (particles() && (event.final || timeline.down===-Infinity)) fx.hit(time,event);
   }
   function paint(c,time,w,h,cast,full) {
@@ -187,7 +199,10 @@ export function createGuardianStage(canvas,particles) {
       y+=size*action.y;
       size*=action.scale;
     } else if (state==='damage') {
-      x+=size*.066*beat;
+      const jolt=smooth(t/.235)*(1-smooth((t-.235)/.56));
+      const catchStep=smooth((t-.54)/.2)*(1-smooth((t-.74)/.26));
+      x+=size*timeline.force*(.074*jolt-.015*catchStep);
+      y-=size*timeline.force*(.017*jolt-.011*catchStep);
     }
     c.save();
     c.globalAlpha=state==='defeat'?1-smooth((t-.49)/.5):1;

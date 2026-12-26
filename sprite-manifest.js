@@ -1,0 +1,36 @@
+// The authored frame rectangles, pivots, pins and weapon sockets always
+// refer to this logical grid. Register only real exports, e.g.
+// spriteManifest['ranger-arts'].sources[2]='ranger-arts@2x.webp'.
+// Missing or invalid larger sheets fall through to the original artwork.
+const entry=(id,width=1536,height=1024)=>({width,height,sources:{1:id+'.webp'}});
+export const spriteManifest={
+  stride:entry('stride'),
+  grimoire:{...entry('grimoire'),sources:{1:'grimoire.webp?folio=2'}},
+};
+for (const id of ['vanguard','arcanist','ranger']) {
+  spriteManifest[id]=entry(id);
+  spriteManifest[id+'-arts']=entry(id+'-arts');
+  spriteManifest[id+'-spirit']=entry(id+'-spirit',1774,887);
+}
+
+// Select the smallest adequate plate. A 2x 1536 x 1024 atlas already
+// decodes to 24 MiB, so bound upgrades and opt out on constrained devices.
+export function spriteChoices(entry,dpr=globalThis.devicePixelRatio || 1) {
+  const nav=globalThis.navigator;
+  const target=nav?.connection?.saveData || nav?.deviceMemory<=2 ? 1 : Math.min(2,Math.max(1,dpr));
+  const densities=Object.keys(entry.sources).map(Number).filter(n=>n>=1 && n<=2).sort((a,b)=>a-b);
+  const best=densities.find(n=>n>=target) ?? densities.at(-1);
+  return densities.filter(n=>n<=best).reverse();
+}
+
+// CanvasImageSource instances keep their intrinsic dimensions. Scale
+// source pixels only, leaving all rendering and hit geometry in CSS units.
+const ratios=new WeakMap();
+export function registerDensity(sheet,density) {
+  if (density!==1) ratios.set(sheet,density);
+}
+export const spriteDensity=sheet=>ratios.get(sheet) ?? 1;
+export function drawSprite(c,sheet,u,v,w,h,left,top,width,height) {
+  const n=spriteDensity(sheet);
+  c.drawImage(sheet,u*n,v*n,w*n,h*n,left,top,width,height);
+}

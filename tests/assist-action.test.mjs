@@ -4,7 +4,7 @@ import { heroes } from '../heroes.js';
 import { poses, warmPoses } from '../poses.js';
 import { actionCels } from '../flourish.js';
 import { mounts } from '../armaments.js';
-import { assistPose, drawAssist } from '../assist-action.js';
+import { assistPose, drawAssist, drawPreparation } from '../assist-action.js';
 
 const sizes=[[320,220],[568,140],[1366,464],[3840,1030]];
 test('each guest weapon meets the projectile at release, independent of aspect ratio',()=>{
@@ -86,4 +86,15 @@ test('one shared plate holds the current cel across all three guest costumes',as
   }
   assert.equal(layers,before+1);
   assert.ok(stamps>24 && stamps<40);
+  for (const lead of heroes) for (const ally of heroes) {
+    if (lead===ally) continue;
+    const count=stamps;
+    for (let beat=0;beat<3;beat++) {
+      drawPreparation(c,lead,ally,beat,1600,480,true,.18);
+      drawPreparation(c,lead,ally,beat,390,220,false,.23);
+      assert.equal(depth,0);
+    }
+    assert.equal(stamps,count+3);
+  }
+  assert.equal(layers,before+1);
 });

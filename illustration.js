@@ -17,11 +17,13 @@ function layer(w,h) {
   return canvas.getContext('2d');
 }
 
-export function lightCostume(w,h,tint,facing,paint,detail) {
+export function lightCostume(w,h,tint,facing,paint,detail,density=1) {
+  w*=density; h*=density;
   const c=layer(w,h), mask=layer(w,h);
   if (!c || !mask) return null;
   c.save();
   c.translate(pad,pad);
+  c.scale(density,density);
   if (!paint(c)) return null;
   c.restore();
   const width=c.canvas.width, height=c.canvas.height;
@@ -56,9 +58,13 @@ export function lightCostume(w,h,tint,facing,paint,detail) {
   c.globalCompositeOperation='source-over';
   if (detail) {
     c.translate(pad,pad);
+    c.scale(density,density);
     detail(c);
   }
-  return (ctx,x,y,scale)=>ctx.drawImage(c.canvas,x-pad*scale,y-pad*scale,width*scale,height*scale);
+  return (ctx,x,y,scale)=>{
+    const factor=scale/density;
+    ctx.drawImage(c.canvas,x-pad*factor,y-pad*factor,width*factor,height*factor);
+  };
 }
 
 // Matching metal inlay on both stone platforms, seen in perspective.

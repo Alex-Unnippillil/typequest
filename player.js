@@ -10,6 +10,7 @@ import { arrivalEffects, weaponEffects } from './techniques.js';
 import { paintPose, warmPoses } from './poses.js';
 import { costumeSet } from './armaments.js';
 import { footSeal, heroCrest, panelScale } from './illustration.js';
+import { plant, mantle } from './mantle.js';
 
 const draw = { vanguard:drawRunner, arcanist:drawArcanist, ranger:drawRanger };
 export function drawHero(ctx,id,state) {
@@ -149,14 +150,14 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
   const combat = combatMotion();
   let overdrive = false;
 
-  function paint(now,contact) {
+  function paint(now,contact,assist) {
     if (!rig || !c) return;
     const animated = motion();
     if (!animated) {
       combat.reset();
       now = 0;
     }
-    const state = combat.sample(hero.id,now);
+    const state = combat.sample(hero.id,now,animated ? assist : undefined);
     if (animated && contact) guardPose(hero.id,state,contact);
     c.clearRect(0,0,width,height);
     const full = fullEffects();
@@ -166,11 +167,19 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     if (full && (state.action==='guard' || state.action==='return' || state.pose==='special')) {
       wake(c,rig,hero,state);
     }
+    if (animated) {
+      c.save();
+      plant(c,rig,hero.id,state);
+      if (full && costume) mantle(c,hero.id,rig,state,!!(state.action && alternate),now);
+    }
     const extra = state.action && alternate?.(c,rig,state,combat,now,full);
     if (!extra && !costume?.(c,rig,state.body)) drawHero(c,hero.id,{...rig,...state});
     const action = extra ? state.action : state.pose;
     if (actor.dataset.action!==action) actor.dataset.action=action;
-    if (animated) weaponEffects(c,hero,rig,state,combat.contacts,now,full);
+    if (animated) {
+      weaponEffects(c,hero,rig,state,combat.contacts,now,full);
+      c.restore();
+    }
     if (recoil) c.restore();
     if (overdrive) orbit(c,rig,hero,now,true);
   }
