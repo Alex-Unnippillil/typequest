@@ -24,23 +24,66 @@ test('a read of the fourth key can be turned by the next three passage keys',()=
   assert.equal(press(630).reversal,true);
   assert.equal(take.reversed,true);
   assert.equal(press(710).reversal,undefined);
-  assert.ok(press(3500,false,true).take);
+  const ward=press(3500,false,true);
+  assert.ok(ward.attack && ward.parry);
+  assert.equal(ward.take,undefined);
+  assert.ok(press(35360,false,true).take);
 });
 
-test('a miss interrupts a counter, a triple supersedes the old windup and restarts cleanly',()=>{
+test('a triple during a challenge interrupts the windup and casts Fury without another banner',()=>{
   const {fight,press}=battle();
   const early=press(0,false,true).take;
   press(100);press(200,true);
   assert.equal(early.keys,0);
   press(300,true);
-  const fury=press(400,true).take;
+  const fury=press(400,true);
   assert.equal(early.cancelled,true);
-  assert.ok(fury.fury);
-  press(550);press(650);press(750);
-  assert.equal(fury.reversed,true);
-  fight.reset();
-  assert.ok(fury.cancelled);
+  assert.ok(fury.attack && fury.bossSpecial);
+  assert.equal(fury.take,undefined);
+  assert.equal(fury.inExchange,undefined);
   assert.equal(fight.active,null);
+  assert.equal(press(550).parry,true);
+});
+
+test('Fury banners are 35 seconds apart even through cancellation, ward breaks and repeated misses',()=>{
+  const {fight,press}=battle();
+  const triple=now=>{
+    press(now-2,true);
+    press(now-1,true);
+    const special=press(now,true);
+    assert.ok(special.attack && special.bossSpecial && !special.inExchange);
+    return special.take;
+  };
+  const first=triple(500);
+  assert.ok(first.fury);
+  press(550);press(650);press(750);
+  assert.equal(first.reversed,true);
+  fight.reset();
+  assert.ok(first.cancelled);
+  assert.equal(press(1200,false,true).take,undefined);
+  for (const t of [1800,3200,18000,35490]) assert.equal(triple(t),undefined);
+  assert.equal(fight.active,null);
+  assert.equal(press(35499,false,true).take,undefined);
+  const next=press(35500,false,true).take;
+  assert.equal(next.start,35500);
+  assert.equal(triple(35510),undefined);
+  assert.equal(triple(70499),undefined);
+  assert.ok(triple(70502).fury);
+});
+
+test('a suppressed cue never queues itself, and players have independent cooldowns',()=>{
+  const local=battle(), guest=battle();
+  const first=local.press(0,false,true).take;
+  assert.equal(first.start,0);
+  assert.ok(guest.press(50,false,true).take);
+  local.press(34997,true);
+  local.press(34998,true);
+  assert.equal(local.press(34999,true).take,undefined);
+  assert.equal(local.press(35000).take,undefined);
+  assert.equal(local.fight.active,null);
+  local.press(35001,true);
+  local.press(35002,true);
+  assert.ok(local.press(35003,true).take.fury);
 });
 
 test('late keys cannot retroactively reflect the attack or produce stale effects',()=>{

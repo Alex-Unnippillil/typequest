@@ -102,6 +102,16 @@ async function main() {
       assert.equal(await page.textContent('#reply span'),'Reversal');
       await page.keyboard.press('Escape');
       assert.equal(await page.isVisible('#reply'),false);
+      // Restarting clears the spell, but the next triple still falls inside
+      // the 35-second window. It should launch the regular Fury animation.
+      await type('###');
+      assert.equal(await page.getAttribute('#boss-fury','aria-valuenow'),'3');
+      assert.equal(await page.getAttribute('#spell','class'),'ultimate');
+      assert.equal(await page.getAttribute('#landscape','data-duel'),null);
+      assert.equal(await page.isVisible('#reply'),false);
+      // Each viewport needs its own first automatic challenge.
+      await page.reload();
+      await page.waitForSelector('#arena[data-ready=true]',{state:'attached'});
     }
     await type(passage.slice(0,4));
     assert.equal(await page.isVisible('#reply'),true);
@@ -114,6 +124,8 @@ async function main() {
     await page.click('.duel-study button');
     await page.keyboard.press('Escape');
     assert.equal(await page.getAttribute('#boss-hp','aria-valuenow'),hp);
+    await page.reload();
+    await page.waitForSelector('#arena[data-ready=true]',{state:'attached'});
     await page.emulateMedia({reducedMotion:'reduce'});
     await type('###');
     assert.equal(await page.isVisible('#reply'),false);

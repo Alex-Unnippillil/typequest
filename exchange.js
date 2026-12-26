@@ -2,6 +2,7 @@ import { impactAt } from './boss-combat.js';
 
 export const returnKeys = 3;
 export const revealEnd = .38;
+const cutsceneCooldownMs = 35_000;
 
 // A fast typist still gets a legible opening. Slower hands have up to
 // 2.5 seconds to turn the spell. Only existing passage keys are counted.
@@ -9,10 +10,11 @@ export function exchangeSpan(interval) {
   return Math.round(Math.min(3520, Math.max(2280, 1160+interval*4)));
 }
 
-// Per-player state, separate from shared health and score. A clean challenge
-// opens on key four and each local ward break. A Fury always has priority.
+// One local clock for all automatic boss banners. Cancelling a spell,
+// undoing a key or starting another passage never refunds the cooldown.
 export class Exchange {
   active = null;
+  nextCutsceneAt = -Infinity;
 
   reset() {
     if (this.active) this.active.cancelled = true;
@@ -20,10 +22,11 @@ export class Exchange {
   }
 
   key(duel,now,{correct,remaining,phaseUp,interval,party}) {
-    if (this.active && now>=this.active.start+this.active.span) this.reset();
+    // Fury still interrupts a windup and strikes normally during cooldown.
+    if (this.active && (duel.bossSpecial || now>=this.active.start+this.active.span)) this.reset();
     const clean = duel.attack && !duel.missChain && (correct===4 || phaseUp);
-    if (duel.bossSpecial || (clean && !this.active && remaining>=returnKeys)) {
-      this.reset();
+    if (now>=this.nextCutsceneAt && (duel.bossSpecial || (clean && remaining>=returnKeys))) {
+      this.nextCutsceneAt = now + cutsceneCooldownMs;
       const span = exchangeSpan(interval);
       this.active = { start:now, span, party, target:Math.min(returnKeys,remaining),
         keys:0, reversed:false, cancelled:false, fury:duel.bossSpecial };

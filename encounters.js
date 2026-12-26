@@ -45,10 +45,13 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
   }
   function stopExchange() {
     if (!exchange.active) return;
+    exchange.reset();
+    clearReply();
+  }
+  function clearReply() {
     clearTimeout(hideReply);
     clearTimeout(release);
     countdown?.cancel();
-    exchange.reset();
     furyUntil=-Infinity;
     flashEffect?.cancel();
     message.hidden=true;
@@ -143,9 +146,10 @@ export function createBattleView(backdrop, motion, player, cutscenes, fullEffect
       gauge(0);
     } else if (duel) {
       const remaining=run.text.length-run.correct;
-      if (exchange.active && now>=exchange.active.start+exchange.active.span) cancel();
       if (cutscenes() && motion() && remaining>0) {
+        const previous=exchange.active;
         exchange.key(duel,now,{correct:run.correct,remaining,phaseUp,interval:rhythm?.interval ?? 220,party:!!match});
+        if (previous?.cancelled) clearReply();
         reflect(duel);
       } else cancel();
       if (miss || duel.parry) gauge(duel.missChain,duel.take?.span);
