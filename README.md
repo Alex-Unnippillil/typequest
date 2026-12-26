@@ -120,6 +120,8 @@ Open **Level map → Chronicle** to browse recovered pages. Use the arrow keys t
 
 ## Check combat performance
 
+Large displays can load double-resolution artwork for all three heroes and all 64 backgrounds. The game keeps the original files for smaller screens, Save Data and fallback. [Inspect the 4K comparisons and frame-time results](docs/RETINA.md).
+
 The FPS meter is off by default. To check performance, enable **Settings → Effects → Combat FPS**. Your browser remembers that choice. Type continuously for a second to see the readout. On desktop, it shows the viewport in device pixels, the rate of combat frames and the 95th percentile frame interval. At 60 FPS, each frame gets about 16.7 ms. [Run the repeatable 4K benchmark](docs/DEVELOPMENT.md#measuring-performance).
 
 ## Versus duels

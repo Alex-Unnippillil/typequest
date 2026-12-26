@@ -56,6 +56,8 @@ The original suite passed all 240 tests on Node 22. On Node 24, 11 multiplayer t
 
 ## Performance measurements
 
+These are the original combat overhaul measurements, before the 2× artwork. See the [large-screen follow-up](RETINA.md) for the new captures and benchmark runs.
+
 The reference PC ran Windows on an Intel Core Ultra 9 285K with 31.4 GiB of usable RAM. Headless Chromium 145.0.7632.6 reported an NVIDIA GeForce RTX 5080 through ANGLE D3D11, driver 32.0.16.1692. Chromium reported accelerated compositing, Canvas 2D and rasterization. Each run used the same local level 39 Arcanist test, three deliberate errors, 95 ms input intervals, two assists and 4.4 seconds of sampling. All 16 accelerated benchmark samples counted 46 accepted keys and 46 HP of damage.
 
 The first three values in each series come from the tuning pass. The last is an isolated repeat on game commit `7b859f3` after fixing detail recovery and the trajectory of miss fragments. The baseline is a single run of the original checkout, so use it as a reference only. Frame gaps are the 95th percentile of intervals between distinct foreground paints. The input column measures synchronous dispatch of a synthetic keydown, excluding the physical keyboard, compositor and display.
@@ -80,4 +82,4 @@ node tests/render-budget.browser.cjs --team --channel=chromium --require-gpu --m
 node tests/render-budget.browser.cjs --team --channel=chromium --require-gpu --min-fps=60 --p95-ms=17 --viewport=hidpi
 ```
 
-The [development guide](DEVELOPMENT.md) covers capture options, headed measurements and the timing formula. The new density manifest uses the original illustrated cels. Tests simulate higher-density sheets to verify that feet, weapons and source rectangles stay aligned. The package includes no newly painted 2× sheets.
+The [development guide](DEVELOPMENT.md) covers capture options, headed measurements and the timing formula.
