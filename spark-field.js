@@ -136,18 +136,20 @@ export function sparkField() {
     out.glint=!miss && crest>.5 && i%7<2;
   }
 
-  // Four contiguous runs, one fill per ink. Stroke length and shape
-  // encode speed, keeping the command count bounded during Overdrive.
+  // Four contiguous ink runs. On dense displays, keeping each contour
+  // local avoids rasterizing viewport-sized paths for distant specks.
+  // Saturated bursts fall back to one fill per ink to bound submission.
   const p={};
-  function paint(c,time){
+  function paint(c,time,local=false){
     if(!limit || time>=end) return false;
     c.save();
     for(let band=0;band<4;band++) {
-      c.beginPath();
+      if(!local) c.beginPath();
       c.fillStyle=ink[band];
       c.globalAlpha=clamp((end-time)*3.5)*(.41+.42*power)*(band===3 ? .83 : 1);
       for(let i=band;i<limit;i+=4){
         if(!seeds[i].edge && high>=low) continue;
+        if(local) c.beginPath();
         sample(i,time,p);
         const {x,y,vx,vy,length,width:r}=p;
         const n=r/(Math.sqrt(vx*vx+vy*vy)||1);
@@ -190,8 +192,9 @@ export function sparkField() {
             }
           }
         }
+        if(local) c.fill();
       }
-      c.fill();
+      if(!local) c.fill();
     }
     c.restore();
     return true;

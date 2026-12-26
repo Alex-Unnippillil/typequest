@@ -234,6 +234,18 @@ test('full bursts reuse the edge ramp and submit the particle pool in four ink r
   }
 });
 
+test('caret and margin blooms form a single texture run after the ink', t=>{
+  const {fx,frame}=setup(t);
+  for(const hero of heroes) {
+    fx.reset();
+    fx.hit({hero:hero.id,streak:1,x:1500,y:900});
+    const calls=frame(65);
+    assert.ok(calls.indexOf('drawImage')>calls.lastIndexOf('fill'));
+    assert.ok(calls.indexOf('drawImage')>calls.lastIndexOf('fillRect'));
+    assert.ok(calls.filter(c=>c==='drawImage').length>2);
+  }
+});
+
 test('motion, pause and visibility changes always release the frame loop', t => {
   const {fx,frame,active,disable}=setup(t);
   fx.hit({streak:5});

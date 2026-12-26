@@ -42,6 +42,32 @@ test('a mistake reverses motion, and all particles batch into four paths that go
   }
 });
 
+test('local batches preserve every spark, tint and fade across display sizes',()=>{
+  const field=sparkField();
+  function contours(split) {
+    const paths=[];
+    let fills=0, path;
+    const c={
+      save(){},restore(){},beginPath(){},fill(){fills++;},
+      moveTo(x,y){path=[this.fillStyle,this.globalAlpha,x,y];},
+      lineTo(x,y){path.push(x,y);},
+      closePath(){paths.push(JSON.stringify(path));},
+    };
+    field.paint(c,1.29,split);
+    if(split) assert.ok(fills>4 && fills<=field.count);
+    else assert.equal(fills,4);
+    assert.ok(paths.length>0);
+    return paths.sort();
+  }
+  for(const hero of ['ranger','arcanist','vanguard']) {
+    for (const [width,height,sky] of [[1920,1080,350],[390,844,110]]) {
+      field.fit(width,height,145,sky,290,1.4);
+      field.hit(1,hero,palette,5,20,1,true,false,sky>145 ? 1 : .53,true);
+      assert.deepEqual(contours(true),contours(false));
+    }
+  }
+});
+
 test('Overdrive draws three different crests without extra batches or unrelated colors',()=>{
   const patterns=new Set();
   for (const hero of ['ranger','arcanist','vanguard']) {

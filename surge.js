@@ -32,6 +32,16 @@ export function createSurge(canvas, motion) {
   const field = sparkField();
   const pool = Array.from({length:capacity}, () => ({}));
   const heads = new Array(4);
+  // Additive glints commute with the ink. Submit one texture run after
+  // the geometry, avoiding a pipeline change at every individual spark.
+  const lights = new Float64Array(capacity*4);
+  let lightCount=0;
+  function queueLight(x,y,size,alpha) {
+    lights[lightCount++]=x;
+    lights[lightCount++]=y;
+    lights[lightCount++]=size;
+    lights[lightCount++]=alpha;
+  }
   const viewport = window.visualViewport;
   const bloom = document.createElement('canvas');
   bloom.width = bloom.height = 40;
@@ -258,7 +268,7 @@ export function createSurge(canvas, motion) {
     }
     c.fill();
     const glow = size*2.55;
-    c.drawImage(bloom,x-glow,y-glow,glow*2,glow*2);
+    queueLight(x-glow,y-glow,glow*2,opacity);
   }
 
   // Additive blending is order-independent. Link live slots by ink while
@@ -266,6 +276,7 @@ export function createSurge(canvas, motion) {
   // at most four fill-style changes, even on a 320-spark ignition.
   function sparks(now) {
     heads.fill(null);
+    lightCount=0;
     for (let i=count-1;i>=0;i--) {
       const p = pool[i];
       if (now-p.start>=p.life) {
@@ -280,6 +291,10 @@ export function createSurge(canvas, motion) {
       if (!heads[ink]) continue;
       c.fillStyle=colors[ink];
       drawSparks(heads[ink],now);
+    }
+    for(let i=0;i<lightCount;i+=4) {
+      c.globalAlpha=lights[i+3];
+      c.drawImage(bloom,lights[i],lights[i+1],lights[i+2],lights[i+2]);
     }
   }
 
@@ -312,7 +327,7 @@ export function createSurge(canvas, motion) {
       c.globalAlpha = k*opacity;
       if (p.shape===star || p.shape===shard || p.shape===firework || !p.side && p.size>3) {
         const r = size*(p.side ? 3.6 : 2.2);
-        c.drawImage(bloom,x-r,y-r,2*r,2*r);
+        queueLight(x-r,y-r,2*r,k*opacity);
       }
       if (p.shape===ember) {
         c.fillRect(x-size*.42,y-size*.42,size,size);
@@ -586,7 +601,10 @@ export function createSurge(canvas, motion) {
     const age = max(0,now-strike);
     const pulse = power && clamp((now-wave)/(.55+power*.048));
     const strength = soft || compact ? 0 : clamp((1.35-age)*1.3)*(.69+.17*energy+.14*clamp(1-age*5));
-    const airborne = !soft && !compact && field.paint(c,now);
+    // Keep sparse glints in four small batches. Larger fields share the
+    // particle ring's submission budget to keep the peak cost bounded.
+    const local = large && field.count>=64 && count+field.count<=capacity;
+    const airborne = !soft && !compact && field.paint(c,now,local);
     if ((tier || charged) && strength) {
       trails(now,0,strength);
       trails(now,1,strength);

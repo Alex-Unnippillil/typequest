@@ -118,6 +118,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   // Three tiny cached textures, independent of stage weather and boss light.
   const heroLights = new Map(heroes.map(hero=>[hero.id,halo(hero.color)]));
   const weather = [];
+  const cores = [];
   const effects = [];
   const spirits = summonTrack();
   let rival = null;
@@ -236,6 +237,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const fixed = kind === 'stars' || kind === 'aurora';
     const flutter = kind === 'leaves' || kind === 'petals';
     const total = particles() ? Math.round(count * min(1, Math.sqrt(w * h / 500000)) * (pressure>.68?.43:intricate?1:.56)) : 0;
+    let lit=0;
     sky(kind);
     for (let i = 0; i < total; i++) {
       const p = weather[i];
@@ -298,12 +300,29 @@ export function createBackdrop(container, motion = () => true, covered = () => f
           ctx.quadraticCurveTo(x + 5 * sin(phase), y + 3, x - 4 * cos(phase), y + size * 9);
           ctx.stroke();
         }
-        const d = size * (kind === 'dust' ? 5 : 13);
-        glow(i % 3 ? light : accent, x, y, d, d, opacity * .7);
-        ctx.globalAlpha = opacity;
-        ctx.fillStyle = i % 2 ? '#fff9db' : color;
-        ctx.fillRect(x - size, y - size, 2 * size, (kind === 'embers' ? 3.5 : 2) * size);
+        // Draw the luminous haze underneath the hot cores. The two
+        // textures and solid ink now occupy three contiguous runs.
+        p.cx=x; p.cy=y; p.size=size; p.opacity=opacity;
+        cores[lit++]=p;
       }
+    }
+    if (!lit) return;
+    const span=kind==='dust' ? 5 : 13;
+    for (let pass=0;pass<2;pass++) {
+      const texture=pass ? accent : light;
+      for (let i=0;i<lit;i++) {
+        const p=cores[i];
+        if(p.halo!==texture) continue;
+        const d=p.size*span;
+        glow(texture,p.cx,p.cy,d,d,p.opacity*.7);
+      }
+    }
+    const length=kind==='embers' ? 3.5 : 2;
+    for (let i=0;i<lit;i++) {
+      const p=cores[i];
+      ctx.globalAlpha=p.opacity;
+      ctx.fillStyle=p.color;
+      ctx.fillRect(p.cx-p.size,p.cy-p.size,2*p.size,length*p.size);
     }
   }
 
@@ -754,9 +773,11 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     light = halo(theme.color);
     accent = halo(theme.secondary);
     counterLight = halo(theme.magic?.color ?? theme.color);
-    weather.length = 0;
+    weather.length = cores.length = 0;
     for (let i = 0; i < speed[2]; i++) {
-      weather.push({ x: rand(), y: rand(), depth: .45 + rand(), phase: rand() * tau, speed: .55 + rand() });
+      weather.push({ x: rand(), y: rand(), depth: .45 + rand(), phase: rand() * tau, speed: .55 + rand(),
+        cx:0,cy:0,size:0,opacity:0,halo:i%3 ? light : accent,
+        color:i%2 ? '#fff9db' : i%3 ? theme.color : theme.secondary });
     }
     const boltX = .52 + rand() * .4;
     strike = Array.from({ length: 22 }, (_, i) => boltX - i * .003 + rand() * .017);
