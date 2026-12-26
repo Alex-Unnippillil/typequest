@@ -114,6 +114,7 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 - **Daily quest** is in the level map and leaderboard. Everyone gets the same passage at midnight UTC. Earn 100 extra XP for the first daily clear and build a streak on consecutive days.
 - **Leaderboard** lets you pick a published time and race a flag moving at that player's average pace. Try to finish before the flag reaches the end. The daily quest and pace races preserve your campaign position.
 - **Versus** puts your heroes on opposite sides of the same passage. [Finish with the most HP to win](#versus-duels).
+- **Rune Clash** awards extra guard for the [first clean capture of each highlighted word](#rune-clash).
 - **Co-op** divides a quote into sections at word boundaries. All players damage a single shared boss. Its HP equals the total number of assigned keys. Spaces between separate assignments are excluded. The team wins when the last section is complete.
 - **Stats** shows best speed, streaks, perfect passages, wins and recent results. The current browser saves progress and settings.
 
@@ -151,20 +152,20 @@ Turn off **Cutscenes** in Settings for immediate transitions. Turn off **Auto-ad
 
 ## Versus duels
 
-Both players see themselves on the left. The rival on the right uses their chosen hero, including their weapon, special attacks, companions and Overdrive. With three or four players, select any rival’s name on the progress strip to change who you see. That choice only changes the view. Each player attacks the entire field.
+With a countdown and cutscenes enabled, the duel opens with both sides facing off above the passage. You can read ahead. The first key counts when the clock starts. Both players see themselves on the left. The rival on the right uses their chosen hero, including their weapon, special attacks, companions and Overdrive. With three or four players, select any rival’s name on the progress strip to change who you see. That choice only changes the view. Each player attacks the entire field.
 
-| What happens | Effect on your 1,000 HP |
+| What happens | Effect on your 1,000 HP in classic Versus |
 | --- | --- |
 | You miss | You lose some of your 650 precision HP. The same mistake costs more on a shorter passage. |
 | You type correctly | You drain the other players’ gold guard. The farthest rival sets incoming damage, up to 350 HP in total, even in a four-player party. |
 | You press Backspace | Clearing a mistake keeps the penalty. Undoing a correct key reverses its pressure on rival guards. Retyping it cannot deal extra damage. |
 | You finish | Your remaining guard is replaced by your speed award. The fastest finish earns 350. Finishing at 80% of the fastest pace earns 280. |
 
-The first finish starts a final chase. The diamond shows the remaining seconds. Compare **Target** with the HP you could still earn if you finished now. Keep typing even when your guard is empty. Every finisher is ranked ahead of someone who leaves or runs out of time. Press **Enter** while typing to hear your position and both HP values with a screen reader.
+The first finish starts a final chase. The diamond shows the remaining seconds. **Target** shows the leading finisher’s HP. The WPM beside it estimates how fast you need to type the remaining keys to take the lead. It assumes a clean finish and the current rune standings. A new leader or mistake can change that pace. Keep typing even when your guard is empty. Every finisher is ranked ahead of someone who leaves or runs out of time. Press **Enter** while typing to hear your position and both HP values with a screen reader.
 
 ### How a duel is decided
 
-For a passage of `N` characters and `E` mistakes, add these two whole-number awards.
+For a classic duel with `N` characters and `E` mistakes, add these two whole-number awards.
 
 - **Precision** is `round(650 × (N / (N + E))⁶)`. It uses the whole passage, so the first error has the same cost wherever it happens. The sixth power makes a small difference in accuracy count even at high speeds.
 - **Speed** is `round(350 × fastest finish time / your finish time)`. Both times use the round clock rounded to milliseconds. Displayed WPM, percentages and packet arrival order do not decide the winner.
@@ -179,6 +180,16 @@ If the second player reaches 120 WPM instead, the clean player earns 263 speed H
 Equal HP goes to fewer mistakes, then lower elapsed time. An exact tie for first is a draw. The room keeps a tally of wins across rematches and hero changes. An uncontested finish after all rivals leave early earns no win.
 
 After the first finish, everyone else gets that finisher’s elapsed time rounded up to seconds, with a minimum of 30 and a maximum of 90 seconds. An unfinished passage earns no XP or records. A completed passage keeps its result if the player disconnects afterwards. Starting alone is practice against a boss.
+
+### Rune Clash
+
+Choose **Rune Clash** when creating a room, or change **Mode** in the lobby. A round has three highlighted words. Reach the end of a word without missing any of its letters to compete for it. The earliest clean time on the round clock earns **20 guard**. Two players who tie for earliest in the same millisecond both earn the full 20. You can still earn personal rune XP and Overdrive by typing cleanly after a rival claims a word.
+
+Read the three jewels by each name from left to right. A hollow diamond is open, a filled gem belongs to that player, and a second outline means a tie. A slash means someone else got there first. A cross marks a typing mistake. If a player uses Backspace to retreat past a rune, their claim is withdrawn. Retyping sets a later time. Correcting an error keeps the miss.
+
+The duel starts with all 60 rune HP available. As players claim or miss words, that guard stays with those who hold them. If a claim comes in late, its recorded time decides ownership. A player who leaves early or times out gives up their claims to the next clean finisher. A player who finishes and then disconnects keeps their result.
+
+**Final HP** equals the usual precision award plus `round(290 × fastest finish time / your finish time)` plus 20 per held rune. For example, a clean fastest finisher with two runes earns `650 + 290 + 40 = 980 HP`. The highest total wins, with the same tiebreakers and time limit as classic Versus.
 
 ## Host a party
 

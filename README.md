@@ -116,14 +116,26 @@ The FPS meter is off by default. To check performance, enable **Settings → Eff
 
 *Rome at Sunset · Versus.* Your hero fights on the left. The other player sees the fight from their side. In a three- or four-player room, select a rival’s name to watch their attacks.
 
-**Finish the passage with the most HP to win.** You start with 650 precision HP and 350 guard. Mistakes cost precision. Your keystrokes chip away at your opponent’s guard. At the finish, your speed relative to the fastest player determines how much guard you recover.
+**Finish the passage with the most HP to win.** In classic Versus, you start with 650 precision HP and 350 guard. Mistakes cost precision. Your keystrokes chip away at your opponent’s guard. At the finish, your speed relative to the fastest player determines how much guard you recover.
 
 On a 100-key passage, a clean 90 WPM beats 100 WPM with one mistake by 3 HP. At 120 WPM, the faster player can absorb that same mistake and win. [See the formula, time limit and tie rules](docs/PLAYING.md#versus-duels).
+
+### Rune Clash
+
+Select **Multiplayer → Rune Clash** to give each passage three races within the duel. The first player to type a highlighted word cleanly claims **20 guard**. All three checkpoints together are worth 60 of your 1,000 HP. Accuracy protects 650 HP and speed earns up to 290. You can lose all three races and still win with a cleaner passage.
+
+![Jade and Lyra face off as Ranger and Arcanist. The countdown sits between the two hero portraits while the starting passage stays visible.](docs/gameplay/faceoff.webp)
+
+![Both players have typed 26 letters. Jade captures the second rune as green arrows and violet stars cross above the passage.](docs/gameplay/clash.webp)
+
+*Neck and neck.* Lyra took **happiness**. Jade just claimed **life**. Both still have a shot at **quality**. The three jewels by each name show who holds each word. Crossing shots spark in midair, and the captured gem flies to its owner.
+
+[See the score breakdown for this duel](docs/gameplay/clash-results.webp) · [Read the capture and tie rules](docs/PLAYING.md#rune-clash)
 
 ## Host a party
 
 1. Open [TypeQuest](https://alex-unnippillil.github.io/typequest/) and select **Multiplayer**.
-2. Choose **Versus** to duel on the same passage or **Co-op** to share one boss. Pick your hero, nickname and level.
+2. Choose **Versus** for a straight duel, **Rune Clash** to compete over highlighted words, or **Co-op** to share one boss. Pick your hero, nickname and level.
 3. Select **Create room**, choose a limit of one to four players and set the countdown.
 4. Use **Copy invite** to send the private link. Guests can open it directly or paste the invite or room code into **Multiplayer**.
 5. Keep the host tab open. Start whenever you’re ready, even with open seats. Use **Rematch** to play again and keep the room’s win tally.

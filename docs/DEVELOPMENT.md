@@ -33,17 +33,20 @@ Run `node tests/leaderboard.browser.cjs` with the same setup to check two indepe
 ### Versus and invites
 
 - Run `node tests/lobby.browser.cjs` for invite links, room codes, native and fallback copying, roster edits and an interrupted countdown. It opens its own ephemeral LAN server.
-- With `npm start` running, run `node tests/versus.browser.cjs` to play from isolated browser contexts. This covers reciprocal attacks and guard damage, corrections, ranking, rematches, switching among four players, shared wins and returning to co-op and solo. Set `VERSUS_TIMEOUT=1` to also wait for the real grace timer, check an unfinished result and advance to another passage. Use the local HTTP server for this test.
+- With `npm start` running, run `node tests/versus.browser.cjs` to play from isolated browser contexts. Set `CLASH_ONLY=1` for the two-player capture, undo, miss and return to classic. The full suite adds four-player rune ownership, reciprocal attacks and guard damage, corrections, ranking, rematches, switching among four players, shared wins and returning to co-op and solo. Set `VERSUS_TIMEOUT=1` to also wait for the real grace timer, check an unfinished result and advance to another passage. Use the local HTTP server for this test.
 - Run `node tests/rival.browser.cjs` against the same server to check leftward projectile flight and impact, mirrored hero actions, coalesced specials, resets and reduced motion at two sizes.
 - `tests/versus.test.mjs` covers the [HP formula](PLAYING.md#how-a-duel-is-decided) independently of animation and transport. The Match suite uses real local sockets. The encrypted router suite replaces the external broadcast service with a test double.
+- `tests/clash.test.mjs` checks all 64 passages, ties, undo, ownership on timeout and the last winning millisecond. `tests/clash-effects.test.mjs` checks the collision and capture renderer.
 
-Protocol v4 repeats the final roster at sync, transmits aggregate animation counters and uses host-confirmed results. The host retries outstanding results and guests acknowledge duplicates without counting another win. Peers calculate the standings from the same accepted snapshots. The host limits the chase and marks uncompleted seats. Clients still report their own counts and times. Use trusted invitations for friendly games. Refresh all open tabs after upgrading from an older protocol.
+Protocol v5 adds a host-controlled `clash` flag to the lobby and synchronized start. Rune Clash uses the Versus transport. Each score includes only the reached checkpoints in order, as clean elapsed milliseconds or zero for a miss. The receiver checks passage positions, elapsed times, previous stamps, deletion counts and cumulative misses. Only finishers own runes when results settle. The visual layer compares snapshots to trigger each collection effect. Switching the watched seat changes only the camera.
+
+The host repeats the final roster at sync. Peers transmit aggregate animation counters and use host-confirmed results. The host retries outstanding results and guests acknowledge duplicates without counting another win. Peers calculate the standings from the same accepted snapshots. The host limits the chase and marks uncompleted seats. Clients still report their own counts and times. Use trusted invitations for friendly games. Refresh all open tabs after upgrading from an older protocol.
 
 ## Gameplay captures
 
 Run `node tests/gallery.browser.cjs` against the local server. Use `node tests/gallery.browser.cjs map settings` to refresh just the two menu screenshots. These capture the dialog bounds after the entrance animation. Chromium writes WebP screenshots directly to `docs/gameplay/`. The game loads none of these images during play.
 
-For the duel shot, set `CAPTURE_VERSUS` to an existing temporary directory when running the Versus browser test. Review `vs-arena.webp` and copy it to `docs/gameplay/versus.webp`. Keep the lobby capture private because it contains a test invite.
+For the duel shot, set `CAPTURE_VERSUS` to an existing temporary directory when running the Versus browser test. Review `vs-arena.webp`, `clash-intro.webp`, `clash-arena.webp` and `clash-results.webp`. Copy the approved captures to `docs/gameplay/` as `versus.webp`, `faceoff.webp`, `clash.webp` and `clash-results.webp` respectively. Keep the lobby capture private because it contains a test invite.
 
 The solo gallery script opens a clean browser context per shot, selects stages through a temporary save, types the real passage and checks HP against accepted input. It uses a 1600 × 980 viewport for desktop and a 430 × 932 portrait viewport at 2× density. It blocks sockets and never posts scores. Timing, particles and WPM vary. Use `node tests/gallery.browser.cjs eclipse ember moonbow` to capture the three joint attacks with Playwright’s clock paused during projectile flight. Review each frame before committing, especially short cut-ins and spell titles. Keep visible text intact and update the README captions if the scene changes.
 
@@ -104,6 +107,7 @@ For comparisons, repeat each run three times on the same machine with the same b
 | `magic-early.js`, `magic-late.js` | 64 hand-coded pairs of animated spells |
 | `quotes.js` | Campaign text, authors, dates, context and sources |
 | `versus.js`, `versus-view.js`, `versus.css` | Guard pressure, accuracy, speed, chase timer and results |
+| `faceoff.js`, `faceoff.css`, `clash-effects.js` | Synchronized introductions, projectile intersections and rune collection |
 | `rival.js`, `rival.css`, `lobby.css` | Remote hero layers, attack playback and party controls |
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
 | `server.mjs` | Static server and four-seat LAN relay |
