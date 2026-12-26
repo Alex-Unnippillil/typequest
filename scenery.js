@@ -1,6 +1,6 @@
 import { createVista } from './living-world.js';
-import { panorama, surface } from './panorama.js';
-import { stageSheet } from './preload.js';
+import { panorama, surface, sceneDensity, sceneSource } from './panorama.js';
+import { sceneKey, stageSheet, setScenePlate } from './preload.js';
 
 // Reading order within each sheet, with the weather and spell palette for each stop.
 const places = [
@@ -86,7 +86,7 @@ export function createScenery(canvas, backdrop) {
   const context = canvas.getContext('2d',{alpha:false,willReadFrequently:false});
   const vista = createVista(canvas);
   const bounds = canvas.parentElement;
-  let current = -1, magic, artwork, legacy, drawn, activeTheme;
+  let current = -1, magic, artwork, legacy, drawn, activeTheme, requested, preferred;
 
   // Keep the browser-rendered image on screen while the worker runs.
   // At most one native-sized crop is in flight. An interrupted transition
@@ -133,18 +133,25 @@ export function createScenery(canvas, backdrop) {
     const w = bounds.clientWidth || canvas.clientWidth;
     const h = bounds.clientHeight || canvas.clientHeight;
     if (!w || !h || current < 0) return;
-    const {image, loaded, failed} = artwork;
     const ratio = window.devicePixelRatio || 1;
+    const plate = surface(w,h,ratio);
+    setScenePlate(plate);
+    const target = sceneDensity(current,plate);
+    if (preferred!==target) {
+      preferred=target;
+      select(stageSheet('world',current),false);
+    }
+    const {image, loaded, failed, density} = artwork;
     const geometry = [current,w,h,ratio].join('/');
     const quality = loaded ? legacy ? 'fallback' : 'hd' : failed ? 'missing' : 'loading';
-    const stamp = geometry + '/' + quality;
+    const preview=loaded && !legacy && density===1 && artwork!==requested;
+    const stamp = geometry + '/' + quality + '/' + density + (preview ? '/preview' : '');
     if (drawn === stamp) return;
     cancelDetail();
     drawn = stamp;
     canvas.dataset.scene = quality;
-    const {padX,padY,width,height,pixelsX,pixelsY} = surface(w,h,ratio);
-    const source = loaded ? image : current<2
-      ? {naturalWidth:2172,naturalHeight:724} : {naturalWidth:1774,naturalHeight:887};
+    const {padX,padY,width,height,pixelsX,pixelsY} = plate;
+    const source = loaded ? image : sceneSource(current);
     const crop = panorama(current,source,width,height,legacy && loaded);
     const {sx,sy,sw,sh,left,top,cellWidth,cellHeight} = crop;
     if (canvas.style) Object.assign(canvas.style,{
@@ -153,14 +160,18 @@ export function createScenery(canvas, backdrop) {
     });
     if (loaded && context) {
       canvas.dataset.sourceWidth = String(cellWidth);
+      canvas.dataset.density = String(density);
       if (canvas.width!==pixelsX) canvas.width = pixelsX;
       if (canvas.height!==pixelsY) canvas.height = pixelsY;
       context.imageSmoothingEnabled = true;
       context.imageSmoothingQuality = 'high';
       context.drawImage(image,sx,sy,sw,sh,0,0,pixelsX,pixelsY);
-      if (!legacy) enhance(image,crop,pixelsX/sw,stamp);
+      // The 2× version already has fine edges. Avoid another native
+      // bitmap, worker surface and pixel readback of a multi-MP crop.
+      if (!legacy && density===1 && !preview) enhance(image,crop,pixelsX/sw,stamp);
     } else {
       delete canvas.dataset.sourceWidth;
+      delete canvas.dataset.density;
       context?.clearRect(0,0,canvas.width,canvas.height);
     }
     const [,weather,color,secondary] = places[current];
@@ -172,26 +183,35 @@ export function createScenery(canvas, backdrop) {
   }
 
   function select(entry, fallback) {
-    legacy = fallback;
-    if (artwork !== entry) {
-      artwork = entry;
-      if (!entry.loaded) entry.ready.then(ok => {
-        if (entry !== artwork) return;
-        if (!ok && !fallback) select(stageSheet('legacy',current),true);
-        else render();
-      });
+    if (entry===requested) return;
+    requested=entry;
+    // Keep the decoded painting visible while resizing across the
+    // density boundary. A late decode cannot replace a newer selection.
+    if (entry.loaded || !artwork?.loaded) {
+      artwork=entry;
+      legacy=fallback;
     }
-    render();
+    if (!entry.loaded) entry.ready.then(ok=>{
+      if (entry!==requested) return;
+      if (ok) {
+        artwork=entry;
+        legacy=fallback;
+      } else if (!fallback && !artwork?.loaded) select(stageSheet('legacy',current),true);
+      render();
+    });
   }
 
   function level(index,spells) {
     magic = spells;
     if (current===index) backdrop.reset();
+    else if (artwork?.key!==sceneKey(index)) artwork=requested=null;
     current = index;
-    select(stageSheet('world',index),false);
+    preferred=null;
+    render();
   }
 
   if (typeof ResizeObserver !== 'undefined') new ResizeObserver(render).observe(bounds);
   window.addEventListener('resize',render);
+  globalThis.navigator?.connection?.addEventListener?.('change',render);
   return { level };
 }
