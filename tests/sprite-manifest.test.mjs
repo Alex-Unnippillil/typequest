@@ -84,6 +84,7 @@ test('2x plates retain logical feet and detail coordinates, invalid high-res art
     assert.equal(warmPoses(id),first);
     assert.equal(await first,true);
     assert.equal(spriteDensity(poseImage(id)),n);
+    assert.equal(poseImage(id) instanceof Image,n===2,'only 1x plates need a canvas matte');
     const body={frame:6,dx:0,lift:0};
     const [x,y,w,h,pivot,unit]=poses[id][6];
     const dest={drawImage(...args){calls.push(args);}};

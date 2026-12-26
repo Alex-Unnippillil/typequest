@@ -65,14 +65,16 @@ function decodePlate(entry,id,spec,density) {
         await img.decode?.();
         if (sheets.get(id)!==entry || img.naturalWidth!==spec.width*density ||
             img.naturalHeight!==spec.height*density) return resolve(false);
-        // The map has no alpha matte. Draw the decoded plate directly
-        // instead of retaining a second six-megabyte copy in a canvas.
-        if (id==='grimoire') {
+        // Dense plates have the squared alpha baked into the WebP. Avoid
+        // compositing an extra 24 MiB canvas per sheet at ally selection.
+        // The map uses no matte at either resolution.
+        if (id==='grimoire' || density===2) {
           entry.image=img;
+          registerDensity(img,density);
           return resolve(true);
         }
-        // Composite the alpha mask twice to suppress the soft colored matte
-        // outside the inked silhouettes. No readback on the animation path.
+        // Original 1x plates need a second alpha pass to suppress the
+        // soft colored matte. No readback on the animation path.
         const surface = document.createElement('canvas');
         surface.width = img.naturalWidth;
         surface.height = img.naturalHeight;

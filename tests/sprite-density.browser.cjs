@@ -10,7 +10,7 @@ async function check(browser) {
   page.on('pageerror',e=>errors.push(e.message));
   page.on('request',r=>{
     const file=new URL(r.url()).pathname.split('/').at(-1);
-    if (file.endsWith('-2x.webp')) requests.push(file);
+    if (/^(stride|(vanguard|arcanist|ranger)(-arts|-spirit)?)-2x\.webp$/.test(file)) requests.push(file);
   });
   await page.route('**/app.js*',r=>r.fulfill({contentType:'text/javascript',body:''}));
   await page.addInitScript(()=>Object.defineProperty(navigator,'deviceMemory',{value:8}));
@@ -22,13 +22,13 @@ async function check(browser) {
     const {createTeamView}=await import('./team-view.js');
     window.team=createTeamView(()=>'');
     team.equip(player.hero);
-  });
-  const ready=density=>page.waitForFunction(async density=>{
     const {poseImage}=await import('./poses.js');
     const {spriteDensity}=await import('./sprite-manifest.js');
-    return +document.getElementById('actor').dataset.density===density &&
-      ['vanguard-arts','vanguard-spirit'].every(id=>poseImage(id) && spriteDensity(poseImage(id))===density);
-  },density);
+    window.hasPlate=(name,n)=>!!poseImage(name) && spriteDensity(poseImage(name))===n;
+  });
+  const ready=n=>page.waitForFunction(n=>
+    +document.getElementById('actor').dataset.density===n &&
+    hasPlate('vanguard-arts',n) && hasPlate('vanguard-spirit',n),n);
   await ready(1);
   assert.deepEqual(requests,[]);
   await page.setViewportSize({width:3840,height:2160});
@@ -36,10 +36,7 @@ async function check(browser) {
   const leader=['vanguard-2x.webp','vanguard-arts-2x.webp','vanguard-spirit-2x.webp'];
   assert.deepEqual(requests.slice().sort(),leader);
   await page.evaluate(()=>{team.warm(0);team.warm(0);});
-  await page.waitForFunction(async()=>{
-    const {poseImage}=await import('./poses.js');
-    return !!(poseImage('arcanist') && poseImage('arcanist-arts'));
-  });
+  await page.waitForFunction(()=>hasPlate('arcanist',2) && hasPlate('arcanist-arts',2));
   assert.deepEqual(requests.slice().sort(),['arcanist-2x.webp','arcanist-arts-2x.webp',...leader]);
   // Compare the actual 2x silhouettes against their 1x source at logical
   // scale, including the foot line, headwear and weapon attachments.
@@ -55,12 +52,16 @@ async function check(browser) {
       if (!sources[2]) continue;
       await warmPoses(id);
       const sheet=poseImage(id);
-      if (spriteDensity(sheet)!==2) throw Error('Missing high-density '+id);
+      if (spriteDensity(sheet)!==2 || !(sheet instanceof HTMLImageElement))
+        throw Error('Missing direct high-density image for '+id);
       const original=new Image();
       original.src='assets/'+sources[1];
       await original.decode();
       canvas.width=width; canvas.height=height;
+      // The 1x surface squares the source alpha. The dense WebP already
+      // includes this mask, so its logical comparison needs one draw only.
       c.drawImage(original,0,0);
+      const raw=c.getImageData(0,0,width,height).data;
       c.globalCompositeOperation='destination-in';
       c.drawImage(original,0,0);
       const base=c.getImageData(0,0,width,height).data;
@@ -68,6 +69,13 @@ async function check(browser) {
       c.clearRect(0,0,width,height);
       c.drawImage(sheet,0,0,width,height);
       const dense=c.getImageData(0,0,width,height).data;
+      let rawError=0,maskedError=0;
+      for (let p=3;p<raw.length;p+=4) {
+        if (raw[p]===0 || raw[p]===255) continue;
+        rawError+=Math.abs(raw[p]-dense[p]);
+        maskedError+=Math.abs(base[p]-dense[p]);
+      }
+      if (maskedError>=rawError) throw Error('Expected a baked alpha matte on '+id);
       const [hero,type]=id.split('-');
       if (!poses[hero] || type==='spirit') continue;
       const arts=type==='arts';
