@@ -65,28 +65,30 @@ export function createGuardianAtlas() {
   if (!ctx) return null;
   const slots=new Map();
   const atlas={prepare,brush,slots,sheet,get scale(){return scale;}};
-  let current,rich,scale=0,left,top,bottom,target,kit;
+  const kits=[null,null];
+  let current,rich,scale=0,target;
   sheet.addEventListener('contextrestored',()=>{
-    current=kit=null;
+    current=null;
+    kits.fill(null);
     scale=0;
   });
   // Reuse the six local gradients across poses, including during attacks.
   function brush(c,m) {
-    if (!kit || target!==c) {
+    if (target!==c) {
       target=c;
-      kit=paints(c,current.color,current.accent,trims[spirits[current.index][1]],rich,m,atlas);
+      kits.fill(null);
     }
+    const kit=kits[rich?1:0] ??= paints(c,current.color,current.accent,trims[spirits[current.index][1]],rich,m,atlas);
     kit.m=m;
     return kit;
   }
   function prepare(magic,full,size) {
     const resolution=Math.max(2,Math.min(4,Math.ceil(size*1.5)));
-    if (magic===current && rich===full && resolution===scale) return;
-    kit=null;
-    current=magic;
     rich=full;
+    if (magic===current && resolution===scale) return;
+    current=magic;
+    kits.fill(null);
     slots.clear();
-    left=top=bottom=0;
     if (scale!==resolution) {
       scale=resolution;
       sheet.width=256*scale;
@@ -96,24 +98,37 @@ export function createGuardianAtlas() {
       ctx.resetTransform();
       ctx.clearRect(0,0,sheet.width,sheet.height);
     }
-    // Finish all writes before sampling the texture. Alternating writes
-    // and draws would force a fresh GPU snapshot for every new detail.
+    // Pressure and overlapping casts can change detail every few frames.
+    // Share unchanged tiles and stamp both versions of variable linework
+    // before the first draw. Neither switch needs a new texture upload.
     const [pose,id]=spirits[magic.index];
     const m=sampleMotion(magic.index,'idle',0);
-    const p=paints(ctx,magic.color,magic.accent,trims[id],full,m,atlas,tile);
-    pose(p,m.wind,m.thrust,m.recover,m.wave,m.t);
-  }
-  // Each rectangle has a transparent gutter for the antialiasing filter.
-  function tile(key,x,y,w,h) {
-    if (slots.has(key)) return;
-    if (left+w>256) { left=0; top=bottom; }
-    if (top+h>192) return;
-    const slot={x:left*scale,y:top*scale,w:w*scale,h:h*scale};
-    slots.set(key,slot);
-    ctx.setTransform(scale,0,0,scale,slot.x-x*scale,slot.y-y*scale);
-    left+=w;
-    bottom=Math.max(bottom,top+h);
-    return ctx;
+    const tiles=new Map();
+    function collect(key,x,y,w,h,draw) {
+      if (!tiles.has(key)) tiles.set(key,{key,x,y,w,h,draw});
+    }
+    for (const mode of [true,false]) {
+      const p=paints(ctx,magic.color,magic.accent,trims[id],mode,m,atlas,collect);
+      pose(p,m.wind,m.thrust,m.recover,m.wave,m.t);
+    }
+    // Tallest first fits both sets inside the original 256×192 sheet,
+    // preserving each tile's transparent antialiasing gutter.
+    const rows=[];
+    let bottom=0;
+    for (const {key,x,y,w,h,draw} of [...tiles.values()].sort((a,b)=>b.h-a.h)) {
+      let row=rows.find(r=>r.left+w<=256);
+      if (!row) {
+        if (bottom+h>192 || w>256) continue; // Fall back to vector detail.
+        row={left:0,top:bottom};
+        rows.push(row);
+        bottom+=h;
+      }
+      const slot={x:row.left*scale,y:row.top*scale,w:w*scale,h:h*scale};
+      slots.set(key,slot);
+      row.left+=w;
+      ctx.setTransform(scale,0,0,scale,slot.x-x*scale,slot.y-y*scale);
+      draw(ctx);
+    }
   }
   return atlas;
 }
@@ -123,16 +138,15 @@ export function createGuardianAtlas() {
 function paints(c, color, accent, trim, full, m, atlas, tile) {
   function detail(key,x,y,w,h,draw) {
     if (tile) {
-      // In the packing pass, emit just one copy of each rigid part.
-      c=tile(key,x,y,w,h);
-      if (c) draw();
-      c=null;
+      tile(key,x,y,w,h,target=>{ c=target; draw(); c=null; });
       return;
     }
     const slot=atlas?.slots.get(key);
     if (slot) c.drawImage(atlas.sheet,slot.x,slot.y,slot.w,slot.h,x,y,w,h);
     else draw();
   }
+  // Only pieces with optional engravings need a second stamp.
+  const variant=full ? detail : (key,x,y,w,h,draw)=>detail(key+'-plain',x,y,w,h,draw);
   function frame(x,y,a=0,s=1,sy=s) {
     if (!c) return;
     c.save();
@@ -239,7 +253,7 @@ function paints(c, color, accent, trim, full, m, atlas, tile) {
     pop();
   }
   const trimId=trims.indexOf(trim);
-  const kit={frame,pop,path,line,dot,jewel,eye,crown,detail,steel,coat,pale,enamel,edge,scale,trim,color,accent,full,m};
+  const kit={frame,pop,path,line,dot,jewel,eye,crown,detail,variant,steel,coat,pale,enamel,edge,scale,trim,color,accent,full,m};
   return kit;
 }
 
@@ -279,7 +293,7 @@ function wing(p,x,y,a,s,spread,far=false) {
   spread+=.36*wing-.84*fold;
   for (let i=7;i>=0;i--) {
     frame(16+i*.2,-8+i*1.4,-.70+i*(.1+.055*spread)-wing*.24,1-i*.053,1);
-    p.detail(far?'rear':i%2?'primary':'secondary',-9,-12,77,23,()=>{
+    (far?p.detail:p.variant)(far?'rear':i%2?'primary':'secondary',-9,-12,77,23,()=>{
       path('M-6 -2Q22 -13 65 -3Q47 -1 42 2L46 2Q10 10 -6 4Z',far?trim:i%2?coat:scale);
       path('M31 -5Q48 -6 63 -3Q42 -1 30 3L38 -1Z',edge,null);
       line('M0 -1Q29 -3 55 -3',far?gold:ivory,1);
@@ -390,7 +404,7 @@ function dragon(p,b,u,r,w,t) {
   for(let i=32;i>=0;i--) {
     const k=i/32, [x,y]=body(k), [tx,ty]=body(k+.01);
     frame(x,y,Math.atan2(ty-y,tx-x),1.16-k*.66);
-    p.detail(i%3?'plate':'spine',-9,-28,30,45,()=>{
+    p.variant(i%3?'plate':'spine',-9,-28,30,45,()=>{
       if (i%3===0) path('M-6 -9L10 -24 9 -15 15 -14 6 -6Z',steel);
       path('M6 -12Q-17 0 6 13Q24 0 6 -12Z',i%3?coat:steel);
       if (full) line('M6 -10Q-11 -1 6 10',light,.9);
@@ -481,7 +495,7 @@ function koi(p,b,u,r,w,t) {
     frame(0,0,0,1,j);
     for (let i=3;i>=0;i--) {
       frame(0,0,-.71+i*.22+.11*sin(t*tau*2+i)+.28*p.m.wing);
-      p.detail(i%2?'fin':'tail',-10,-24,72,35,()=>{
+      p.variant(i%2?'fin':'tail',-10,-24,72,35,()=>{
         path('M-7 0Q14 -26 58 -13Q45 -11 50 0Q43 -3 34 -2Q14 10 -7 3Z',i%2?coat:scale);
         line('M1 1Q27 -14 50 -12',gold,1.2);
         if (full) line('M23 -3Q37 -8 50 -9M31 -11L40 -14',trim,.88);
@@ -499,7 +513,7 @@ function koi(p,b,u,r,w,t) {
     pop();
   }
   pop();
-  p.detail('scales',-66,-43,120,80,()=>{
+  p.variant('scales',-66,-43,120,80,()=>{
     path('M-63 0C-40 -53 -1 -41 50 -2Q28 29 -14 32Q-54 35 -63 0Z',coat);
     for(let k=4;k>=0;k--) for(let i=0;i<5-k;i++) {
       frame(-3+9*k,(i-(4-k)*.5)*10-3,0,1-.09*k);
@@ -599,7 +613,7 @@ function lion(p,b,u,r,w) {
   frame(-21-4*u,-6+10*p.m.fold,-.18*b+.08*u+p.m.neck);
   for (let i=0;i<16;i++) {
     frame(0,0,i*tau/16+.17*w+.21*p.m.wing,1+.12*u-(i%3)*.075-.2*p.m.fold);
-    p.detail(i%2?'ruff':'mane',4,-24,55,49,()=>{
+    p.variant(i%2?'ruff':'mane',4,-24,55,49,()=>{
       path('M8 2Q19 -31 55 -11L45 -10 53 -2Q26 -8 15 21Z',i%2?coat:enamel);
       line('M16 1Q29 -14 46 -9',gold,1.35);
       if (full) line('M17 8Q23 6 30 0',accent,.85);
@@ -646,7 +660,7 @@ function fox(p,b,u,r,w,t) {
     const curl=sin(t*tau+i*.94);
     frame(18,3,(i-3)*.382*(1-.72*p.m.fold)+.09*curl+p.m.tail,1-i%2*.125,1);
     frame(0,0,-.11*w,1,.93+.15*curl);
-    p.detail(i%2?'brush':'tail',-3,-28,74,49,()=>{
+    p.variant(i%2?'brush':'tail',-3,-28,74,49,()=>{
       path('M0 -6Q7 -26 33 -22Q55 -14 67 -24Q63 11 30 8L37 12Q6 21 0 -6Z',i%2?coat:scale);
       path('M34 -22L43 -12 32 -10 46 -3 40 6Q63 4 67 -24Q53 -14 34 -22Z',pale);
       line('M0 -3Q13 -21 34 -18M4 5Q17 9 36 2',light,1.32);
@@ -692,7 +706,7 @@ function phoenix(p,b,u,r,w,t) {
   for(let i=0;i<6;i++) {
     const plume=sin(t*tau+i*.71);
     frame(4,17,.07+i*.19*(1-.64*p.m.fold)+.05*plume+p.m.tail,1-i*.045,.86+.18*plume);
-    p.detail(i%2?'plume':'tail',-11,-18,106,39,()=>{
+    p.variant(i%2?'plume':'tail',-11,-18,106,39,()=>{
       path('M-8 2C19 -28 56 9 91 -14C52 25 40 1 -8 10Z',i%2?steel:coat);
       line('M0 0Q14 -6 39 -2Q68 5 84 -9',light,1.45);
       if (full) line('M21 4Q44 8 70 2',accent,.88);
