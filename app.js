@@ -23,6 +23,7 @@ import { createInterlude } from './interlude.js';
 import { heroes, heroFor, chargeFor } from './heroes.js';
 import { createPlayer } from './player.js';
 import { warmPoses } from './poses.js';
+import { spriteDemand } from './sprite-manifest.js';
 import { createRuneView } from './rune-view.js';
 import { createSurge, streakTier } from './surge.js';
 import { Rhythm, flowAt } from './rhythm.js';
@@ -64,6 +65,20 @@ let peer = !crypto.subtle;
 let selection = 'versus', format = 1, state = 'idle', modal = '';
 const canvasParticles = () => profile.particles && profile.intensity!=='lite';
 const fullEffects = () => canvasParticles() && profile.intensity==='full' && !profile.dimFlashes;
+// A full-window transparent layer is expensive to blend over a UHD scene.
+// Keep the particles on the arena and paint the caret with reusable sprites.
+let localSparks=false;
+function fitSparks() {
+  const scale=window.devicePixelRatio || 1;
+  const local=profile.intensity==='lite' ||
+    (profile.intensity==='full' && innerWidth*innerHeight*scale*scale>=6_000_000);
+  if (local) keySparks ??= createKeySparks($('#key-sparks'));
+  if (local!==localSparks) {
+    keySparks?.reset();
+    surge.refresh();
+    localSparks=local;
+  }
+}
 const player = createPlayer($('#ground'),$('#actor'),motion,fullEffects);
 const surge = createSurge($('#surge'),() => motion() && canvasParticles() && !panel.open);
 const frameMeter = createFrameMeter($('#frame-meter'));
@@ -155,6 +170,14 @@ function skip() {
   if (!match) focusGame();
 }
 
+function deferPreview() {
+  // The first key belongs to the active encounter. Don't start decoding
+  // the next landscape or its travel cels on that input transaction.
+  const current=run;
+  const preview=()=>{ if (current===run && state!=='done') previewNext(); };
+  if (window.requestIdleCallback) window.requestIdleCallback(preview,{timeout:1500});
+  else setTimeout(preview,100);
+}
 function previewNext() {
   if (!match && !quest && level===quotes.length-1 && scenesOn()) {
     for (const hero of heroes) warmPoses(hero.id);
@@ -193,7 +216,7 @@ function notify(text) {
 }
 function applySettings() {
   setSound(profile.sound);
-  if (profile.intensity==='lite') keySparks ??= createKeySparks($('#key-sparks'));
+  fitSparks();
   document.body.classList.toggle('dim-flashes',profile.dimFlashes);
   if (!motion()) cancelMenuMotion();
   if (scenesOn()) runes.prepare();
@@ -343,6 +366,9 @@ function hide() {
   if (run?.start === null) normalHint();
   if (!touch) focusGame();
   if (state==='typing') revealCaret();
+  else requestAnimationFrame(()=>{
+    if (!panel.open && !layout && letters?.length) measure();
+  });
 }
 function hint(text, symbol = 'keyboard') {
   const hint = $('#hint');
@@ -467,6 +493,20 @@ function heroStyle(hero) {
   return '--tint:' + hero.color + ';--fire:' + hero.deep + ';--portrait:' +
     (heroes.indexOf(hero)*50) + '%';
 }
+// Small HUD portraits use the base sheet. Upgrade only the full cards
+// when the roster opens, keeping the originals visible through decode.
+let rosterArt;
+function prepareRoster() {
+  if (rosterArt || spriteDemand()<=1 || innerWidth<700) return;
+  const image=rosterArt=new Image();
+  image.decoding='async';
+  image.fetchPriority='low';
+  image.src=new URL('./assets/heroes-2x.webp',import.meta.url);
+  image.decode().then(()=>{
+    if (image.naturalWidth===3072 && image.naturalHeight===2048)
+      panel.style.setProperty('--roster-art','url("'+image.src+'")');
+  }).catch(()=>{rosterArt=null;});
+}
 function heroMenu() {
   const launch = !profile.hero;
   const replay = !launch && state==='idle' && scenesOn() && !match;
@@ -492,9 +532,10 @@ function heroMenu() {
     panel.querySelector('.modal-head button').hidden=true;
   }
   panel.querySelector('[data-hero="' + player.hero.id + '"]').focus({preventScroll:true});
+  prepareRoster();
   stopRoster=illustrateRoster(panel,motion,fullEffects);
   for (const card of panel.querySelectorAll('.hero-choice')) {
-    const warm = () => warmPoses(card.dataset.hero);
+    const warm = () => warmPoses(card.dataset.hero,{preview:true});
     card.addEventListener('pointerenter',warm,{once:true});
     card.addEventListener('focus',warm,{once:true});
   }
@@ -857,11 +898,12 @@ function press(key) {
     refresh();
   }
   dismissEntrance();
-  if (state === 'idle') previewNext();
+  const first=state==='idle';
   const index = run.correct;
   const el = letters[index];
   const result = run.press(key, now, !match && profile.exact);
   if (!result) return;
+  if (first) deferPreview();
   clearTimeout(readTimer);
   // Read the old position before any class or text changes. Scroll only
   // when a new word can be on a different line.
@@ -880,10 +922,10 @@ function press(key) {
   if (techniqueState?.finisher) finishingMove=techniqueState.finisher;
   if (award?.link || techniqueState?.finisher) runes.clear();
   reflectTechnique();
-  if (motion() && profile.particles && (canvasParticles() || result!=='miss')) {
+  if (motion() && profile.particles && (!localSparks || result!=='miss')) {
     const page = measure();
     const box = page.boxes[index];
-    const feedback=canvasParticles() ? surge : keySparks;
+    const feedback=localSparks ? keySparks : surge;
     feedback.hit({now, hero:player.hero.id, streak:run.streak, ignition:!!award?.ignition,
       x:box.x, y:page.top+box.y+box.h*.26-page.scroll, miss:result==='miss',
       headroom:box.h*(box.y-page.scroll<box.h*.5 ? .54 : .27),
@@ -1590,7 +1632,12 @@ $('#prologue').addEventListener('click',e=>{
 document.addEventListener('pointerdown',e=>{
   if (opening.active && !e.target.closest('#prologue')) opening.stop();
 },true);
-window.addEventListener('resize',reflow);
+window.addEventListener('resize',()=>{
+  fitSparks();
+  reflow();
+  if (panel.open && panel.classList.contains('heroes')) prepareRoster();
+  if (scenesOn()) runes.prepare();
+});
 if (touch) window.visualViewport?.addEventListener('resize',reflow);
 window.addEventListener('scroll',() => { layout = null; },{passive:true});
 if (typeof ResizeObserver!=='undefined') new ResizeObserver(reflow).observe(quote);

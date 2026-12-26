@@ -54,7 +54,7 @@
 }
 .action-art {
   position:absolute;top:50%;width:100%;aspect-ratio:4.56;translate:0 -50%;
-  background:url(assets/cutins.webp) 50% var(--portrait)/100% 305% no-repeat;
+  background:var(--rune-art,url(assets/cutins.webp)) 50% var(--portrait)/100% 305% no-repeat;
   clip-path:polygon(0 15%,100% 0,100% 85%,0 100%)
 }
 .inset i {

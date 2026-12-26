@@ -126,7 +126,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   const guardian = createGuardianStage(canvas,particles);
   const inset = document.getElementById('cut-in');
   let intricate = false;
-  let feather,pressure=0,paintedSky=-Infinity;
+  let feather,pressure=0,paintedSky=-Infinity,largeSurface=false;
   // Keep the single stage art alive through high-speed Overdrive volleys,
   // which can recycle every regular projectile before the seal opens.
   const duo = assistStage(container);
@@ -585,8 +585,12 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     gust *= Math.exp(-dt * 7);
     last = now;
     ctx.clearRect(0, 0, w, h);
-    intricate = fullEffects();
-    if (!intricate) spirits.reset();
+    // Prioritize the featured silhouettes and full-density actors. The
+    // first simultaneous cast can arrive before any slow frame was sampled.
+    const full=fullEffects();
+    const overlap=duo.active || counters.active;
+    intricate = full && !(largeSurface && (overlap || pressure>.45));
+    if (!full) spirits.reset();
     const leftGuard=rival?.reaction(now);
     if (knockout && time>=knockout.at) {
       guardian.hit(knockout.at,knockout);
@@ -674,9 +678,10 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     if (particles()) motes.paint(ctx,time,intricate && rich);
     const partner=options.partner?.();
-    if (duo.active) duo.paint(ctx,w,h,intricate && rich);
+    // Spend the available detail on the featured cast before ambient ink.
+    if (duo.active) duo.paint(ctx,w,h,full && rich);
     else if (!finale && !portrait && !onBanner && !covered() && partner) {
-      duo.prepare(ctx,partner,options.cursor(),w,h,intricate && rich,time);
+      duo.prepare(ctx,partner,options.cursor(),w,h,full && rich,time);
     }
     if (partner || finale || duo.active) spirits.reset();
     const spirit = spirits.advance(dt,portrait,time);
@@ -695,7 +700,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (counters.active) counters.paint(ctx,time,w,h,heroPlacement(w,h,player.hero.id),intricate,guardian.anchor);
     // Keep the folding limbs readable over the last explosion.
     if (!rival && (onBanner || cleared)) guardian.paint(ctx,time,w,h,lead,intricate);
-    if (finale) drawComboSpell(ctx,finale.hero,finale.t,w,h,intricate && rich);
+    if (finale) drawComboSpell(ctx,finale.hero,finale.t,w,h,full && rich);
     // Only the bottom 9% needs feathering. Masking the whole layer in CSS
     // required an extra screen-sized compositing pass on software renderers.
     if (feather) {
@@ -735,6 +740,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     meter?.pause();
     if (pending) cancelAnimationFrame(pending);
     pending = 0;
+    largeSurface=innerWidth*innerHeight*(window.devicePixelRatio || 1)**2>=6_000_000;
     const width = container.clientWidth;
     const height = container.clientHeight;
     // Budget backing pixels rather than tripling work on high-DPI phones.

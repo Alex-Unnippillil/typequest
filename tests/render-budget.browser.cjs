@@ -12,6 +12,7 @@ const viewports={
 };
 const {values:options}=parseArgs({options:{
   viewport:{type:'string'}, headed:{type:'boolean'}, channel:{type:'string'},team:{type:'boolean'},
+  repeat:{type:'string',default:'1'},
   'require-gpu':{type:'boolean'}, 'min-fps':{type:'string'}, 'p95-ms':{type:'string'},
 }});
 
@@ -76,7 +77,7 @@ async function measure(page) {
       const percentile=q=>gaps[Math.ceil(q*gaps.length)-1];
       return {
         frames:times.length, fps:times.length*1000/elapsed,
-        medianMs:percentile(.50), p95Ms:percentile(.95),
+        medianMs:percentile(.50), p95Ms:percentile(.95), maxMs:gaps.at(-1),
         over25ms:gaps.filter(ms=>ms>25).length,
       };
     }
@@ -98,6 +99,8 @@ async function measure(page) {
 }
 
 async function main() {
+  const repeat=Number(options.repeat);
+  assert.ok(Number.isSafeInteger(repeat) && repeat>=1,'--repeat requires a positive integer.');
   const selected=options.viewport ? [options.viewport] : ['laptop','4k','phone'];
   for(const name of selected) assert.ok(Object.hasOwn(viewports,name),'Choose laptop, 4k, phone or hidpi.');
   for(const key of ['min-fps','p95-ms']) if(options[key]!==undefined) {
@@ -110,15 +113,18 @@ async function main() {
   });
   try {
     const report=[],failures=[];
-    for(const name of selected) {
+    // Use a clean page and storage each time. Keep the graphics process
+    // alive so the first launch can be compared with subsequent runs.
+    for(let run=1;run<=repeat;run++) for(const name of selected) {
       const [width,height,dpr]=viewports[name];
       const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:dpr});
       const {keys,damage,viewport,raf,battle,inputP95}=await measure(page);
       assert.deepEqual(viewport,viewports[name]);
       await page.close();
       for(const [loop,m] of Object.entries({raf,battle})) {
-        report.push({width,height,dpr,loop,keys,damage,frames:m.frames,
-          fps:m.fps.toFixed(2),medianMs:m.medianMs.toFixed(2),p95Ms:m.p95Ms.toFixed(2),over25ms:m.over25ms,inputP95ms:inputP95.toFixed(2)});
+        report.push({run,width,height,dpr,loop,keys,damage,frames:m.frames,
+          fps:m.fps.toFixed(2),medianMs:m.medianMs.toFixed(2),p95Ms:m.p95Ms.toFixed(2),
+          maxMs:m.maxMs.toFixed(2),over25ms:m.over25ms,inputP95ms:inputP95.toFixed(2)});
       }
       if (battle.fps<Number(options['min-fps'])) failures.push(name+' below minimum battle FPS');
       if (battle.p95Ms>Number(options['p95-ms'])) failures.push(name+' exceeds battle p95 budget');

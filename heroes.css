@@ -21,7 +21,7 @@
   background-size:303% auto;background-position:var(--portrait) 0;
   background-repeat:no-repeat;
 }
-.hero-art {position:absolute;inset:0;z-index:-2;transition:transform .4s ease-out;transform-origin:50% 29%}
+.hero-art {background-image:var(--roster-art,url(assets/heroes.webp));position:absolute;inset:0;z-index:-2;transition:transform .4s ease-out;transform-origin:50% 29%}
 .hero-choice:before {
   content:"";position:absolute;inset:0;z-index:-1;
   background:linear-gradient(180deg,transparent 38%,#0000001a 48%,#000000ef 74%,var(--wall));

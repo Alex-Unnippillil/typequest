@@ -1,5 +1,6 @@
 import { RuneChain, runeXP } from './runes.js';
 import { points } from './score.js';
+import { spriteDemand } from './sprite-manifest.js';
 
 // All the cuts play inside the battle panorama. Neither the editor nor
 // its timer waits for a shot, an animation callback or a network request.
@@ -9,7 +10,7 @@ export function createRuneView(player, scenesOn) {
   const meter = get('rune-track');
   const power = get('power');
   let chain, marks, revision = 0;
-  let art;
+  let art,demand;
 
   function clear() {
     revision++;
@@ -18,11 +19,28 @@ export function createRuneView(player, scenesOn) {
   }
 
   function prepare() {
-    if (!scenesOn() || art) return;
-    art = new Image();
-    art.decoding = 'async';
-    art.fetchPriority = 'low';
-    art.src = new URL('./assets/cutins.webp',import.meta.url);
+    if (!scenesOn()) return;
+    // The cut-in spans 71% of the battlefield. Avoid loading a 24 MiB
+    // decoded portrait for a phone, even when it reports a 3× screen.
+    const dense=spriteDemand()>1 && innerWidth*devicePixelRatio*.71>1536;
+    if (art && dense===demand) return;
+    demand=dense;
+    const next=art=new Image();
+    next.decoding='async';
+    next.fetchPriority='low';
+    const base=new URL('./assets/cutins.webp',import.meta.url);
+    strip.style.removeProperty('--rune-art');
+    if (dense) {
+      next.onload=()=>{
+        if (art===next && next.naturalWidth===3072 && next.naturalHeight===2048)
+          strip.style.setProperty('--rune-art','url("'+next.src+'")');
+      };
+      next.onerror=()=>{
+        next.onerror=null;
+        if (art===next) next.src=base;
+      };
+    }
+    next.src=dense ? new URL('./assets/cutins-2x.webp',import.meta.url) : base;
   }
 
   function attune() {
