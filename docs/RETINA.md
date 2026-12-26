@@ -36,7 +36,27 @@ Browsers that support ImageBitmap decode the compressed sprite bytes asynchronou
 
 On displays covering at least six million physical pixels, Full mode uses reusable sparks near the caret and keeps Canvas effects in the arena. During overlapping attacks the renderer trims ambient detail first. Team attacks and finishers keep their extra highlights while frame time permits. The guardian can switch between both detail levels on the same texture. The next encounter starts prefetching outside the first input transaction.
 
-## Frame times
+## Cold launch follow-up
+
+In three pairs of fresh HiDPI browser launches, the median of the longest gaps fell from **58.4 to 41.6 ms**. The game now uses an idle window to prepare the first cast at the battlefield's backing resolution. It caches the challenge text, batches engraved rays, limits redraws behind the banner and replaces repeated miss animations. A keystroke cancels pending preparation. The artwork and combat clocks are unchanged.
+
+The [launch measurements](retina/launch.csv) compare `3b6760c` with the renderer in `4f667ff` on the same RTX 5080 PC described below. Both builds used the same updated runner. The first three rows alternate control and release at 1,920 × 1,080 and 2× density. Three additional viewport tests ran in order in a separate browser. Each test processed 46 accepted keys, 46 damage and both partner calls.
+
+| HiDPI run | Longest gap before → after (ms) | Gaps over 25 ms before → after | Release p95 (ms) | First foreground clear (ms) | Input p95 (ms) |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | 58.3 → 41.6 | 9 → 9 | 12.5 | 10.3 | 3.0 |
+| 2 | 62.5 → 54.2 | 14 → 6 | 12.5 | 6.6 | 2.9 |
+| 3 | 58.4 → 37.5 | 10 → 4 | 8.5 | 6.9 | 2.6 |
+
+All six release measurements passed the 60 FPS and 17 ms p95 checks. Native 4K reached 157.44 FPS at 12.5 ms p95. The extra 50 ms maximum-gap check failed in one of three HiDPI release runs and all three controls. Cold starts can still drop frames. System load varied during testing, and these are local browser timings. The first foreground clear measures when the game starts drawing the next frame. Display latency and network downloads are outside this measure.
+
+Use a new browser process for each cold launch. The [development guide](DEVELOPMENT.md#measuring-performance) explains the measurements.
+
+```sh
+node tests/render-budget.browser.cjs --team --channel=chromium --require-gpu --min-fps=60 --p95-ms=17 --max-ms=50 --viewport=hidpi
+```
+
+## Original 2× frame times
 
 The [raw results](retina/benchmark.csv) cover foreground battle paints and browser animation callbacks separately. The table uses battle paints. All 12 samples executed two assists, accepted 46 keys and dealt 46 HP of damage apiece. The input column measures synchronous keydown dispatch. Physical keyboard latency and display presentation are outside this measurement.
 
