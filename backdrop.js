@@ -9,6 +9,7 @@ import { splinters, wardSpan, wardWave } from './ward-light.js';
 import { summonTrack, drawSummon } from './summon.js';
 import { drawStageCast } from './stage-cast.js';
 import { assistStage } from './assist-stage.js';
+import { interception } from './clash-effects.js';
 
 // Decorative layer only. Nothing here controls hit detection, score or match timing.
 const tau = 2 * Math.PI;
@@ -103,7 +104,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   const ctx = canvas.getContext('2d', { alpha: true, willReadFrequently:false });
   if (!ctx) {
     const noop = () => {};
-    return { level: noop, hit: noop, reset: noop, finish: noop, refresh: noop, ward: noop, enter: noop, opponent: noop };
+    return { level: noop, hit: noop, reset: noop, finish: noop, refresh: noop, ward: noop, enter: noop, opponent: noop, capture: noop };
   }
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -567,7 +568,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
       const t = (time - e.start) / e.duration;
-      if (time >= e.start+e.duration) {
+      if (e.intercept) {
+        if (now>=e.intercept.at) effects.splice(i,1);
+        else {
+          const path=interception(e,now,w,h);
+          bolt(path,path.t);
+        }
+      } else if (time >= e.start+e.duration) {
         effects.splice(i, 1);
         if (e.shot) burst(e.endX, e.endY, e.power, e.miss, e, e.assist ? null : e.hero);
       } else if (e.signature) signature(ctx,e,t,w,h);
@@ -584,7 +591,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const spirit = spirits.advance(dt,portrait || duo.active,time);
     if (spirit && spirit.hero!==player?.hero) spirits.reset();
     else if (spirit) drawSummon(ctx,spirit,w,h,heroLights.get(spirit.hero.id),pressure<.68);
-    if (rival) rival.paint(ctx,now,w,h);
+    if (rival) rival.paint(ctx,now,w,h,rich);
     else guardian.particlesAt(ctx,time,w,h,intricate && pressure<.88);
     if (counters.active) counters.paint(ctx,time,w,h,heroPlacement(w,h,player.hero.id),intricate,guardian.anchor);
     // Keep the folding limbs readable over the last explosion.
@@ -734,11 +741,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     const arc = assist ? 1 : hero?.id==='arcanist' ? 1.28 : hero?.id==='ranger' ? .33 : .72;
     const hand=streak%2 ? 1 : -1;
-    effects.push({ shot:true, hero, x, y, endX, endY, start:time, power, phase, color, texture, assist,
+    const shot={ shot:true, hero, x, y, endX, endY, start:time, power, phase, color, texture, assist,
       magic:theme.magic, streak, phaseUp, special:special || stageArt, overdrive, reversal:duel?.reversal, full:fullEffects(),
       hand, turn:theme.index*.87+streak*1.97, hot:overdrive && !!caster,
       lift:min(h * arc * (.22 + .46 * rand() + .075 * power),4*max(0,min(y,endY)-.18*h)),
-      duration:final ? .231 : .38 + .075 * rand() });
+      duration:final ? .231 : .38 + .075 * rand() };
+    effects.push(shot);
+    if (rival && caster && shot.full) rival.volley(shot,now);
     if (overdrive && caster) {
       // One secondary bolt per keystroke, sharing the 44-effect limit.
       const targetY=endY+hand*.127*target.size;
@@ -785,5 +794,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     wardPhase = 0;
     cleared = false;
   }
-  return { level, hit, finish, reset, refresh, ward, enter, opponent };
+  function capture(side,heroId,slot,now=performance.now()) {
+    if (rival && running() && fullEffects()) rival.capture(side,heroId,slot,now,heroLights.get(heroId) ?? accent);
+  }
+  return { level, hit, finish, reset, refresh, ward, enter, opponent, capture };
 }

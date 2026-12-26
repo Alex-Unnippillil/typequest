@@ -5,6 +5,7 @@ import { spellTrails } from './spell-trails.js';
 import { splinters, wardSpan } from './ward-light.js';
 import { summonTrack, drawSummon } from './summon.js';
 import { halo } from './halo.js';
+import { clashTrack, interception } from './clash-effects.js';
 
 function layer(id) {
   const canvas=document.createElement('canvas');
@@ -31,8 +32,10 @@ export function createRival(motion,fullEffects=()=>true) {
   let actor,ground,player,light,visible=false,prepared=false,variant=0;
   const shots=[];
   const spirits=summonTrack();
+  const clashes=clashTrack();
 
   function clear() {
+    clashes.reset();
     spirits.reset();
     shots.length=variant=0;
   }
@@ -77,15 +80,17 @@ export function createRival(motion,fullEffects=()=>true) {
     if (miss) return;
     const power=final ? 3 : special || (streak>0 && streak%10===0) ? 2 : space ? 1 : 0;
     const cast=special || final;
-    shots.push({
+    const shot={
       hero:player.hero, start:now, duration:final ? 230 : 400, power, hand:streak%2 ? 1 : -1,
       turn:streak*1.97, hot:overdrive, overdrive, phase, magic,
       signature:cast ? final ? 460 : 790 : 0, variant:cast ? variant++%3 : 0,
-    });
+    };
+    shots.push(shot);
+    if (fullEffects()) clashes.fire('right',shot,now,shot.duration);
     if (shots.length>16) shots.shift();
   }
 
-  function paint(c,now,w,h) {
+  function paint(c,now,w,h,rich=true) {
     if (!visible) return;
     if (!motion()) return reset();
     if (!prepared) {
@@ -93,7 +98,7 @@ export function createRival(motion,fullEffects=()=>true) {
       prepared=true;
     }
     player.paint(now);
-    if (!shots.length && !spirits.active) return;
+    if (!shots.length && !spirits.active && !clashes.active) return;
     const rig=heroPlacement(w,h,player.hero.id);
     const size=rig.height;
     const unit=Math.min(1.45,size/190);
@@ -101,7 +106,10 @@ export function createRival(motion,fullEffects=()=>true) {
     c.save();
     c.translate(w,0);
     c.scale(-1,1);
-    if (!full) spirits.reset();
+    if (!full) {
+      spirits.reset();
+      clashes.reset();
+    }
     const spirit=spirits.advance(0,false,now/1000);
     if (spirit) {
       c.save();
@@ -130,10 +138,11 @@ export function createRival(motion,fullEffects=()=>true) {
       const r=(15+power*4+(hot ? 3 : 0))*unit;
       if (age<0) {
         const t=elapsed/shot.duration;
-        if (full) spellTrails(c,shot,t,unit);
+        const path=!shot.intercept ? shot : now<shot.intercept.at ? interception(shot,now,w,h) : null;
+        if (full && path) spellTrails(c,path,path.t ?? t,unit);
         if (hot && t<.8) bolt(c,shot,t/.8,.31*size,.68*r,light);
-        bolt(c,shot,t,shot.lift,r,light);
-      } else if (age<life) {
+        if (path) bolt(c,path,path.t ?? t,path.lift,r,light);
+      } else if (!shot.intercept && age<life) {
         const d=r*(1+age/life)*1.65;
         c.globalAlpha=(1-age/life)**2;
         c.drawImage(light,shot.endX-d,shot.endY-d,d*2,d*2);
@@ -141,11 +150,14 @@ export function createRival(motion,fullEffects=()=>true) {
       }
     }
     c.restore();
+    clashes.paint(c,now,w,h,rich);
   }
 
   return {
     equip, hit, paint, reset,
-    get active() { return shots.length>0 || spirits.active; },
+    get active() { return shots.length>0 || spirits.active || clashes.active; },
+    volley(shot,now) { if (visible && motion()) clashes.fire('left',shot,now,shot.duration*1000); },
+    capture(side,id,slot,now,texture) { if (visible && motion()) clashes.capture(side,id,slot,now,texture); },
     charge(active) { if (visible) player.charge(active); },
     entrance(now) { if (visible) player.entrance(now); },
   };

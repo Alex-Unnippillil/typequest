@@ -1,6 +1,7 @@
 import { heroes, heroFor } from './heroes.js';
 import { createRival } from './rival.js';
-import { health, guard, maxHP, standings, paceHP } from './versus.js';
+import { runeTargets } from './runes.js';
+import { health, guard, maxHP, standings, checkpoints, leadDeadline } from './versus.js';
 
 const get=id=>document.getElementById(id);
 const text=(el,value)=>{ if (el.textContent!==value) el.textContent=value; };
@@ -8,25 +9,39 @@ const palette=hero=>'--tone:'+hero.color+';--shade:'+hero.deep+';--portrait:'+he
 const percent=row=>row.player.score?.accuracy ?? 100;
 const portrait='<i class="portrait" aria-hidden="true"></i>';
 
+const jewelState={held:'captured',tied:'shared',open:'available',miss:'missed',lost:'lost'};
+function jewels(marks) {
+  if (!marks.length) return '';
+  return '<em class="clash-gems">'+marks.map((mark,i)=>
+    '<i role="img" data-mark="'+mark+'" aria-label="Rune '+(i+1)+' '+jewelState[mark]+'"></i>').join('')+'</em>';
+}
+
 function fighter(row,mine) {
   const {player}=row;
   const hero=heroFor(player.hero);
   return '<div class="fighter" style="'+palette(hero)+'">'+portrait+
     '<div class="vital"><div class="identity"><b>'+(mine?'You':player.name)+'</b><span>'+hero.name+'</span>'+
-    '<strong></strong></div><div class="life" role="meter" aria-label="'+(mine?'Your':player.name+'’s')+
-    ' health" aria-valuemin="0" aria-valuemax="'+maxHP+'"><i></i><i></i></div><div class="callout"></div></div></div>';
+    jewels(row.marks)+'<strong></strong></div><div class="life" role="meter" aria-label="'+(mine?'Your':player.name+'’s')+
+    ' health" aria-valuemin="0" aria-valuemax="'+maxHP+'"><i><u></u><b></b></i><i><u></u><b></b></i></div><div class="callout"></div></div></div>';
 }
 
 function reflect(el,row) {
   const meter=el.querySelector('.life');
-  const value=String(row.hp);
-  if (meter.getAttribute('aria-valuenow')!==value) {
-    meter.setAttribute('aria-valuenow',value);
-    meter.setAttribute('aria-valuetext',row.core+' precision and '+row.guard+' guard, '+value+' HP');
-    meter.firstElementChild.style.transform='scaleX('+row.core/health+')';
-    meter.lastElementChild.style.transform='scaleX('+row.guard/guard+')';
-    text(el.querySelector('strong'),value+' HP');
+  const split=row.core+' precision and '+row.guard+' guard, '+row.hp+' HP';
+  if (meter.getAttribute('aria-valuetext')!==split) {
+    meter.setAttribute('aria-valuenow',row.hp);
+    meter.setAttribute('aria-valuetext',split);
+    meter.title=split;
+    meter.firstElementChild.style.setProperty('--remaining',row.core/health);
+    meter.lastElementChild.style.setProperty('--remaining',row.guard/guard);
+    text(el.querySelector('strong'),row.hp+' HP');
   }
+  if (row.marks.length) el.querySelectorAll('.clash-gems i').forEach((gem,i)=>{
+    const mark=row.marks[i];
+    if (gem.dataset.mark===mark) return;
+    gem.dataset.mark=mark;
+    gem.setAttribute('aria-label','Rune '+(i+1)+' '+jewelState[mark]);
+  });
 }
 
 function callout(el,label,motion) {
@@ -41,7 +56,8 @@ function callout(el,label,motion) {
 export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) {
   const rival=createRival(motion,fullEffects);
   const hud=get('versus-hud'), race=get('race');
-  let match, passage, magic, target, prior, board, events;
+  let match, passage, magic, target, prior, board, events, targets, stamps;
+  const snapshot=()=>standings(match.players,passage.length,match.clash);
   const remote=()=>board.seats[target];
   const mine=()=>board.seats[match.index];
   function watch(index) {
@@ -85,6 +101,7 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     match=room?.mode==='versus' && room.players.length>1 ? room : null;
     const active=!!match;
     document.body.classList.toggle('in-versus',active);
+    document.body.classList.toggle('in-clash',!!match?.clash);
     get('battle-score').querySelector('small').textContent=active ? 'Style' : 'Score';
     get('author').title=active ? 'Versus passage' : 'Boss abilities and quote source';
     get('duel-time').hidden=true;
@@ -100,14 +117,16 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     passage=match.text;
     magic=encounter;
     events={specials:0,overdrives:0};
-    board=standings(match.players,passage.length);
+    stamps=[];
+    targets=match.clash ? runeTargets(match.level,passage) : [];
+    board=snapshot();
     race.innerHTML=board.seats.map(({player,index})=>{
       const hero=heroFor(player.hero);
       const selectable=index!==match.index && board.seats.length>2;
       const name=index===match.index?'You':player.name;
       return '<div style="'+palette(hero)+(index===match.index ? ';order:-1' : '')+'">'+(selectable ?
         '<button type="button" data-watch="'+index+'" title="Watch '+name+'" aria-label="Watch '+name+'">'+name+'</button>' :
-        '<span>'+name+'</span>')+'<div class="meter"><div></div></div><small></small></div>';
+        '<span>'+name+'</span>')+'<div class="meter"><div></div></div><small><b></b><span></span></small></div>';
     }).join('');
     watch((match.index+1)%board.seats.length);
   }
@@ -135,9 +154,27 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     if (label) callout(hud.lastElementChild,label,motion);
   }
 
+  // A lower clock time can arrive later or be withdrawn. Compare seat IDs
+  // across snapshots so switching spectators and retries never replay a hit.
+  function celebrate(row,side,el,previous,now) {
+    const slot=board.owners.findLastIndex((ids,i)=>ids.includes(row.index) && !previous[i].includes(row.index));
+    if (slot<0) return;
+    backdrop.capture(side,row.player.hero,slot,now);
+    const label=row.marks[slot]==='tied' ? 'Shared rune' : 'Rune '+(slot+1)+' secured';
+    callout(el,label+' · 20 HP',motion);
+  }
+  function prompt() {
+    const slot=mine().marks.indexOf('open');
+    if (slot!==-1 && targets[slot]) return 'Capture “'+targets[slot].word+'” · 20 guard';
+    return captured(mine())+' / 3 runes held · Finish strong';
+  }
+  function captured(row) {
+    return row.marks.filter(m=>m==='held' || m==='tied').length;
+  }
   function paint() {
     if (!match || match.state!=='playing') return;
-    board=standings(match.players,passage.length);
+    const previous=board.owners;
+    board=snapshot();
     if (remote().player.left && !remote().finished) {
       const next=board.seats.find(row=>row!==mine() && !row.player.left);
       if (next) watch(next.index);
@@ -146,16 +183,20 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
     receive(remote(),now);
     reflect(hud.firstElementChild,mine());
     reflect(hud.lastElementChild,remote());
+    if (match.clash) {
+      celebrate(mine(),'left',hud.firstElementChild,previous,now);
+      celebrate(remote(),'right',hud.lastElementChild,previous,now);
+    }
     board.seats.forEach((row,i)=>{
       const track=race.children[i];
       const progress=Math.floor(100*row.correct/passage.length)+'%';
-      track.querySelector('.meter div').style.width=progress;
+      track.querySelector('.meter div').style.transform='scaleX('+row.correct/passage.length+')';
       const status=row.finished ? 'Done' : row.player.left ? 'Left' : progress;
-      const stats=row.player.score?.wpm || 0;
       const detail=board.seats.length===2 && !document.body.classList.contains('focus-mode') ?
         percent(row)+'% ACC' : row.hp+' HP';
-      text(track.querySelector('small'),status+' · '+detail);
-      track.title=row.player.name+' · '+stats+' WPM · '+percent(row)+'% accuracy · '+row.core+' precision + '+row.guard+' guard';
+      const info=track.querySelector('small');
+      text(info.lastElementChild,status+' · '+detail);
+      track.title=row.player.name+' · '+percent(row)+'% accuracy · '+row.core+' precision + '+row.guard+' guard';
       const button=track.querySelector('button');
       if (button) button.disabled=row.player.left && !row.finished;
     });
@@ -163,20 +204,37 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
   }
   function tick(now) {
     if (!match || match.state!=='playing') return;
+    const elapsed=Math.max(0,now-match.started);
+    board.seats.forEach((row,i)=>{
+      const speed=i===match.index ? get('wpm').textContent : row.finished || row.player.left ? row.player.score?.wpm || 0 :
+        elapsed>=500 ? Math.round(row.correct*12000/elapsed) : 0;
+      text(race.children[i].querySelector('small b'),speed+' WPM');
+    });
     const clock=hud.querySelector('.duel-clock');
     if (match.finishBy) {
       const left=Math.max(0,Math.ceil((match.finishBy-now)/1000));
       text(clock,left+'s');
       clock.classList.toggle('urgent',left<=10);
       const me=mine();
-      const ceiling=me.core+paceHP(board.fastest,Math.round(now-match.started));
-      const cue=me.finished ? 'Finished · '+me.hp+' HP · '+left+'s left' :
-        'Target '+board.order[0].hp+' · '+ceiling+' HP possible';
+      const time=leadDeadline(board,me,match.finishBy-match.started)-(now-match.started);
+      const wpm=Math.ceil((passage.length-me.correct)*12000/time);
+      const chase=time>0 && wpm>0 && wpm<500 ? wpm+' WPM to lead' : 'Finish for XP';
+      const cue=!board.order[0].finished ? 'Waiting for the final time' : me.finished ? 'Finished · '+me.hp+' HP · '+left+'s left' :
+        'Target '+board.order[0].hp+' · '+chase;
       text(get('byline'),cue);
       const countdown=get('duel-time');
       text(countdown,left+'s left');
       countdown.hidden=false;
-    } else text(get('byline'),'65% accuracy · 35% speed');
+    } else {
+      const me=mine();
+      const fastest=Math.max(0,...board.seats.filter(r=>r!==me && !r.player.left).map(r=>r.correct));
+      const gap=me.correct-fastest;
+      const pace=gap ? Math.abs(gap)+(Math.abs(gap)===1 ? ' key' : ' keys')+(gap>0 ? ' ahead' : ' behind') :
+        fastest ? 'Neck and neck' : 'Ready';
+      const cue=!fastest && !me.correct ? (match.clash ? 'Three runes · 20 guard each' : '65% accuracy · 35% speed') :
+        pace+(match.clash ? ' · '+captured(me)+'/3 runes' : '');
+      text(get('byline'),cue);
+    }
   }
   function strike(run,result,special,overdrive,rhythm,stageArt,ignition,now) {
     const final=run.end!==null, miss=result==='miss';
@@ -191,15 +249,24 @@ export function createVersusView(player,backdrop,motion,fullEffects,focus,icon) 
   }
   function describe() {
     const remaining=match.finishBy ? get('duel-time').textContent+'. ' : '';
-    return remaining+'You have '+mine().hp+' HP. '+remote().player.name+' has '+remote().hp+
+    const runes=match.clash ? 'You hold '+captured(mine())+' runes. '+remote().player.name+' holds '+captured(remote())+'. ' : '';
+    return remaining+runes+'You have '+mine().hp+' HP. '+remote().player.name+' has '+remote().hp+
       ' HP and '+remote().correct+' keys complete.';
   }
-  return { begin, paint, strike, tick, describe, get active(){return !!match;},
-    metrics(data,charged,charge) {return match ? {...data,...events,charged,charge} : data;} };
+  return { begin, paint, strike, tick, describe, prompt, get active(){return !!match;},
+    metrics(data,charged,charge,results) {
+      if (!match) return data;
+      const score={...data,...events,charged,charge};
+      if (match.clash) {
+        stamps=checkpoints(stamps,results,data.elapsed);
+        score.runes=stamps;
+      }
+      return score;
+    } };
 }
 
-export function duelResult(players,length,index,icon) {
-  const {seats,order,winners,uncontested,victor}=standings(players,length);
+export function duelResult(players,length,index,icon,clash=false) {
+  const {seats,order,winners,uncontested,victor}=standings(players,length,clash,true);
   const me=seats[index];
   const tied=winners.length>1;
   const won=me===victor;
@@ -209,10 +276,11 @@ export function duelResult(players,length,index,icon) {
     const p=row.player;
     const hero=heroFor(p.hero);
     const unit=row.finished ? row.hp+' HP' : p.left ? 'Left' : 'DNF';
-    const breakdown=row.finished ? row.core+' accuracy + '+row.guard+' speed' : row.correct+' / '+length+' keys';
+    const breakdown=row.finished ? row.core+' accuracy + '+row.pace+' speed'+(clash ? ' + '+row.runeHP+' rune HP' : '') : row.correct+' / '+length+' keys';
     return '<div class="duel-place'+(row.index===index?' self':'')+'" style="'+palette(hero)+'" data-seat="'+row.index+'">'+
       (row.rank===1 ? icon('crown') : '<span>'+(row.rank||'·')+'</span>')+portrait+
-      '<div><b>'+p.name+(row.index===index?' (you)':'')+'</b><small>'+breakdown+'</small></div>'+
+      '<div><b>'+p.name+(row.index===index?' (you)':'')+'</b>'+jewels(row.marks)+'<small>'+breakdown+'</small>'+
+      (row.finished ? '<i class="duel-split" style="--core:'+row.core/10+'%;--pace:'+(row.core+row.pace)/10+'%;--total:'+row.hp/10+'%"></i>' : '')+'</div>'+
       '<div><b>'+percent(row)+'% · '+(p.score?.wpm||0)+' WPM</b><small>'+
       (row.finished ? (row.time/1000).toFixed(3)+'s' : 'Incomplete')+'</small></div><strong>'+unit+'</strong></div>';
   }).join('');
@@ -222,7 +290,8 @@ export function duelResult(players,length,index,icon) {
     leader.player.name+' wins '+(!runner.finished ? 'by completion' : leader.hp>runner.hp ?
       'by '+(leader.hp-runner.hp)+' HP' : leader.errors<runner.errors ? 'on fewer mistakes' : 'on time');
   const series=seats.map(({player})=>'<span>'+player.name+' <b>'+player.wins+'</b></span>').join('');
-  const other='<div class="duel-results"><div class="duel-summary">'+summary+'</div>'+lines+
+  const art=victor ? ' style="'+palette(heroFor(victor.player.hero))+'"' : '';
+  const other='<div class="duel-results"><div class="duel-summary"'+art+'>'+summary+'</div>'+lines+
     '<div class="duel-series">'+icon('trophy')+' Room wins '+series+'</div></div>';
   return {won,title,other,me,verdict:won ? 'YOU WIN!' : tied && me.rank===1 ? 'DRAW!' :
     !me.finished ? 'TIME’S UP' : uncontested ? 'NO CONTEST' : 'FINISH!'};

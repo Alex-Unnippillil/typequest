@@ -1,0 +1,133 @@
+/* Use the same timer in the compass and in compact, portrait-free mode.
+   The latter sits on the rule between the metrics and the passage. */
+.in-versus #countdown {
+  pointer-events:none;backdrop-filter:none;line-height:1;text-shadow:0 .04em .12em var(--ink);
+}
+.in-versus #type-area #countdown {
+  position:absolute;inset:0 auto auto 50%;translate:-50% -50%;
+  background:var(--well);border:1px solid var(--brass);box-shadow:0 0 0 3px var(--ink);
+  display:flex;gap:.46em;font:700 clamp(16px,2.2vh,28px)/1 Outfit,sans-serif;
+  height:1.5em;border-radius:3px;padding:0 .8em;white-space:nowrap;
+}
+.in-versus #type-area #countdown:before {content:"Starts in";font-size:.78em;font-weight:500;color:var(--paper)}
+.in-versus #game:has(#type-area #countdown:not([hidden])) #combo {visibility:hidden}
+#landscape:has(.faceoff) :is(#versus-hud,#actor,#ground,#rival-actor,#rival-ground) {visibility:hidden}
+.faceoff {
+  --band:calc(var(--scene)*.59);
+  --slant:calc(var(--band)*.12);
+  --seal:clamp(64px,min(14vw,var(--band)*.8),400px);
+  position:absolute;isolation:isolate;overflow:hidden;inset:0 0 auto;height:var(--band);
+  z-index:5;pointer-events:none;
+  background:var(--ink);box-shadow:0 0 0 1px var(--brass),0 4px 0 var(--ink),0 0 32px 20px var(--ink);
+}
+.faceoff>.faceoff-slot {
+  position:absolute;inset:0 calc(50% - var(--slant)) 0 0;
+  clip-path:polygon(0 0,100% 0,calc(100% - 2 * var(--slant)) 100%,0 100%);
+}
+.faceoff-rivals {
+  position:absolute;inset:0 0 0 calc(50% - var(--slant));
+  display:grid;grid-auto-rows:1fr;gap:1px;background:var(--brass);
+  clip-path:polygon(calc(2 * var(--slant)) 0,100% 0,100% 100%,0 100%);
+}
+.faceoff-rivals .faceoff-slot {position:relative;min-width:0}
+.faceoff-slot {
+  isolation:isolate;overflow:hidden;--eye:37%;
+  background:linear-gradient(110deg,var(--ink),color-mix(in srgb,var(--shade) 45%,var(--ink)));
+}
+.faceoff-slot[data-hero=arcanist] {--eye:32%}
+.faceoff-art {position:absolute;inset:0;z-index:-1}
+.faceoff-rivals .faceoff-art {scale:-1 1}
+/* Each row is a right-facing illustration. Anchor on the face even when
+   the ends of a very wide sheet extend past the screen on a phone. */
+.faceoff-art:before {
+  content:"";position:absolute;left:57%;top:50%;translate:calc(-1 * var(--eye)) -50%;
+  height:111%;aspect-ratio:4.55;
+  background:url(assets/cutins.webp) center var(--portrait)/100% 305% no-repeat;
+  mask-image:linear-gradient(90deg,transparent,black 10% 94%,transparent);
+}
+.faceoff-art:after {
+  content:"";position:absolute;inset:0;
+  background:linear-gradient(80deg,#000e,#0009 23%,transparent 47%),
+    linear-gradient(-76deg,color-mix(in srgb,var(--tone) 50%,transparent),transparent 19%),
+    linear-gradient(#0003,transparent 30% 71%,#0006);
+}
+.faceoff-name {
+  position:absolute;left:8%;bottom:17%;max-width:44%;line-height:1.1;
+  text-shadow:0 .08em .15em black,0 0 .48em black,0 0 .22em black;
+  font-size:clamp(20px,min(3.15vw,var(--band)*.24),96px);
+}
+.faceoff-rivals .faceoff-name {right:8%;left:auto;text-align:right}
+.faceoff-name bdi {
+  display:block;font:700 1em/1.1 var(--hero);letter-spacing:-.02em;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.long-name .faceoff-name bdi {font-size:max(.78em,14px)}
+.faceoff-name span {
+  display:block;text-transform:uppercase;font-size:max(.36em,12px);
+  font-weight:700;letter-spacing:.2em;color:var(--tone);
+}
+.faceoff-name:after {
+  content:"";position:absolute;left:0;top:calc(100% + .22em);width:100%;height:1px;
+  background:linear-gradient(90deg,var(--tone),transparent);
+}
+.faceoff-rivals .faceoff-name:after {scale:-1 1}
+.faceoff:before {
+  content:"";position:absolute;z-index:1;top:-2%;height:104%;left:50%;width:4px;
+  transform:translateX(-50%) skewX(-13.5deg);background:var(--foil);
+  box-shadow:0 0 0 2px var(--ink),0 0 0 3px var(--brass),0 0 18px 7px #ffdc9677;
+}
+.faceoff:after {
+  content:"";position:absolute;z-index:2;inset:0;
+  border:1px solid var(--brass);border-image:var(--etched) / min(4vw,calc(var(--band)*.22));
+}
+.faceoff-dial {
+  z-index:3;position:absolute;top:50%;left:50%;translate:-50% -50%;
+  width:var(--seal);aspect-ratio:1;color:var(--gold);text-align:center;
+  border-radius:50%;background:radial-gradient(circle,#1c160e,var(--ink) 47%,var(--gold) 48%,var(--ink) 49% 66%,transparent 67%);
+  box-shadow:0 .2em 1em #000a;
+}
+.faceoff-dial:before {
+  content:"";position:absolute;inset:0;background:var(--dial) center/contain no-repeat;
+  mask-image:radial-gradient(circle,transparent 46%,black 47%);
+}
+.faceoff-dial span {
+  position:absolute;inset:29% 0 auto;font:700 calc(var(--seal)*.108)/1 var(--hero);
+  letter-spacing:.08em;text-transform:uppercase;
+}
+.faceoff-dial #countdown {
+  position:absolute;inset:40% 0 auto;background:transparent;
+  font:700 calc(var(--seal)*.36)/1 var(--hero);
+}
+.many .faceoff-rivals .faceoff-name {font-size:clamp(16px,min(2.15vw,var(--band)*.13),72px);bottom:50%;translate:0 50%}
+.many .faceoff-rivals .faceoff-art:before {height:149%;left:63%}
+.many .faceoff-rivals .faceoff-name:after {display:none}
+
+@media(max-width:700px) {
+  .faceoff {--band:calc(var(--scene)*.68);--seal:clamp(60px,17vw,90px)}
+  .faceoff-art:before {left:45%;top:46%;height:109%}
+  .faceoff-art:after {background:linear-gradient(transparent 40%,#000d 78%,var(--ink))}
+  .faceoff-name,.faceoff-rivals .faceoff-name {max-width:76%;bottom:8%;font-size:clamp(17px,4.5vw,24px)}
+  .faceoff-name span {font-size:10px;letter-spacing:.13em}
+  .faceoff-name:after,.faceoff-dial span {display:none}
+  .faceoff-dial #countdown {inset:0;font-size:calc(var(--seal)*.45)}
+  .many .faceoff-rivals .faceoff-art:before {
+    left:56%;top:50%;height:min(78%,12vw);aspect-ratio:1;translate:-50% -50%;
+    background:url(assets/heroes.webp) var(--portrait) 29%/300% auto no-repeat;
+    mask-image:none;border:1px solid var(--tone);border-radius:50%;
+  }
+  .many .faceoff-rivals .faceoff-art:after {display:none}
+  .many .faceoff-rivals .faceoff-name {right:5%;max-width:39%;font-size:clamp(13px,3.3vw,19px)}
+  .many .faceoff-rivals .faceoff-name span {font-size:clamp(9px,2.5vw,12px);letter-spacing:.03em}
+}
+@media(max-height:570px) and (orientation:landscape) {
+  .in-versus #type-area #countdown {height:1.2em;font-size:15px}
+}
+@media(prefers-reduced-motion:no-preference) {
+  .faceoff-art:before {animation:faceoff-enter .45s var(--settle),faceoff-lean 2.6s ease-out forwards}
+  .faceoff-dial:before {animation:faceoff-turn var(--interval) ease-out}
+  .faceoff {animation:faceoff-release .2s calc(var(--interval) - .2s) ease-in both}
+}
+@keyframes faceoff-enter {from {transform:translateX(-8%);opacity:.15}}
+@keyframes faceoff-lean {from {scale:1.075}}
+@keyframes faceoff-turn {from {rotate:-80deg}}
+@keyframes faceoff-release {to {opacity:.18;transform:translateY(-5%)}}

@@ -1,16 +1,18 @@
 import { openRoom } from './rooms.js';
 import { quotes } from './quotes.js';
 import { splitPassage } from './engine.js';
+import { runeTargets } from './runes.js';
 import { standings } from './versus.js';
 import { heroFor } from './heroes.js';
 
-const version = 4;
+const version = 5;
 const intermission = 3400;
 const validHero = id => heroFor(id).id === id;
 const guestId = id => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id);
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const validLevel = n => integer(n, 0, quotes.length - 1);
 const validSettings = s => validLevel(s.level) && ['versus', 'coop'].includes(s.mode) &&
+  typeof s.clash === 'boolean' && (!s.clash || s.mode === 'versus') &&
   integer(s.maxPlayers, 1, 4) && integer(s.countdown, 0, 10) && typeof s.continuous === 'boolean';
 
 function cleanName(value) {
@@ -34,9 +36,37 @@ function readRoster(data, self, limit) {
   if (ids.has(self)) return roster;
 }
 
+// A coalesced update can cross several words, or undo and retype one.
+// Only targets above the lowest reachable caret can have a new time.
+function readRunes(runes = [], score, previous, floor, check, snapshot) {
+  const count = check.targets.filter(t => t.end <= score.correct).length;
+  if (!Array.isArray(runes) || runes.length !== count) return;
+  const latest = Math.max(1, Math.round(score.elapsed));
+  const missed = new Set(previous && check.missed);
+  let earliest = 1;
+  for (let i = 0; i < count; i++) {
+    const time = runes[i];
+    if (time !== previous?.runes[i]) {
+      if (check.targets[i].end <= floor) return;
+      // Later words must also be retyped after a changed checkpoint.
+      earliest = Math.max(earliest, Math.round(previous?.elapsed ?? 0));
+    }
+    if (time === 0) missed.add(i);
+    else {
+      if (missed.has(i) || !integer(time, earliest, latest)) return;
+      earliest = time;
+    }
+  }
+  // A mistake survives rewinding past the word, even when the current
+  // packet no longer includes its result. Keep this history off the wire.
+  if (missed.size > score.errors) return;
+  if (!snapshot) check.missed = missed;
+  return runes.slice();
+}
+
 // Metrics only. Never forward the user's key events or any extra message fields.
-function readScore(data, limit, previous) {
-  if (!data || previous?.correct === limit) return;
+function readScore(data, limit, previous, check, snapshot = false) {
+  if (!data || (!snapshot && previous?.correct === limit)) return;
   const { correct, elapsed, longest = 0, streak = 0, errors = 0, erased = 0 } = data;
   // Only an increased deletion count can move a live seat backwards.
   // The counter is cumulative since intermediate updates can be coalesced.
@@ -49,7 +79,7 @@ function readScore(data, limit, previous) {
       (correct === limit && elapsed <= 0) || elapsed > 86_400_000 ||
       !integer(longest, Math.max(0,(previous?.longest ?? 0) - deleted), correct) ||
       !integer(streak, 0, longest)) return;
-  if (previous && !deleted && previous.correct === correct && previous.errors === errors) return;
+  if (!snapshot && previous && !deleted && previous.correct === correct && previous.errors === errors) return;
   // Cumulative animation cues survive progress coalescing and Backspace.
   // They never affect another seat's health or ranking.
   const { specials = previous?.specials ?? 0, overdrives = previous?.overdrives ?? 0,
@@ -65,17 +95,26 @@ function readScore(data, limit, previous) {
   if (erased) clean.erased = erased;
   // Optional campaign-style bonus points never decide a duel.
   if (correct === limit && integer(data.points,0,limit*600+1500)) clean.points=data.points;
+  if (check) {
+    clean.runes = readRunes(data.runes, clean, previous, floor, check, snapshot);
+    if (!clean.runes) return;
+    if (previous?.correct === limit) {
+      if (deleted || elapsed !== previous.elapsed || errors !== previous.errors) return;
+      return previous;
+    }
+  }
   return clean;
 }
 
 export class Match {
-  constructor({ id, name, hero, mode = 'versus', level = 0, maxPlayers = 4, countdown = 3, continuous = false, peer = false, backup, ui }) {
+  constructor({ id, name, hero, mode = 'versus', clash = false, level = 0, maxPlayers = 4, countdown = 3, continuous = false, peer = false, backup, ui }) {
     this.host = !id;
     this.peer = peer;
     this.ui = ui;
     this.name = cleanName(name) || (this.host ? 'Host' : 'Guest');
     this.hero = heroFor(hero).id;
     this.mode = mode;
+    this.clash = mode === 'versus' && clash;
     this.level = level;
     this.maxPlayers = maxPlayers;
     this.countdown = countdown;
@@ -99,7 +138,7 @@ export class Match {
       onLeave: key => this.depart(key),
     });
   }
-  get title() { return this.mode === 'coop' ? 'Co-op' : 'Versus'; }
+  get title() { return this.mode === 'coop' ? 'Co-op' : this.clash ? 'Rune Clash' : 'Versus'; }
   get invite() {
     const {inviteBase,id,backup}=this.room;
     return inviteBase+'#room='+id+(backup ? '&backup='+backup : '')+(this.peer ? '&direct=1' : '');
@@ -126,8 +165,10 @@ export class Match {
     this.finishBy = null;
     this.unconfirmed = null;
     this.snapshot = null;
+    this.runeChecks = null;
     this.advancing = advancing;
     this.mine = null;
+    this.finalConfirmed = false;
     this.lastSent = -Infinity;
   }
   waitForStart(extra = 0) {
@@ -185,9 +226,9 @@ export class Match {
     this.publish();
   }
   lineup() {
-    const { mode, level, maxPlayers, countdown, continuous, advancing } = this;
+    const { mode, clash, level, maxPlayers, countdown, continuous, advancing } = this;
     return {
-      version, level, mode, maxPlayers, countdown, continuous, advancing,
+      version, level, mode, clash, maxPlayers, countdown, continuous, advancing,
       players: this.players.map(({ id, name, hero, wins }) => ({ id, name, hero, wins })),
     };
   }
@@ -203,9 +244,9 @@ export class Match {
       if (!name && !changes.hero) return false;
       return this.send('rename', { name, hero: changes.hero });
     }
-    const { mode = this.mode, level = this.level, countdown = this.countdown,
+    const { mode = this.mode, clash = mode === 'versus' && this.clash, level = this.level, countdown = this.countdown,
       maxPlayers = this.maxPlayers, continuous = this.continuous } = changes;
-    const next = { mode, level, countdown, maxPlayers, continuous };
+    const next = { mode, clash, level, countdown, maxPlayers, continuous };
     if (!validSettings(next) || maxPlayers < this.players.length) return false;
     Object.assign(this, next);
     if (changes.hero) this.hero = this.players[0].hero = changes.hero;
@@ -285,6 +326,10 @@ export class Match {
   begin(delay) {
     clearTimeout(this.deadline);
     this.advancing = false;
+    if (this.clash && this.players.length > 1) {
+      const targets = runeTargets(this.level, this.text);
+      this.runeChecks = this.players.map(() => ({ targets }));
+    }
     this.state = 'playing';
     this.started = performance.now() + delay;
     this.ui.start(this.level, this.started);
@@ -300,7 +345,7 @@ export class Match {
     }
     const me = this.players[this.index];
     const length = this.text.length;
-    const score = readScore(metrics, length, me.score);
+    const score = readScore(metrics, length, me.score, this.runeChecks?.[this.index]);
     if (!score) return;
     me.score = score;
     if (score.correct === length) this.mine = score;
@@ -334,7 +379,12 @@ export class Match {
     if (index < 0 || this.players[index].left) return;
     const length = this.lengthFor(index);
     if (index === this.index) {
-      if (!this.host && this.mine && metrics?.correct === length) clearTimeout(this.retry);
+      if (!this.host && this.mine && metrics?.correct === length) {
+        const check = this.runeChecks?.[index];
+        if (check && !readScore(metrics, length, this.mine, check, true)) return;
+        clearTimeout(this.retry);
+        this.finalConfirmed = true;
+      }
       return;
     }
     if (this.host && this.finishBy && performance.now() >= this.finishBy) return this.settle(true);
@@ -343,7 +393,7 @@ export class Match {
       // An echo was lost. Confirm only the already locked result.
       return this.send('score', { id, score: previous }, id);
     }
-    const score = readScore(metrics, length, previous);
+    const score = readScore(metrics, length, previous, this.runeChecks?.[index]);
     if (!score) return;
     this.players[index].score = score;
     if (this.host && !this.send('score', { id, score })) return;
@@ -393,7 +443,13 @@ export class Match {
       if (!row || row.id !== this.players[i].id || typeof row.left !== 'boolean' ||
           (row.left && (i === this.index || i === 0))) return;
       const length = this.lengthFor(i);
-      const score = row.score === null ? null : readScore(row.score, length);
+      const check = this.runeChecks?.[i];
+      // A local edit can miss the host's deadline. In that case the last
+      // accepted partial score takes precedence over our unsent changes.
+      const pending = expired && i === this.index && !this.finalConfirmed && row.score?.correct !== length;
+      const previous = check && !pending ? this.players[i].score : null;
+      if (previous && row.score === null) return;
+      const score = row.score === null ? null : readScore(row.score, length, previous, check, true);
       if (score === undefined) return;
       if (score?.correct === length) finished++;
       else if (this.mode === 'coop' || (!expired && !row.left)) return;
@@ -414,7 +470,7 @@ export class Match {
     // The same accepted seats decide both the receipt and the room series.
     // A replay of 'done' only sends an acknowledgement, never another win.
     if (this.mode==='versus' && this.players.length>1) {
-      const {victor}=standings(this.players,this.text.length);
+      const {victor}=standings(this.players,this.text.length,this.clash,true);
       if (victor) victor.player.wins++;
     }
     if (snapshot) {
@@ -467,6 +523,7 @@ export class Match {
       this.name = roster[this.index].name;
       this.hero = roster[this.index].hero;
       this.mode = m.mode;
+      this.clash = m.clash;
       this.maxPlayers = m.maxPlayers;
       this.countdown = m.countdown;
       this.continuous = m.continuous;

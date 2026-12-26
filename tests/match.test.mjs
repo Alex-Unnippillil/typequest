@@ -6,6 +6,7 @@ import { webcrypto } from 'node:crypto';
 import { createGameServer } from '../server.mjs';
 import { Match } from '../matches.js';
 import { quotes } from '../quotes.js';
+import { runeTargets } from '../runes.js';
 import { loadProfile, record } from '../profile.js';
 
 globalThis.crypto ??= webcrypto;
@@ -360,9 +361,10 @@ test('hero selection follows the seat through renames and rematches, never accep
 
 test('a mismatched protocol is rejected on admission without reserving a seat', async t => {
   const {host,join,problems} = await open(t);
+  assert.equal(host.lineup().version,5);
   const send = Match.prototype.send;
   const old = t.mock.method(Match.prototype,'send',function(action,fields,to) {
-    return send.call(this,action,action === 'join' ? {...fields,version:3} : fields,to);
+    return send.call(this,action,action === 'join' ? {...fields,version:4} : fields,to);
   });
   const outdated = await join('Older page');
   assert.equal(outdated.state,'closed');
@@ -370,7 +372,11 @@ test('a mismatched protocol is rejected on admission without reserving a seat', 
   assert.equal(host.pending.size,0);
   assert.equal(host.players.length,1);
   old.mock.restore();
-  assert.equal((await join('Refreshed')).state,'lobby');
+  const current = await join('Refreshed');
+  assert.equal(current.state,'lobby');
+  current.receive({...host.lineup(),action:'sync',round:1,version:4},'host');
+  assert.equal(current.state,'closed');
+  assert.match(problems.pop(),/Incompatible/);
 });
 
 test('derived duel metrics and cumulative combat cues cannot regress or be replaced by advertised values', async t => {
@@ -595,4 +601,174 @@ test('room wins persist over rematches and renames, and exclude draws, departure
   assert.ok(host.start());
   host.update(score(length));
   assert.deepEqual(wins(host),[0]);
+});
+
+test('Rune Clash is a host-only Versus setting and never changes practice, co-op or classic scores', async t => {
+  const {host,join} = await open(t);
+  assert.equal(host.clash,false);
+  assert.equal(host.configure({clash:1}),false);
+  assert.ok(host.configure({clash:true}));
+  host.start();
+  host.update({...score(host.text.length),runes:[1,2,3]});
+  assert.equal(host.state,'done');
+  assert.equal(host.mine.runes,undefined);
+  host.reset();
+  const guest = await join('Rival'), third = await join('Traveler');
+  await until(() => guest.players.length === 3);
+  assert.equal(guest.configure({clash:false}),false);
+  assert.ok(guest.configure({name:'Kai'}));
+  await until(() => third.players[1].name === 'Kai');
+  assert.ok([host,guest,third].every(m => m.clash && m.title === 'Rune Clash'));
+  third.close();
+  await until(() => guest.players.length === 2);
+  assert.ok(guest.clash);
+  for (const mode of ['coop','versus']) {
+    assert.ok(host.configure({mode}));
+    assert.equal(host.clash,false);
+    assert.ok(host.start());
+    await allIn([host,guest],'playing');
+    for (const m of [host,guest]) {
+      assert.equal(m.clash,false);
+      m.update({...score(m.text.length),runes:[1,2,3]});
+    }
+    await allIn([host,guest],'done');
+    assert.ok([host,guest].every(m => m.players.every(p => !('runes' in p.score))));
+    assert.ok(host.reset());
+    await allIn([host,guest],'lobby');
+  }
+});
+
+test('Rune Clash validates each distinct word, coalesced edits, persistent misses and the final lock', async t => {
+  const {host,join} = await open(t,{clash:true,level:25});
+  const guest = await join();
+  host.start();
+  await allIn([host,guest],'playing');
+  assert.equal(host.configure({clash:false}),false);
+  const [a,b,c] = runeTargets(host.level,host.text).map(t => t.end);
+  const remote = host.players[1];
+  function submit(correct,elapsed,runes,erased=0,errors=0) {
+    host.score(remote.id,{...score(correct,elapsed),runes,erased,errors});
+  }
+  function reject(...args) {
+    const last = remote.score;
+    submit(...args);
+    assert.equal(remote.score,last);
+  }
+  reject(a-1,1100,[1000]);
+  submit(a-1,1100,[]);
+  assert.deepEqual(remote.score.runes,[]);
+  for (const bad of [undefined,null,[],[0],[1099],[1100.5],[1102],['1100'],[1100,1101]]) {
+    reject(a,1100.6,bad);
+  }
+  const runes = [1101];
+  submit(a,1100.6,runes);
+  runes[0] = 1;
+  assert.deepEqual(remote.score.runes,[1101]);
+  reject(a+1,1200,[1150]);
+  submit(a+1,1200,[1101]);
+  reject(a,1300,[1300],1); // The erased key came after the word.
+  reject(a,1300,[1199],2); // The replacement time predates the edit.
+  submit(a,1300,[1300],2);
+  assert.deepEqual(remote.score.runes,[1300]);
+  reject(c,1500,[1300,1450,1420],2);
+  reject(c,1500,[1300,0,0],2,1);
+  submit(b,1500,[1300,0],2,1);
+  submit(b-1,1600,[1300],3,1);
+  submit(b-2,1700,[1300],4,1);
+  assert.deepEqual(remote.score.runes,[1300]);
+  reject(c,2000,[1300,1800,1900],4,1);
+  submit(c,2000,[1300,0,1900],4,1);
+  assert.deepEqual(remote.score.runes,[1300,0,1900]);
+  submit(host.text.length,6500,[1300,0,1900],4,1);
+  assert.equal(remote.score.correct,host.text.length);
+  reject(host.text.length,6800,[1300,0,6700],100,1);
+  host.update({...score(host.text.length),runes:[1100,1600,2100]});
+  await allIn([host,guest],'done');
+  assert.deepEqual(guest.players,host.players);
+});
+
+test('Rune Clash survives lost lobby, progress and result packets, resolves ties and resets on each start', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {host,join,finishes} = await open(t);
+  const guest = await join();
+  const party = [host,guest];
+  const send = host.room.send;
+  let dropped = false;
+  t.mock.method(host.room,'send',(packet,to) => {
+    if (packet.action === 'lobby' || packet.action === 'score') return true;
+    if (packet.action === 'done' && !dropped) {
+      dropped = true;
+      return true;
+    }
+    return send(packet,to);
+  });
+  host.configure({clash:true,continuous:true});
+  assert.equal(guest.clash,false);
+  host.start();
+  await allIn(party,'playing');
+  assert.ok(guest.clash);
+  host.update({...score(host.text.length),runes:[1000,2000,3000]});
+  guest.update({...score(guest.text.length),runes:[1000,2100,3100]});
+  await until(() => dropped);
+  assert.equal(guest.players[0].score,null);
+  t.mock.timers.tick(1000);
+  await allIn(party,'done');
+  const replay = {action:'done',round:1,...host.snapshot};
+  guest.receive(replay,'host');
+  assert.deepEqual(guest.players,host.players);
+  assert.deepEqual(guest.players.map(p => p.wins),[1,0]);
+  assert.equal(finishes.length,2);
+  t.mock.timers.tick(2400);
+  await allIn(party,'playing');
+  guest.receive(replay,'host');
+  assert.ok(party.every(m => m.level === 1 && m.clash && m.players.every(p => !p.score)));
+  const end = runeTargets(1,host.text)[0].end;
+  host.update({...score(end,1200),runes:[1200]});
+  assert.deepEqual(host.players[0].score.runes,[1200]);
+  for (const m of party) m.update({...score(m.text.length),runes:[1200,2400,3600]});
+  await allIn(party,'done');
+  assert.deepEqual(guest.players,host.players);
+  assert.deepEqual(guest.players.map(p => p.wins),[1,0]);
+  assert.ok(host.start());
+  await allIn(party,'playing');
+  assert.ok(party.every(m => m.round === 3 && m.clash && m.players.every(p => !p.score)));
+});
+
+test('Rune Clash rejects rewritten finishes and releases a late guest’s rune at the cutoff', async t => {
+  const {host,join} = await open(t,{clash:true});
+  const guest = await join(), rival = await join();
+  const party = [host,guest,rival];
+  host.start();
+  await allIn(party,'playing');
+  const length = host.text.length;
+  const first = runeTargets(0,host.text)[0].end;
+  guest.update({...score(first,1000),runes:[900]});
+  await until(() => host.players[1].score);
+  // The finishers tie on speed, errors and both other runes. The first
+  // rune must pass from the unfinished guest to the host to break the tie.
+  host.update({...score(length),runes:[1200,2400,3600]});
+  rival.update({...score(length),runes:[1400,2400,3600]});
+  await until(() => guest.players[0].score && guest.players[2].score && rival.finalConfirmed);
+  const results = host.players.map(({id,score,left}) => ({id,score,left}));
+  rival.receive({round:1,action:'done',expired:true,
+    results:[results[0],results[1],{...results[2],score:null}]},'host');
+  assert.equal(rival.state,'playing');
+  for (const runes of [[1,2],[1,2,3],[1200,2400,6600]]) {
+    const altered = {...results[0],score:{...results[0].score,runes}};
+    guest.receive({round:1,action:'done',expired:true,results:[altered,...results.slice(1)]},'host');
+    assert.equal(guest.state,'playing');
+    assert.deepEqual(guest.players[0].score.runes,[1200,2400,3600]);
+  }
+  const send = guest.room.send;
+  t.mock.method(guest.room,'send',(packet,to) => packet.action === 'score' || send(packet,to));
+  guest.update({...score(length),runes:[900,1900,2900]});
+  assert.ok(guest.mine);
+  guest.receive({action:'score',round:1,id:guest.room.self,score:{...guest.mine,runes:[1,2,3]}},'host');
+  assert.equal(guest.finalConfirmed,false);
+  host.settle(true);
+  await allIn(party,'done');
+  assert.equal(guest.mine,null);
+  assert.deepEqual(guest.players,host.players);
+  assert.deepEqual(rival.players,host.players);
+  assert.deepEqual(guest.players.map(p => p.wins),[1,0,0]);
 });

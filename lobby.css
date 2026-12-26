@@ -4,9 +4,11 @@
   padding:clamp(18px,3vw,28px);
 }
 #panel:is(.multi,.lobby,.invitePrompt) .modal-head {margin-bottom:16px;padding-bottom:16px}
-#panel.multi .modes {grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-#panel.multi .choice {display:flex;align-items:center;padding:11px 15px}
-#panel.multi .choice .icon:last-child {margin:0}
+#panel.multi .modes {grid-template-columns:1fr 1.25fr 1fr;gap:8px}
+#panel.multi .choice {display:flex;align-items:center;justify-content:center;gap:7px;padding:11px 6px;min-width:0}
+#panel.multi .choice .icon:last-child {display:none}
+#panel.multi .choice span {font-size:19px;flex:none}
+#panel.multi .choice.selected {color:var(--bright);background:linear-gradient(#1f1b14,#0d0c0a);box-shadow:inset 0 -2px var(--gold)}
 #panel .room-rules,#panel .room-passage {
   margin:12px 0;font-size:15px;line-height:1.45;color:var(--label);text-align:center;text-wrap:balance;
 }
@@ -74,10 +76,6 @@
 #panel .room-actions span {justify-self:end;text-align:end;font-size:15px;color:var(--mint)}
 #panel.lobby .room-rules {margin-bottom:0}
 @media (max-width:570px) {
-  #panel.multi .choice {gap:7px;padding:10px}
-  #panel.multi .choice .icon:first-child {width:28px;height:28px}
-  #panel.multi .choice span {font-size:18px}
-  #panel.multi .choice .icon:last-child {display:none}
   #panel .room-rules,#panel .room-passage {font-size:14px}
   .room-heroes {gap:6px}
   .room-heroes button {height:96px;padding:6px 2px}
@@ -106,8 +104,6 @@
   #panel #copyNotice {font-size:13px}
 }
 @media (max-width:360px) {
-  #panel.multi .choice {padding:9px 7px}
-  #panel.multi .choice span {font-size:16px}
   #panel .invite [data-action=copy] .icon {display:none}
   #panel:is(.lobby,.multi,.invitePrompt) .room-heroes button {font-size:13px;height:75px}
   #panel.invitePrompt .buttons button {padding-inline:5px;font-size:15px}
@@ -137,4 +133,16 @@
   #panel.multi .invite,#panel.multi .modes {margin-block:0}
   #panel.multi .full,#panel.multi .invite :is(input,button) {min-height:42px;height:42px}
   #panel.multi .setting {min-height:36px}
+}
+
+@media(max-width:570px) {
+  #panel.multi .modes {gap:5px;grid-template-columns:1fr 1.35fr 1fr}
+  #panel.multi .choice {flex-direction:column;gap:4px;padding:7px 0}
+  #panel.multi .choice span {font-size:clamp(13px,4vw,18px)}
+  #panel.multi .choice .icon:first-child {width:23px;height:23px}
+}
+
+@media(max-width:390px) {
+  #panel.lobby .config {grid-template-columns:1.5fr 1fr 1.25fr}
+  #panel.lobby .config select {padding-inline:2px}
 }

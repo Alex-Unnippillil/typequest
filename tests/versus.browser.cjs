@@ -30,7 +30,7 @@ async function expectHP(page,side,value) {
 const passage=page=>page.textContent('#passage');
 const capture=async(page,name)=>{
   if (!process.env.CAPTURE_VERSUS) return;
-  if (name.includes('results')) await page.waitForTimeout(500);
+  if (name.includes('results')) await page.waitForTimeout(1050);
   const cdp=await page.context().newCDPSession(page);
   const {data}=await cdp.send('Page.captureScreenshot',{format:'webp',quality:93});
   fs.writeFileSync(process.env.CAPTURE_VERSUS+'/'+name+'.webp',Buffer.from(data,'base64'));
@@ -160,6 +160,22 @@ async function run(browser) {
   await results(party);
   console.log('Rematch, same invite, 4 seats, spectator switching, shared guard cap and identical results passed');
   await a.click(action('lobby'));
+  await a.selectOption('#mode','clash');
+  await start(a,party);
+  await a.click('#race [data-watch="3"]');
+  assert.equal(await a.getAttribute('#rival-actor','data-hero'),'ranger');
+  await d.keyboard.type(line.slice(0,13));
+  await a.waitForSelector('.fighter:last-child [data-mark=held]');
+  await b.waitForSelector('.fighter:first-child [data-mark=lost]');
+  await a.click('#race [data-watch="1"]');
+  await a.waitForSelector('.fighter:last-child [data-mark=lost]');
+  await Promise.all(party.map((p,i)=>p.keyboard.type(line.slice(i===3?13:0))));
+  await results(party);
+  for (const p of party) {
+    assert.equal(await p.locator('.duel-place[data-seat="3"] .clash-gems i:first-child').getAttribute('data-mark'),'held');
+  }
+  console.log('Four-player clash standings and spectator change passed');
+  await a.click(action('lobby'));
   await a.selectOption('#mode','coop');
   await start(a,party);
   const parts=await Promise.all(party.map(passage));
@@ -178,8 +194,94 @@ async function run(browser) {
   assert.deepEqual(errors,[]);
   console.log('Four-player co-op, room exit and solo restoration passed');
 }
+// A real invite, including a first-time guest. Deliberately reverse a capture,
+// then verify that a repaired mistake cannot reclaim the second rune.
+async function clash(browser) {
+  const a=await browser.newPage({viewport:{width:1440,height:900}});
+  a.on('pageerror',e=>errors.push(e.stack));
+  await a.addInitScript(()=>localStorage.setItem('typequest-v1',JSON.stringify({
+    hero:'ranger',sound:false,level:0,cutscenes:true
+  })));
+  await a.goto(url);
+  await a.click('#multi');
+  await a.fill('#nickname','Jade');
+  await a.click(action('clash'));
+  assert.equal(await a.inputValue('#nickname'),'Jade');
+  await capture(a,'clash-menu');
+  await a.click(action('host'));
+  await a.waitForSelector('#link');
+  assert.equal(await a.inputValue('#mode'),'clash');
+  const invite=await a.inputValue('#link');
+  const b=await session(browser,invite,'Lyra','arcanist',true);
+  const pages=[a,b];
+  await a.waitForSelector('.seat:nth-child(2)');
+  assert.match(await b.textContent('.room-rules'),/20 guard/);
+  await a.click(action('start'));
+  await Promise.all(pages.map(p=>p.waitForSelector('.faceoff .faceoff-slot')));
+  const line=await passage(a);
+  await a.keyboard.type(line[0]);
+  await a.waitForTimeout(510);
+  await Promise.all([capture(a,'clash-intro'),capture(b,'clash-intro-phone')]);
+  for (const p of pages) {
+    await p.waitForSelector('body.in-clash.playing');
+    assert.equal(await p.locator('.faceoff').count(),0);
+    assert.equal(await p.locator('#versus-hud [data-mark=open]').count(),6);
+    await expectHP(p,0,1000);
+  }
+  const first=line.indexOf('happiness')+9, second=line.indexOf('life')+4;
+  const mark=(p,side,slot,state)=>p.waitForSelector('.fighter:'+side+'-child .clash-gems i:nth-child('+slot+')[data-mark='+state+']');
+  await a.keyboard.type(line.slice(0,first-1),{delay:65});
+  await b.keyboard.type(line.slice(0,first-1),{delay:65});
+  await a.keyboard.type(line[first-1]);
+  await mark(b,'last',1,'held');
+  await expectHP(b,0,980-Math.round(290*first/line.length));
+  await b.keyboard.type(line[first-1]);
+  await mark(b,'first',1,'lost');
+  await a.keyboard.press('Backspace');
+  await mark(a,'last',1,'held');
+  await mark(b,'first',1,'held');
+  await a.keyboard.type(line[first-1]);
+  await mark(a,'first',1,'lost');
+  await Promise.all([a.keyboard.type(line.slice(first,second-1),{delay:77}),
+    b.keyboard.type(line.slice(first,second-1),{delay:88})]);
+  await b.keyboard.type('!'+line[second-1]);
+  await mark(a,'last',2,'miss');
+  await b.keyboard.press('Backspace');
+  await b.keyboard.type(line[second-1]);
+  await a.keyboard.type(line[second-1]);
+  await mark(a,'first',2,'held');
+  await mark(b,'last',2,'held');
+  await Promise.all([capture(a,'clash-arena'),capture(b,'clash-phone')]);
+  await a.keyboard.type(line.slice(second));
+  await b.waitForFunction(()=>document.getElementById('byline').textContent.includes('Target'));
+  await b.keyboard.type(line.slice(second));
+  const order=await results(pages);
+  assert.deepEqual(order[0],['0','980 HP']);
+  for (const p of pages) {
+    assert.equal(await p.locator('.duel-place[data-seat="0"] [data-mark=held]').count(),2);
+    assert.equal(await p.locator('.duel-place[data-seat="1"] [data-mark=miss]').count(),1);
+    assert.deepEqual(await p.locator('.duel-series b').allTextContents(),['1','0']);
+  }
+  await Promise.all([capture(a,'clash-results'),capture(b,'clash-results-phone')]);
+  await a.click(action('lobby'));
+  await a.selectOption('#mode','versus');
+  await a.selectOption('#countdownTime','0');
+  assert.equal(await a.inputValue('#link'),invite);
+  await start(a,pages);
+  for (const p of pages) {
+    assert.equal(await p.locator('.in-clash,.faceoff,.clash-gems').count(),0);
+    await expectHP(p,0,1000);
+  }
+  assert.deepEqual(errors,[]);
+  await Promise.all(pages.map(p=>p.close()));
+  console.log('Rune Clash intro, two-way capture, undo, persistent misses, HP, results and return to classic passed');
+}
+
 (async()=>{
   const browser=await chromium.launch({headless:true,executablePath:process.env.CHROMIUM_PATH,args:['--no-sandbox']});
-  try { await run(browser); }
+  try {
+    await clash(browser);
+    if (!process.env.CLASH_ONLY) await run(browser);
+  }
   finally {await browser.close();}
 })().catch(e=>{console.error(e);process.exitCode=1;});
