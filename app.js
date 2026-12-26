@@ -8,6 +8,7 @@ import { createScenery, worldName } from './scenery.js';
 import { createBattleView, encounters } from './encounters.js';
 import { sprites } from './frames.js';
 import { Match } from './matches.js';
+import { createVersusView, duelResult } from './versus-view.js';
 import { warmStage, sceneKey } from './preload.js';
 import { warmRoute } from './journey.js';
 import { createOpening, illustrateRoster } from './opening.js';
@@ -59,6 +60,7 @@ const player = createPlayer($('#ground'),$('#actor'),motion,fullEffects);
 const surge = createSurge($('#surge'),() => motion() && profile.particles && !panel.open);
 const frameMeter = createFrameMeter($('#frame-meter'));
 const backdrop = createBackdrop($('#motes'), motion, () => panel.open, player, fullEffects, () => profile.particles, frameMeter);
+const versus = createVersusView(player,backdrop,motion,fullEffects,focusGame,icon);
 const scenery = createScenery($('#art'), backdrop);
 const battle = createBattleView(backdrop,motion,player,()=>profile.cutscenes,fullEffects,()=>profile.particles);
 let resultsScreen, quest;
@@ -195,6 +197,7 @@ function focusMode() {
   if (cinema.active || panel.open || state==='done') return;
   profile.focus = !profile.focus;
   applySettings();
+  if (versus.active) versus.paint();
   saveProfile(profile);
   focusGame();
   reflow();
@@ -342,7 +345,8 @@ function normalHint() {
   }
   else if (match?.mine) hint('Waiting for the party', 'clock');
   else if (match && touch && document.activeElement !== input) hint('Tap to type');
-  else if (match) hint(match.mode === 'coop' ? 'Section ' + (match.index + 1) + ' of ' + match.players.length : 'Race to the finish', 'flag-banner');
+  else if (versus.active) hint(match.players.length>2 ? 'Select a rival to watch' : 'Clean keys protect your HP', 'sword-duotone');
+  else if (match) hint(match.mode === 'coop' ? 'Section ' + (match.index + 1) + ' of ' + match.players.length : 'Practice run', 'flag-banner');
   else if (runes.chain?.overdrive) hint('Double key points', 'lightning-fill');
   else if (run.streak < 5 && run.errors) hint('5 clean keys for 1.5×','fire-fill');
   else if (run.streak < 10 && !runes.chain.next) hint('3 clean runes for Overdrive','sparkle-duotone');
@@ -570,7 +574,10 @@ function reflectFlow(hit) {
 }
 
 function begin(i, start = null, challenge = null, recap = null) {
-  if (!recap) cinema.cancel();
+  if (!recap) {
+    cinema.cancel();
+    $('#round-results').replaceChildren();
+  }
   dismissEntrance();
   previousRun = recap;
   transition = null;
@@ -606,7 +613,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   $('#feedback').textContent = '';
   $('#count').setAttribute('aria-valuemax',run.text.length);
   $('#count').setAttribute('aria-valuenow','0');
-  setHero(heroFor(profile.hero));
+  setHero(heroFor(match?.players[match.index]?.hero ?? profile.hero));
   state = start === null ? 'idle' : 'countdown';
   document.body.classList.remove('playing');
   $('#countdown').hidden = start === null;
@@ -618,8 +625,13 @@ function begin(i, start = null, challenge = null, recap = null) {
   $('#author').textContent = q().author;
   const title = q().source.split(',')[0].replace(/ [0-9]+(\.[0-9]+)?$/, '');
   $('#byline').innerHTML = (title.length < 38 ? title + '<i></i>' : '') + q().year;
+  versus.begin(match,encounters[i]);
   scenery.level(i,encounters[i]);
-  battle.begin(i, run, match);
+  if (versus.active) {
+    battle.cancel();
+    $('#spell').hidden=true;
+    delete $('#landscape').dataset.phase;
+  } else battle.begin(i, run, match);
   $('#level').title = 'Chapter ' + (1 + Math.floor(i / 8)) + ' · ' + worldName(i);
   $('#race').hidden = !match;
   $('#map').innerHTML = match ? icon('sign-out') + 'Leave room' : icon('map-trifold') + 'Level map';
@@ -630,7 +642,7 @@ function begin(i, start = null, challenge = null, recap = null) {
   drawText();
   runes.begin(level,run,section,letters);
   if (match) {
-    $('#race').innerHTML = match.players.map((p,i) =>
+    if (!versus.active) $('#race').innerHTML = match.players.map((p,i) =>
       '<div><span>' + (match.index === i ? 'You' : p.name) + '</span><div class="meter"><div></div></div><small>0%</small></div>').join('');
     paintRace();
   }
@@ -646,6 +658,7 @@ function begin(i, start = null, challenge = null, recap = null) {
 }
 function paintRace(remote = true) {
   if (!match) return;
+  if (versus.active) return versus.paint();
   if (remote && match.state === 'playing') battle.update(run, match);
   $('#race').querySelectorAll(':scope > div').forEach((track, i) => {
     const p = match.players[i];
@@ -705,7 +718,8 @@ function celebrate() {
   }
 }
 function backspace() {
-  if (state!=='typing' || panel.open || cinema.active || opening.active || match?.mine) return;
+  if (state!=='typing' || panel.open || cinema.active || opening.active || match?.mine ||
+      (match?.finishBy && performance.now()>=match.finishBy)) return;
   const action = run.backspace();
   if (!action) return;
   clearTimeout(readTimer);
@@ -729,7 +743,8 @@ function backspace() {
     stopPulses();
     surge.reset();
     runes.rewind(run.correct);
-    battle.rewind(run,match);
+    if (versus.active) backdrop.reset();
+    else battle.rewind(run,match);
     scoreView.reflect(score,null);
     // Restore the meter value at a charge boundary without casting again.
     const lastKey = run.streak && (run.text[run.correct-1]===' ' ? 'space' : 'key');
@@ -738,8 +753,8 @@ function backspace() {
     reflectStreak(run.streak);
     refresh();
     if (match) {
+      match.update(versus.metrics(run.metrics(performance.now()),runes.chain.overdrive,charge.count));
       paintRace(false);
-      match.update(run.metrics(performance.now()));
     }
   }
   normalHint();
@@ -761,6 +776,7 @@ function press(key) {
     if (key !== first && (profile.exact || first.toLowerCase() !== key.toLowerCase())) return;
     skip();
   }
+  if (match?.finishBy && performance.now()>=match.finishBy) return;
   if (panel.open || state === 'done' || match?.mine || (match && match.state !== 'playing')) return;
   const now = performance.now();
   if (state === 'countdown') {
@@ -798,7 +814,9 @@ function press(key) {
   if (state !== 'typing') document.body.classList.add('playing');
   state = 'typing';
   playSound(result,run.streak,beat);
-  const duel = battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now,award?.link);
+  const duel = versus.active ?
+    versus.strike(run,result,special,overdrive,beat,!!artHit,!!award?.ignition,now) :
+    battle.update(run,match,result,special,overdrive,beat,artHit ? stageArt.name : '', !!award?.ignition,now,award?.link);
   if (duel?.take && !duel.bossSpecial) playSound('slash');
   if (duel?.reversal) playSound('arrival');
   scoreView.reflect(score,award,now);
@@ -838,9 +856,9 @@ function press(key) {
   refresh();
   const metrics = run.metrics(now);
   if (match) {
-    paintRace(false);
     if (run.end!==null) metrics.points=score.total;
-    match.update(metrics);
+    match.update(versus.metrics(metrics,overdrive,charge.count));
+    if (match?.state==='playing') paintRace(false);
     if (match?.mine && state !== 'done') normalHint();
   } else if (run.end !== null) finish(metrics);
 }
@@ -861,15 +879,11 @@ function finish(data, players = []) {
   document.body.classList.remove('playing');
   const mode = match?.mode || (quest ? quest.pace ? 'challenge' : 'daily' : 'solo');
   const party = players.length > 1;
-  const order = players.map((p, i) => ({
-    player:p, me:i === match.index, time:p.score?.correct === match.lengthFor(i) ? Math.round(p.score.elapsed) : Infinity,
-  }));
-  const racers = order.filter(row => isFinite(row.time)).sort((a,b) => a.time - b.time);
-  const first = racers[0]?.time;
-  const tied = party && first === racers[1]?.time;
-  const won = party && mode === 'versus' && !tied && racers[0]?.me && racers.length > 1;
-  profile.bestFlow = Math.max(rhythm.best,profile.bestFlow);
-  const result = record(profile, data, level, quotes.length, mode, won, quest?.day, runes.chain.earned, score);
+  const outcome = mode==='versus' && party ? duelResult(players,run.text.length,match.index,icon) : null;
+  // Never convert a partial run into XP, a personal best or an unlock.
+  if (data) profile.bestFlow = Math.max(rhythm.best,profile.bestFlow);
+  const result = data ? record(profile, data, level, quotes.length, mode, outcome?.won, quest?.day, runes.chain.earned, score) :
+    {rating:0,xp:0,saved:true};
   refresh();
   const last = level === quotes.length - 1;
   const chapter = Math.floor(level / 8);
@@ -877,18 +891,15 @@ function finish(data, players = []) {
     Array.from({length:8},(_,i) => !!profile.best[chapter * 8 + i]).every(Boolean);
   const title = mode === 'daily' ? 'Daily quest complete!' : mode === 'challenge' ?
     (data.elapsed < quest.elapsed ? 'You beat the pace!' : 'Pace race complete') :
-    party ? (mode === 'coop' ? 'Quest complete!' : won ? 'You won!' : tied ? 'Photo finish!' : 'Race complete') :
+    party ? (outcome?.title ?? 'Quest complete!') :
     !match && last && Object.keys(profile.best).length === quotes.length ? 'Campaign complete!' :
     complete ? 'Chapter ' + (chapter+1) + ' complete!' : data.errors === 0 ? 'Perfect run!' : 'Level complete!';
-  if (mode === 'versus') order.sort((a, b) => a.time - b.time);
-  const other = !party ? '' : '<div class="standings">' + (mode === 'coop' ?
-    '<b>Team time · ' + (racers.at(-1).time/1000).toFixed(2) + 's</b>' : '') +
-    order.map(({time,player,me},i) => '<div class="' + (me ? 'self' : '') + '">' +
-      (mode === 'coop' ? icon('check-circle') : time === first ? icon('crown') : '<span>' + (i+1) + '</span>') +
-      '<b>' + player.name + (me ? ' (you)' : '') +
-      (isFinite(time) && player.score.points!=null ? '<small>'+number(player.score.points)+' pts</small>' : '') + '</b>' +
-      (isFinite(time) ? '<span>' + player.score.wpm + ' WPM</span><span>' + (time/1000).toFixed(2) + 's</span>' :
-        '<span>Left</span>') + '</div>').join('') + '</div>';
+  const other = !party ? '' : outcome?.other ?? ('<div class="standings"><b>Team time · ' +
+    (Math.max(...players.map(p=>p.score.elapsed))/1000).toFixed(2)+'s</b>'+
+    players.map(({name,score},i) => '<div class="' + (i===match.index ? 'self' : '') + '">' +
+      icon('check-circle')+'<b>' + name + (i===match.index ? ' (you)' : '') +
+      (score.points!=null ? '<small>'+number(score.points)+' pts</small>' : '') + '</b>' +
+      '<span>' + score.wpm + ' WPM</span><span>' + (score.elapsed/1000).toFixed(2) + 's</span></div>').join('') + '</div>');
   const controls = match && !match.host ? '<p class="dim">Waiting for the host to choose the next round.</p>' :
     '<div class="buttons">' + button('retry',match ? 'Rematch' : 'Retry','arrow-clockwise','secondary') +
     (quest ? button('home','Campaign','map-trifold','primary') :
@@ -905,7 +916,12 @@ function finish(data, players = []) {
   // Keep the board optional and off the input path. Only complete solo runs qualify.
   if (!match) rememberRun(data);
   const share = !match && canRank(level, data) ? button('submit','Share ' + data.wpm + ' WPM on leaderboard','trophy','post') : '';
-  const details = '<div id="boss-win">' + icon('shield-star-duotone') + encounters[level].title + ' defeated</div>' +
+  const details = outcome ? other +
+    '<p class="duel-guide">Finish with the most HP. Accuracy protects 650 HP. Speed restores up to 350 guard.</p>' +
+    (data ? '<div class="awards">'+goldStars(result.rating)+'<b>+'+result.xp+' XP</b><b>'+number(score.total)+' style pts</b></div>'+
+      (result.saved?'':'<p>Storage is unavailable. Progress lasts until you reload.</p>') :
+      '<p class="dim">Passage unfinished. No XP or records awarded.</p>') :
+    '<div id="boss-win">' + icon('shield-star-duotone') + encounters[level].title + ' defeated</div>' +
     '<div class="awards">' + goldStars(result.rating) + '<b>+' + result.xp + ' XP</b>' +
     (result.personalBest ? '<b>Speed record!</b>' : '') + '</div>' + progress +
     battleReport(score,stageArt,result,level) +
@@ -919,13 +935,13 @@ function finish(data, players = []) {
     share;
   resultsScreen = [title,details + controls + follow + actions];
   const more = !quest && !last && (!match || match.advancing);
-  const verdict = party ? (mode === 'coop' ? 'TEAM CLEAR!' : won ? 'YOU WIN!' :
-    tied ? 'TIE!' : 'FINISH!') : complete ? 'CHAPTER CLEAR!' : data.errors ? 'VICTORY!' : 'PERFECT!';
-  const stats = data.wpm + ' WPM   ·   ' + data.accuracy + '%   ·   +' + result.xp + ' XP';
+  const verdict = party ? (outcome?.verdict ?? 'TEAM CLEAR!') :
+    complete ? 'CHAPTER CLEAR!' : data.errors ? 'VICTORY!' : 'PERFECT!';
+  const stats = data ? data.wpm + ' WPM   ·   ' + data.accuracy + '%   ·   +' + result.xp + ' XP' : 'Passage unfinished';
   if (more) {
     const recapControls = '<div class="buttons">' + button('replay','Retry','arrow-clockwise','secondary') +
       button('close','Continue','arrow-right','primary') + '</div>';
-    transition = {index:level, title, verdict, stats, points:score.total, rating:result.rating, data,
+    transition = {index:level, title, verdict, stats, points:outcome ? (data ? outcome.me.hp : 0) : score.total, rating:result.rating, data,
       standings:other, screen:[title,details + recapControls + actions]};
     if (match || profile.autoNext) {
       advance(transition);
@@ -935,7 +951,7 @@ function finish(data, players = []) {
   input.blur();
   const receipt=()=>{
     show('results', ...resultsScreen);
-    celebrate();
+    if (!outcome || outcome.won) celebrate();
   };
   // A manual clear still shows the knockout. Record the result first, then
   // reuse the same skippable transition without ever creating another run.
@@ -965,10 +981,6 @@ function portrait(i) {
     '<img alt="" loading="lazy" decoding="async" src="./assets/boss-' + Math.floor(i/8) + '.webp" ' +
     'style="width:' + (100*1536/d) + '%;left:' + offset + '%;top:' + (6-100*y/d) + '%;clip-path:inset(' +
     (y/10.24) + '% ' + ((1536-x-w)/15.36) + '% ' + ((1024-y-h)/10.24) + '% ' + (x/15.36) + '%)"></span>';
-}
-function opponent(i) {
-  return '<div class="opponent">' + portrait(i) + '<div>' + encounters[i].title +
-    '<small>' + worldName(i) + ' · ' + quotes[i].text.length + ' keys</small></div></div>';
 }
 function levelMap() {
   const rows = quotes.map((item,i) => {
@@ -1027,71 +1039,115 @@ function settings() {
   reflectPreferences(panel,profile,prefersStill.matches);
   panel.querySelector('[name=textSize]:checked').focus({preventScroll:true});
 }
-function playerField() {
-  return '<label class="level-select">Display name<input maxlength="20" id="nickname" type="text" placeholder="Choose a nickname" autocomplete="off"></label>';
+function playerField(optional = false) {
+  return '<label class="level-select">Display name<input maxlength="20" id="nickname" type="text" placeholder="' +
+    (optional ? 'Optional' : 'Choose a nickname') + '" autocomplete="off"></label>';
 }
 function chooseLevel(i, id) {
   return '<select id="' + id + '">' + quotes.map((item, j) =>
     '<option value="' + j + '" ' + (j === i ? 'selected' : '') + '>' + pad(j + 1) + ' · ' + item.author + '</option>').join('') + '</select>';
 }
+function roomHeroes(selected = profile.hero) {
+  const current = heroFor(selected);
+  return '<div class="room-heroes" role="group" aria-label="Your hero">' + heroes.map(hero =>
+    '<button id="room-' + hero.id + '" data-action="room-hero" data-hero="' + hero.id +
+    '" aria-pressed="' + (hero === current) + '" title="' + hero.ability + ' · ' + hero.description +
+    '" style="' + heroStyle(hero) + '"><i class="portrait"></i><span>' + hero.name + '</span>' +
+    icon('check-circle-fill') + '</button>').join('') + '</div>';
+}
+function roomRules(mode) {
+  return mode === 'coop' ? 'Split the passage and defeat the boss together.' :
+    'Most HP at the finish wins. <b>65% accuracy</b> + <b>35% speed</b>.';
+}
 function multiplayer() {
-  const choice = (id, name, desc, symbol) => '<button class="choice ' + (selection === id ? 'selected' : '') +
-    '" data-action="' + id + '" aria-pressed="' + (selection === id) + '">' + icon(symbol) + '<span>' + name + '<small>' + desc +
-    '</small></span>' + icon(selection === id ? 'check-circle-fill' : 'caret-right') + '</button>';
-  show('multi','Multiplayer','<p class="dim">Host a match for 1–4 players. Start when you’re ready.</p><div class="modes">' +
-    choice('versus','Versus','Race through the same passage. Fastest time wins.','sword-duotone') +
-    choice('coop','Co-op','Split the passage and finish as a team.','users-duotone') +
-    '</div><div class="roster-fields">' + playerField() + '<label class="level-select">Starting passage' + chooseLevel(level,'pick') +
-    '</label></div>' + opponent(level) + (location.protocol === 'https:' ?
-    '<label class="setting"><span>Prefer direct connection<small>Try WebRTC first, then use the encrypted relay</small></span><input type="checkbox" id="direct"' +
-    (peer ? ' checked' : '') + '></label>' : '') + button('host','Create room','link-simple','primary full') +
-    '<p class="footnote">Keep this tab open. Only invite people you trust. Direct connections may share your IP address.</p>');
+  const choice = (id, name, symbol) => '<button class="choice ' + (selection === id ? 'selected' : '') +
+    '" data-action="' + id + '" aria-pressed="' + (selection === id) + '">' + icon(symbol) + '<span>' + name +
+    '</span>' + icon(selection === id ? 'check-circle-fill' : 'caret-right') + '</button>';
+  show('multi','Multiplayer','<div class="modes">' +
+    choice('versus','Versus','sword-duotone') + choice('coop','Co-op','users-duotone') +
+    '</div><p class="room-rules" aria-live="polite">' + roomRules(selection) + '</p>' + roomHeroes() +
+    '<div class="roster-fields">' + playerField(true) + '<label class="level-select">Starting passage' + chooseLevel(level,'pick') +
+    '</label></div>' + (location.protocol === 'https:' ?
+    '<label class="setting"><span>Prefer direct connection<small>WebRTC may share your IP address. An encrypted relay is the backup.</small></span>' +
+    '<input type="checkbox" id="direct"' + (peer ? ' checked' : '') + '></label>' : '') +
+    button('host','Create room','link-simple','primary full') +
+    '<label for="roomCode" class="join-label">Have an invite?</label><div class="invite join-code">' +
+    '<input id="roomCode" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2048" ' +
+    'placeholder="Paste link or code" aria-describedby="joinHint" enterkeyhint="go">' +
+    button('join-code','Join','arrow-right','secondary') + '</div><div id="joinHint" role="status"></div>');
   $('#nickname').value = profile.nickname || '';
+  $('#roomCode').oninput = event => {
+    event.target.removeAttribute('aria-invalid');
+    const invite = readInvite(event.target.value);
+    $('#joinHint').textContent = invite?.direct ? directNotice : '';
+  };
+}
+function stopRoomClock() {
+  if (state === 'typing' || state === 'countdown') state = 'idle';
+  document.body.classList.remove('playing');
+  $('#countdown').hidden = true;
+  $('#race').hidden = true;
+  $('#round-results').replaceChildren();
+  cinema.cancel();
 }
 function lobby(reason = '') {
   if (match.advancing) return;
-  $('#race').hidden = true;
-  cinema.cancel();
+  stopRoomClock();
   const { host, players, mode, maxPlayers, countdown, index } = match;
   const count = players.length;
   const sync = match.state === 'sync';
+  const keep = modal === 'lobby' && document.activeElement;
+  const scroll = modal === 'lobby' ? panel.scrollTop : 0;
+  const editing = !sync && $('#renameRow')?.hidden === false;
+  const draft = editing && $('#nickname').value;
   const config = (key, label, list, value) => '<label>' + label + '<select id="' + key + '" data-config="' + key + '">' +
     list.map(([v,name]) => '<option value="' + v + '"' + (v === value ? ' selected' : '') + '>' + name + '</option>').join('') + '</select></label>';
-  const seats = players.map(({id,name}, i) =>
-    '<div class="seat">' + icon(i === 0 ? 'crown-duotone' : 'user') + '<span>' + name + (i === index ? ' (you)' : '') +
-    '<small>' + (i === 0 ? 'Host' : 'Player ' + (i+1)) + ' · ' + match.lengthFor(i) + ' keys</small></span>' +
+  const seats = players.map(({id,name,hero,wins}, i) =>
+    '<div class="seat" style="' + heroStyle(heroFor(hero)) + '"><i class="portrait"></i><span>' +
+    (i ? '' : icon('crown-duotone')) + name + (i === index ? ' (you)' : '') +
+    '<small>' + heroFor(hero).name + ' · ' + (mode==='versus' && wins ? wins+' win'+(wins===1?'':'s') : match.lengthFor(i)+' keys') + '</small></span>' +
     (host && i > 0 && !sync ? '<button class="tool" aria-label="Remove ' + name + '" title="Remove player" data-action="kick" data-id="' + id + '">' + icon('x') + '</button>' : '') +
     '</div>').join('');
   const options = host && !sync ? '<div class="config">' +
     config('mode','Mode',[['versus','Versus'],['coop','Co-op']],mode) +
     config('maxPlayers','Party size',[1,2,3,4].filter(n => n >= count).map(n => [n,n]),maxPlayers) +
     config('countdownTime','Countdown',[0,3,5,10].map(n => [n,n ? n+' sec' : 'Off']),countdown) + '</div>' +
-    '<label class="level-select">Passage' + chooseLevel(match.level,'partyLevel') + '</label>' +
-    '<label class="setting"><span>Continuous rounds<small>Start the next boss together after every finish.</small></span>' +
-    '<input type="checkbox" id="continuous"' + (match.continuous ? ' checked' : '') + '></label>' :
-    '<p class="dim">Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author + ' · ' + (countdown ? countdown + 's countdown' : 'Instant start') + (match.continuous ? ' · Continuous rounds' : '') + '</p>';
+    '<div class="room-options"><label class="level-select">Passage' + chooseLevel(match.level,'partyLevel') + '</label>' +
+    '<label class="setting" title="Start the next passage together after each round."><span>Continuous rounds</span>' +
+    '<input type="checkbox" id="continuous"' + (match.continuous ? ' checked' : '') + '></label></div>' :
+    '<p class="room-passage">Level ' + pad(match.level+1) + ' · ' + quotes[match.level].author + ' · ' + (countdown ? countdown + 's countdown' : 'Instant start') + (match.continuous ? ' · Continuous rounds' : '') + '</p>';
   const invite = host && !sync && maxPlayers > 1 ? '<div class="invite"><input id="link" readonly aria-label="Invite link">' +
-    button('copy','Copy invite','copy','secondary') + (navigator.share ? '<button class="tool" data-action="share" aria-label="Share invite">' + icon('share-network') + '</button>' : '') + '</div>' : '';
-  const keep = modal === 'lobby' && document.activeElement?.id;
-  const scroll = modal === 'lobby' ? panel.scrollTop : 0;
-  show('lobby',match.title + ' room', invite + '<div class="online"><i></i> Party · ' + count + ' / ' + maxPlayers +
-    (count === maxPlayers ? ' · Full' : '') + '</div><div class="seats">' + seats + '</div>' + options +
+    button('copy','Copy invite','copy',count === 1 ? 'primary' : 'secondary') + button('copy-code','Copy code',null,'secondary') +
+    (navigator.share ? '<button class="tool" data-action="share" aria-label="Share invite">' + icon('share-network') + '</button>' : '') +
+    '</div><div id="copyNotice" role="status">Keep this tab open. Only share with friends.</div>' : '';
+  const start = count === 1 ? 'Practice solo' : (mode === 'versus' ? 'Start duel' : 'Start co-op') + ' · ' + count + ' players';
+  const rename = sync ? '' : '<div id="renameRow" class="invite"' + (editing ? '' : ' hidden') + '>' +
+    '<input id="nickname" aria-label="Display name" maxlength="20" placeholder="New nickname" autocomplete="off">' +
+    button('save-name','Save',null,'secondary') + '</div>';
+  show('lobby',match.title + ' room', invite +
+    '<div class="online" role="status"><i></i>' + count + ' / ' + maxPlayers + ' ready' +
+    (count === maxPlayers ? ' · Full' : '') + (sync ? '' : button('rename',editing ? 'Cancel' : 'Rename',null)) + '</div>' +
+    rename + '<div class="seats">' + seats + '</div>' + (sync ? '' : roomHeroes(players[index].hero)) + options +
+    '<p class="room-rules">' + roomRules(mode) + '</p>' +
     (match.room.via==='relay' ? '<p class="dim">Connected via encrypted relay</p>' : '') +
-    '<div id="roomNetwork" role="status"></div>' +
-    (reason ? '<p id="roomReason"></p>' : '') +
-    '<div class="opponent">' + portrait(match.level) + '<div>' + encounters[match.level].title + '<small>' +
-    (mode === 'coop' ? (quotes[match.level].text.length-count+1) + ' shared HP' : 'Fastest finish wins') +
-    ' · Capitals optional</small></div></div>' +
-    (host && !sync ? button('start','Start with ' + count + (count === 1 ? ' player' : ' players'),'play-fill','primary full') :
-      '<p class="online"><i></i>' + (sync ? 'Synchronizing clocks…' : 'Waiting for the host to start…') + '</p>') +
-    button('leave',host ? 'Close room' : 'Leave room','sign-out','plain'),true);
+    '<div id="roomNetwork" role="status"></div>' + (reason ? '<p id="roomReason"></p>' : '') +
+    '<div class="room-actions">' + button('leave',host ? 'Close room' : 'Leave room','sign-out','plain') +
+    (host && !sync ? button('start',start,'play-fill',invite && count === 1 ? 'secondary' : 'primary') :
+      '<span role="status">' + (sync ? 'Synchronizing clocks…' : 'Waiting for the host to start…') + '</span>') + '</div>',true);
   if (invite) {
     $('#link').value = match.invite;
-    $('#link').onclick = () => $('#link').select();
+    $('#link').onclick = event => event.target.select();
   }
+  if (editing) $('#nickname').value = draft;
   if (reason) $('#roomReason').textContent = reason;
   if (match.reconnecting) networkStatus(true);
-  if (keep) document.getElementById(keep)?.focus({preventScroll:true});
+  if (keep) {
+    const control = keep.id ? document.getElementById(keep.id) :
+      [...panel.querySelectorAll('[data-action]')].find(el =>
+        el.dataset.action === keep.dataset.action && el.dataset.id === keep.dataset.id);
+    control?.focus({preventScroll:true});
+    if (editing && keep.id === 'nickname') control.setSelectionRange(keep.selectionStart,keep.selectionEnd);
+  }
   panel.scrollTop = scroll;
 }
 function networkStatus(retrying) {
@@ -1105,13 +1161,15 @@ function networkStatus(retrying) {
 }
 function connect(id, i, usePeer = peer, backup) {
   if (match) return;
+  const selected = panel.querySelector('.room-heroes [aria-pressed=true]');
+  if (selected) profile.hero = selected.dataset.hero;
   if ($('#nickname')) profile.nickname = $('#nickname').value.trim().slice(0,20);
   saveProfile(profile);
   if (run.start !== null && run.end === null) pauseAt ??= performance.now();
   show('joining',id ? 'Joining room' : 'Creating room','<p class="dim">Connecting…</p>' + button('leave','Cancel',null,'secondary full'));
-  match = new Match({id, name:profile.nickname, mode:selection, level:i, peer:usePeer, backup, ui:{
+  match = new Match({id, name:profile.nickname, hero:profile.hero, mode:selection, level:i, peer:usePeer, backup, ui:{
     error(reason) {
-      cinema.cancel();
+      stopRoomClock();
       const completed = modal === 'results';
       match = null;
       if (completed) {
@@ -1140,6 +1198,7 @@ function leave() {
   begin(profile.level);
 }
 function closeView() {
+  if (['multi','invitePrompt'].includes(modal) && !profile.hero) return heroMenu();
   if (modal === 'heroes' && !profile.hero) return equip(heroes[0].id);
   if (['waiting','lobby','joining','offline','error'].includes(modal) || (modal === 'results' && match)) return leave();
   if (modal === 'results') return begin(quest ? profile.level : level);
@@ -1151,16 +1210,30 @@ function closeView() {
 }
 async function copyLink(btn) {
   const field = $('#link');
-  field.select();
+  const status = $('#copyNotice');
+  const code = btn.dataset.action === 'copy-code';
+  const text = code ? match.invite.split('#room=')[1] : match.invite;
+  const label = code ? 'Room code' : 'Invite link';
   try {
-    await navigator.clipboard.writeText(field.value);
+    await navigator.clipboard.writeText(text);
   } catch {
-    if (!document.execCommand('copy')) {
-      btn.textContent = 'Select & copy';
+    if (!field.isConnected) return;
+    // LAN pages may not have the Clipboard API. Keep the requested text
+    // selected if the browser also blocks the legacy copy command.
+    field.value = text;
+    field.setAttribute('aria-label',label);
+    field.select();
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch {}
+    if (!copied) {
+      status.textContent = label + ' selected. Use Copy on your device.';
       return;
     }
+    field.value = match.invite;
+    field.setAttribute('aria-label','Invite link');
+    btn.focus({preventScroll:true});
   }
-  btn.innerHTML = icon('check') + 'Copied';
+  status.textContent = label + ' copied. Send it to a friend to join.';
 }
 function act(action, el) {
   opening.stop();
@@ -1243,6 +1316,7 @@ function act(action, el) {
     case 'coop': case 'versus': {
       // Preserve form values, focus and scroll position when changing sides.
       selection = action;
+      $('.room-rules').innerHTML = roomRules(selection);
       for (const choice of panel.querySelectorAll('.modes .choice')) {
         const selected = choice.dataset.action===selection;
         choice.classList.toggle('selected',selected);
@@ -1251,11 +1325,52 @@ function act(action, el) {
       }
       break;
     }
+    case 'join-code': joinByCode(); break;
+    case 'room-hero': {
+      if (match) {
+        if (match.configure({hero:el.dataset.hero})) {
+          profile.hero = el.dataset.hero;
+          saveProfile(profile);
+        }
+      } else {
+        for (const choice of panel.querySelectorAll('.room-heroes button')) {
+          choice.setAttribute('aria-pressed',String(choice === el));
+        }
+      }
+      warmPoses(el.dataset.hero);
+      break;
+    }
+    case 'rename': {
+      const row = $('#renameRow');
+      row.hidden = !row.hidden;
+      el.textContent = row.hidden ? 'Rename' : 'Cancel';
+      if (!match.reconnecting) $('#roomNetwork').textContent = '';
+      if (!row.hidden) {
+        $('#nickname').value = match.players[match.index].name;
+        $('#nickname').select();
+      } else el.focus({preventScroll:true});
+      break;
+    }
+    case 'save-name': {
+      const name = $('#nickname').value.trim();
+      if (!/[\p{L}\p{N}]/u.test(name)) {
+        $('#roomNetwork').textContent = 'Include a letter or number in your name.';
+        $('#nickname').select();
+        break;
+      }
+      $('#renameRow').hidden = true;
+      $('[data-action=rename]').textContent = 'Rename';
+      if (match.configure({name})) {
+        profile.nickname = name;
+        saveProfile(profile);
+      }
+      break;
+    }
     case 'host': connect(null,Number($('#pick').value)); break;
     case 'start': match?.start(); break;
     case 'kick': match?.kick(el.dataset.id); break;
     case 'lobby': match?.reset(); break;
-    case 'copy': copyLink(el); break;
+    case 'copy-code': case 'copy': copyLink(el); break;
     case 'leave': leave(); break;
     case 'another': leave(); multiplayer(); break;
     case 'join': case 'rejoin': connect(el.dataset.id, undefined, el.dataset.direct === '1', el.dataset.backup); break;
@@ -1269,19 +1384,19 @@ document.addEventListener('click', event => {
   const el = event.target.closest('button[data-action]');
   if (el && !el.disabled) act(el.dataset.action, el);
 });
-panel.addEventListener('cancel',event => {event.preventDefault();closeView();});
+panel.addEventListener('cancel',event => {
+  event.preventDefault();
+  if ($('#renameRow')?.hidden === false) return $('[data-action=rename]').click();
+  closeView();
+});
 panel.addEventListener('click',event => {
-  if (event.target !== panel) return;
+  if (event.target !== panel || modal === 'lobby') return;
   const box = panel.getBoundingClientRect();
   if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) closeView();
 });
 panel.addEventListener('change', event => {
   if (match?.host && event.target.id === 'continuous') return match.configure({continuous:event.target.checked});
   if (event.target.id === 'direct') { peer = event.target.checked; return; }
-  if (event.target.id === 'pick') {
-    panel.querySelector('.opponent').outerHTML = opponent(Number(event.target.value));
-    return;
-  }
   if (event.target.id === 'ranking') return renderRanking();
   const key = event.target.dataset.config;
   if (match?.host && key) return match.configure({[key === 'countdownTime' ? 'countdown' : key]:key === 'mode' ? event.target.value : Number(event.target.value)});
@@ -1303,12 +1418,18 @@ function keyName(key) {
 }
 let readTimer;
 function readWord() {
-  if (run.end!==null || state==='done') return;
+  if (state==='done') return;
+  if (run.end!==null) {
+    if (versus.active) update($('#feedback'),versus.describe());
+    return;
+  }
   const remainder = run.text.slice(run.correct);
   const word = remainder.match(/^\S+/)?.[0];
   const cue = word ? 'Next, ' + word + '. First key, ' + keyName(word[0]) :
     'Space, then ' + remainder.trim().split(' ')[0];
-  const message = cue + '. ' + run.correct + ' of ' + run.text.length + ' typed. ' + number(score.total) + ' points, ' + score.multiplier + ' times multiplier.';
+  const statusText = versus.active ? versus.describe() :
+    number(score.total) + ' points, ' + score.multiplier + ' times multiplier.';
+  const message = cue + '. ' + run.correct + ' of ' + run.text.length + ' typed. ' + statusText;
   const status = $('#feedback');
   status.textContent = '';
   clearTimeout(readTimer);
@@ -1345,6 +1466,18 @@ window.addEventListener('keydown',event => {
     return;
   }
   if (panel.open) {
+    if (event.key==='Enter' && !event.repeat && ['multi','invitePrompt','lobby'].includes(modal)) {
+      if (event.target.id==='roomCode' || (event.target.id==='nickname' && $('#roomCode')?.value.trim())) {
+        event.preventDefault();
+        return joinByCode();
+      }
+      if (event.target.id==='nickname') {
+        event.preventDefault();
+        const action = modal==='multi' ? 'host' : modal==='lobby' ? 'save-name' : 'join';
+        panel.querySelector('[data-action='+action+']').click();
+        return;
+      }
+    }
     if (modal==='heroes' && !profile.hero && !event.repeat && !location.hash.includes('room=') &&
         (event.key===run.text[0] || (!profile.exact && event.key.toLowerCase()===run.text[0].toLowerCase()))) {
       event.preventDefault();
@@ -1452,24 +1585,49 @@ input.addEventListener('input',e => {
   }
   commitLetter(data);
 });
+const directNotice = 'Direct connections can reveal your IP address to the host.';
+function readInvite(value) {
+  const raw = value.trim();
+  // Codes are the fragment after room=. Preserve both the transport flag
+  // and fallback room, never navigate to a URL from pasted text.
+  let fragment = raw;
+  if (raw.includes('#')) fragment = raw.slice(raw.indexOf('#') + 1);
+  else if (/^[\da-f]{32}(?:&|$)/i.test(raw)) fragment = 'room=' + raw;
+  const params = new URLSearchParams(fragment);
+  const id = params.get('room')?.toLowerCase();
+  if (!id || !/^[\da-f]{32}$/.test(id)) return;
+  const direct = params.get('direct') === '1';
+  const backup = params.get('backup')?.toLowerCase();
+  return { id, direct, backup:direct && /^[\da-f]{32}$/.test(backup) ? backup : undefined };
+}
+function joinByCode() {
+  const field = $('#roomCode');
+  const invite = readInvite(field.value);
+  if (invite) return connect(invite.id,undefined,invite.direct,invite.backup);
+  field.setAttribute('aria-invalid','true');
+  $('#joinHint').textContent = 'Paste a complete TypeQuest invite link or room code.';
+  field.select();
+}
 function checkInvite() {
-  const params = new URLSearchParams(location.hash.slice(1));
-  const id = params.get('room');
-  if (!id || match) return;
+  if (match || !new URLSearchParams(location.hash.slice(1)).has('room')) return false;
+  opening.stop();
   if (cinema.active) cinema.skip();
+  const invite = readInvite(location.hash);
   history.replaceState(null,'',location.pathname + location.search);
-  if (!/^[0-9a-f]{32}$/.test(id)) return notify('This invite is invalid.');
-  const direct = params.get('direct')==='1';
-  const backup = direct && /^[0-9a-f]{32}$/.test(params.get('backup')) ? params.get('backup') : null;
-  const description = direct ? 'WebRTC may share your IP address with the host.' +
-    (backup ? ' If it cannot connect, the party will use an encrypted relay.' : '') :
-    'Join a private party of up to four players.';
-  show('invitePrompt','Join a friend?', '<p>'+description+' Only accept invites from people you trust.</p>' + playerField() +
+  if (!invite) {
+    multiplayer();
+    joinByCode();
+    return true;
+  }
+  show('invitePrompt','Join a friend?',roomHeroes() + playerField(true) +
+    '<p class="footnote">' + (invite.direct ? directNotice + ' ' : '') + 'Only join a room if you trust the host.</p>' +
     '<div class="buttons">' + button('close','Cancel',null,'secondary') + button('join','Join room','users','primary') + '</div>');
   $('#nickname').value = profile.nickname || '';
-  $('[data-action="join"]').dataset.id = id;
-  $('[data-action="join"]').dataset.direct = direct ? '1' : '0';
-  if (backup) $('[data-action="join"]').dataset.backup = backup;
+  const join = $('[data-action="join"]');
+  join.dataset.id = invite.id;
+  join.dataset.direct = invite.direct ? '1' : '0';
+  if (invite.backup) join.dataset.backup = invite.backup;
+  return true;
 }
 window.addEventListener('hashchange',checkInvite);
 let publicRuns = [], boardStatus = '', stopBoard;
@@ -1626,11 +1784,10 @@ async function publish(btn) {
 
 applySettings();
 begin(Math.min(profile.level,quotes.length-1));
-if (!heroes.some(h=>h.id===profile.hero)) {
-  profile.hero = null;
-  heroMenu();
-} else checkInvite();
+if (!heroes.some(h=>h.id===profile.hero)) profile.hero = null;
+if (!checkInvite() && !profile.hero) heroMenu();
 $('#boot').remove();
 setInterval(() => {
+  if (match?.finishBy && versus.active) versus.tick(performance.now());
   if (state === 'countdown' || (state === 'typing' && pauseAt == null && run.end == null)) refresh();
 },100);

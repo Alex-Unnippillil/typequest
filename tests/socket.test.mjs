@@ -83,7 +83,9 @@ test('encrypted broadcast routes four players, a rejected visitor and a replacem
   await until(() => guests.every(g => g.state === 'playing'));
   for (const match of [host, ...guests]) {
     for (let i = 1; i <= match.text.length; i++) {
-      match.update({ correct: i, accuracy: 100, wpm: 100 + match.index, elapsed: i * 35 });
+      // Pass the same advertised WPM on every seat. The elapsed clock must
+      // produce the actual per-seat ranking even through relay coalescing.
+      match.update({ correct: i, accuracy: 100, wpm: 100, elapsed: i * 12000 / (100 + match.index) });
     }
   }
   await until(() => guests.every(g => g.state === 'done'));

@@ -103,7 +103,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   const ctx = canvas.getContext('2d', { alpha: true, willReadFrequently:false });
   if (!ctx) {
     const noop = () => {};
-    return { level: noop, hit: noop, reset: noop, finish: noop, refresh: noop, ward: noop, enter: noop };
+    return { level: noop, hit: noop, reset: noop, finish: noop, refresh: noop, ward: noop, enter: noop, opponent: noop };
   }
 
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -113,6 +113,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   const weather = [];
   const effects = [];
   const spirits = summonTrack();
+  let rival = null;
   const counters = bossTrack();
   const guardian = createGuardianStage(canvas,particles);
   const inset = document.getElementById('cut-in');
@@ -506,7 +507,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     if (!running()) return reset();
     // Let the final cast finish under the results sheet, then leave the
     // last frame in place until the player returns to the game.
-    const idle = !duo.active && !stageCast && !spirits.active && !counters.active && !guardian.active && !effects.length;
+    const idle = !rival?.active && !duo.active && !stageCast && !spirits.active && !counters.active && !guardian.active && !effects.length;
     if (idle && covered()) { last = 0; meter?.pause(); return; }
     pending = requestAnimationFrame(frame);
     // Keep idle poses at display cadence up to 120 Hz. During a volley,
@@ -533,7 +534,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       paintedSky=time;
     }
     atmosphere();
-    orbit();
+    if (!rival) orbit();
     // Resolve contact before drawing the body. A returning bolt and its
     // reaction must appear on the same frame, even after a missed paint.
     let major,minor;
@@ -542,11 +543,11 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       if (!shot || shot.echo) continue;
       const at=shot.start+shot.duration;
       if (time<at) continue;
-      if (e.shot && time-at<.4) guardian.hit(at,shot);
+      if (!rival && e.shot && time-at<.4) guardian.hit(at,shot);
       // Each wave stays attached to the shot when it becomes a burst.
       // Only the newest pair survives a fast volley, ordered by contact
       // instead of launch (flight times vary with the casting arc).
-      if (intricate && shot.hero && !shot.assist && time-at<wardSpan(shot)) {
+      if (!rival && intricate && shot.hero && !shot.assist && time-at<wardSpan(shot)) {
         if (shot.power>=2) {
           if (!major || at>major.start+major.duration) major=shot;
         } else if (!minor || at>minor.start+minor.duration) minor=shot;
@@ -562,7 +563,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       const strike=duo.advance(time,portrait || onBanner,cleared);
       if (strike) guardian.hit(time,{magic:theme.magic,phase:wardPhase,hero:strike.ally,special:true,full:intricate});
     }
-    if (!onBanner && !cleared) guardian.paint(ctx,time,w,h,lead,intricate);
+    if (!rival && !onBanner && !cleared) guardian.paint(ctx,time,w,h,lead,intricate);
     for (let i = effects.length - 1; i >= 0; i--) {
       const e = effects[i];
       const t = (time - e.start) / e.duration;
@@ -583,10 +584,11 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     const spirit = spirits.advance(dt,portrait || duo.active,time);
     if (spirit && spirit.hero!==player?.hero) spirits.reset();
     else if (spirit) drawSummon(ctx,spirit,w,h,heroLights.get(spirit.hero.id),pressure<.68);
-    guardian.particlesAt(ctx,time,w,h,intricate && pressure<.88);
+    if (rival) rival.paint(ctx,now,w,h);
+    else guardian.particlesAt(ctx,time,w,h,intricate && pressure<.88);
     if (counters.active) counters.paint(ctx,time,w,h,heroPlacement(w,h,player.hero.id),intricate,guardian.anchor);
     // Keep the folding limbs readable over the last explosion.
-    if (onBanner || cleared) guardian.paint(ctx,time,w,h,lead,intricate);
+    if (!rival && (onBanner || cleared)) guardian.paint(ctx,time,w,h,lead,intricate);
     // Only the bottom 9% needs feathering. Masking the whole layer in CSS
     // required an extra screen-sized compositing pass on software renderers.
     if (feather) {
@@ -602,6 +604,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
 
   function reset() {
     meter?.pause();
+    rival?.reset();
     counters.reset();
     guardian.reset(theme.magic,cleared);
     spirits.reset();
@@ -700,8 +703,8 @@ export function createBackdrop(container, motion = () => true, covered = () => f
     }
     if (!assist) theme.vista?.front?.hit(time,correct,rhythm,power>0,hero,heroLights.get(hero?.id));
     if (final) counters.reset();
-    else if (hero && theme.magic?.style) counters.hit(time,duel,theme.magic,phase,hero,counterLight);
-    if (final || miss) guardian.hit(time,{magic:theme.magic,phase,hero,streak,
+    else if (!rival && hero && theme.magic?.style) counters.hit(time,duel,theme.magic,phase,hero,counterLight);
+    if (!rival && (final || miss)) guardian.hit(time,{magic:theme.magic,phase,hero,streak,
       final,miss,fury:duel?.bossSpecial,full:fullEffects()});
     if (miss) {
       gust = duel?.bossSpecial ? -2.4 : -1.5;
@@ -712,7 +715,7 @@ export function createBackdrop(container, motion = () => true, covered = () => f
       return;
     }
     gust = min(2.1, max(0, gust) + .37 + power * .5);
-    const target=guardian.anchor;
+    const target=rival ? {x:w-rig.x-rig.height*.21,y:rig.y-rig.height*.58,size:rig.height} : guardian.anchor;
     const boundary=target.x-.09*target.size;
     const x = rig.originX, y = rig.originY;
     const endX = boundary + .085 * target.size * sin(rand() * Math.PI);
@@ -774,7 +777,13 @@ export function createBackdrop(container, motion = () => true, covered = () => f
   }
   function enter(now) {
     time = clock(now);
-    fracture(1,true);
+    if (rival) rival.entrance(now);
+    else fracture(1,true);
   }
-  return { level, hit, finish, reset, refresh, ward, enter };
+  function opponent(next) {
+    rival = next;
+    wardPhase = 0;
+    cleared = false;
+  }
+  return { level, hit, finish, reset, refresh, ward, enter, opponent };
 }

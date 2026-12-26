@@ -82,7 +82,7 @@ test('a co-op boss can fall on a remote hit and retains damage from a finished p
   assert.equal(partyBattle(match, mine).defeated, true);
 });
 
-test('versus opponents fight independent bosses for all levels and party sizes', () => {
+test('the practice boss helper only counts local input for non-cooperative passages', () => {
   for (const [level, { text }] of quotes.entries()) {
     for (let size = 1; size <= 4; size++) {
       const match = party(level, 'versus', size);

@@ -21,6 +21,9 @@
   <link rel="stylesheet" href="./atlas.css?v=orrery-1">
   <link rel="stylesheet" href="./duel.css?v=duels-2">
   <link rel="stylesheet" href="./team.css?v=allies-1">
+  <link rel="stylesheet" href="./rival.css?v=versus-1">
+  <link rel="stylesheet" href="./versus.css?v=versus-1">
+  <link rel="stylesheet" href="./lobby.css?v=versus-1">
   <!-- Share one version of each revised module across the animation and input graphs. -->
   <script type="importmap">
     {
@@ -30,7 +33,7 @@
         "./assist-action.js": "./assist-action.js?v=allies-1",
         "./assist-spell.js": "./assist-spell.js?v=allies-1",
         "./assist-stage.js": "./assist-stage.js?v=allies-1",
-        "./backdrop.js": "./backdrop.js?v=allies-1",
+        "./backdrop.js": "./backdrop.js?v=versus-1",
         "./boss-guardians.js": "./boss-guardians.js?v=velocity-1",
         "./combat.js": "./combat.js?v=allies-1",
         "./controls.js": "./controls.js?v=allies-1",
@@ -47,10 +50,11 @@
         "./living-world.js": "./living-world.js?v=velocity-1",
         "./magic-early.js": "./magic-early.js?v=duels-2",
         "./magic-late.js": "./magic-late.js?v=duels-2",
-        "./matches.js": "./matches.js?v=duels-2",
+        "./matches.js": "./matches.js?v=versus-1",
         "./player.js": "./player.js?v=velocity-1",
         "./profile.js": "./profile.js?v=allies-1",
         "./ranger.js": "./ranger.js?v=duels-2",
+        "./rival.js": "./rival.js?v=versus-1",
         "./rune-view.js": "./rune-view.js?v=duels-2",
         "./runes.js": "./runes.js?v=duels-2",
         "./scenery.js": "./scenery.js?v=velocity-1",
@@ -64,12 +68,14 @@
         "./team-view.js": "./team-view.js?v=allies-1",
         "./team.js": "./team.js?v=allies-1",
         "./techniques.js": "./techniques.js?v=facets-1",
+        "./versus-view.js": "./versus-view.js?v=versus-1",
+        "./versus.js": "./versus.js?v=versus-1",
         "./ward-light.js": "./ward-light.js?v=facets-1",
         "./weather-front.js": "./weather-front.js?v=velocity-1"
       }
     }
   </script>
-  <script type="module" src="./app.js?v=allies-1"></script>
+  <script type="module" src="./app.js?v=versus-1"></script>
 </head>
 <body>
   <div id="boot">
@@ -109,6 +115,7 @@
       <canvas id="arena" aria-hidden="true"></canvas>
       <div id="motes" aria-hidden="true"></div>
       <div id="frame-meter" hidden aria-hidden="true"><b></b><span></span><small></small></div>
+      <div id="versus-hud" hidden></div>
       <div id="boss-hud">
         <div class="boss-name"><i data-i="crown-duotone"></i><span id="boss-label"></span>
           <span id="boss-remaining"><span id="boss-points"></span> HP</span>
@@ -138,6 +145,7 @@
     <button id="stage-art" data-action="about" aria-describedby="art-goal">
       <i class="volume-art" aria-hidden="true"></i>
       <span><b id="art-name"></b><small id="art-reward"></small></span>
+      <span id="rival-power"></span>
       <span id="art-goal" class="sr"></span>
     </button>
     <div id="stage">
@@ -148,6 +156,7 @@
       </div>
       <section id="game" aria-label="Typing test">
         <div id="race" hidden></div>
+        <div id="duel-time" hidden></div>
         <div class="metrics">
           <span title="Words per minute"><i data-i="lightning-duotone"></i><strong id="wpm">0</strong> <small>WPM</small></span>
           <span><i data-i="target-duotone"></i><strong id="accuracy">100%</strong> <small>Accuracy</small></span>

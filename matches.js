@@ -1,9 +1,12 @@
 import { openRoom } from './rooms.js';
 import { quotes } from './quotes.js';
 import { splitPassage } from './engine.js';
+import { standings } from './versus.js';
+import { heroFor } from './heroes.js';
 
-const version = 3;
+const version = 4;
 const intermission = 3400;
+const validHero = id => heroFor(id).id === id;
 const guestId = id => typeof id === 'string' && /^[0-9a-f]{32}$/.test(id);
 const integer = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
 const validLevel = n => integer(n, 0, quotes.length - 1);
@@ -15,17 +18,18 @@ function cleanName(value) {
   return Array.from(value.slice(0, 120).normalize('NFC')
     .replace(/[^\p{L}\p{M}\p{N} _.'-]/gu, '').trim().replace(/ +/g, ' ')).slice(0, 20).join('');
 }
-function player(id, name) {
-  return { id, name, score: null, left: false };
+function player(id, name, hero, wins = 0) {
+  return { id, name, hero, wins, score: null, left: false };
 }
 function readRoster(data, self, limit) {
   if (!Array.isArray(data) || !integer(data.length, 1, limit)) return;
   const ids = new Set();
   const roster = [];
   for (const [i, p] of data.entries()) {
-    if (!p || (i === 0 ? p.id !== 'host' : !guestId(p.id)) || ids.has(p.id) || !cleanName(p.name)) return;
+    if (!p || (i === 0 ? p.id !== 'host' : !guestId(p.id)) || ids.has(p.id) ||
+        !cleanName(p.name) || !validHero(p.hero) || !integer(p.wins ?? 0,0,Number.MAX_SAFE_INTEGER)) return;
     ids.add(p.id);
-    roster.push(player(p.id, cleanName(p.name)));
+    roster.push(player(p.id, cleanName(p.name), p.hero, p.wins));
   }
   if (ids.has(self)) return roster;
 }
@@ -33,31 +37,44 @@ function readRoster(data, self, limit) {
 // Metrics only. Never forward the user's key events or any extra message fields.
 function readScore(data, limit, previous) {
   if (!data || previous?.correct === limit) return;
-  const { correct, wpm, accuracy, elapsed, longest = 0, streak = 0, errors = 0 } = data;
+  const { correct, elapsed, longest = 0, streak = 0, errors = 0, erased = 0 } = data;
   // Only an increased deletion count can move a live seat backwards.
   // The counter is cumulative since intermediate updates can be coalesced.
-  const erased = data.erased ?? 0;
   const prior = previous?.erased ?? 0;
-  if (!integer(erased,prior,1_000_000)) return;
-  const floor = Math.max(0,(previous?.correct ?? 0) - (erased-prior));
-  if (!integer(correct, floor, limit) || !integer(wpm, 0, 10000) ||
-      !integer(accuracy, 0, 100) || !Number.isFinite(elapsed) || elapsed < (previous?.elapsed ?? 0) ||
-      elapsed > 86_400_000 || !integer(errors, 0, 1_000_000) ||
-      !integer(longest, 0, correct) || !integer(streak, 0, longest)) return;
-  const clean = { correct, wpm, accuracy, elapsed, longest, streak, errors };
+  if (!integer(erased,prior,1_000_000) || !integer(errors,previous?.errors ?? 0,1_000_000)) return;
+  const deleted = erased - prior;
+  const floor = Math.max(0,(previous?.correct ?? 0) - deleted);
+  if (!integer(correct, floor, limit) || !integer(data.wpm, 0, 10000) ||
+      !integer(data.accuracy, 0, 100) || !Number.isFinite(elapsed) || elapsed < (previous?.elapsed ?? 0) ||
+      (correct === limit && elapsed <= 0) || elapsed > 86_400_000 ||
+      !integer(longest, Math.max(0,(previous?.longest ?? 0) - deleted), correct) ||
+      !integer(streak, 0, longest)) return;
+  if (previous && !deleted && previous.correct === correct && previous.errors === errors) return;
+  // Cumulative animation cues survive progress coalescing and Backspace.
+  // They never affect another seat's health or ranking.
+  const { specials = previous?.specials ?? 0, overdrives = previous?.overdrives ?? 0,
+    charged = previous?.charged ?? false } = data;
+  if (!integer(specials, previous?.specials ?? 0, correct + erased) ||
+      !integer(overdrives, previous?.overdrives ?? 0, correct + erased) || typeof charged !== 'boolean') return;
+  // Use Run.metrics rounding on every peer. Advertised WPM and accuracy are
+  // redundant display fields, never the basis for a duel result.
+  const wpm = elapsed >= 500 ? Math.round(correct * 12000 / elapsed) : 0;
+  const accuracy = errors ? Math.floor(100 * correct / (correct + errors)) : 100;
+  const clean = { correct, wpm, accuracy, elapsed, longest, streak, errors, specials, overdrives, charged };
+  if (integer(data.charge,0,12)) clean.charge = data.charge;
   if (erased) clean.erased = erased;
-  // Optional on v3 peers. Only compare points at the finish, never use
-  // them for damage or to determine the winner of a typing race.
+  // Optional campaign-style bonus points never decide a duel.
   if (correct === limit && integer(data.points,0,limit*600+1500)) clean.points=data.points;
   return clean;
 }
 
 export class Match {
-  constructor({ id, name, mode = 'versus', level = 0, maxPlayers = 4, countdown = 3, continuous = false, peer = false, backup, ui }) {
+  constructor({ id, name, hero, mode = 'versus', level = 0, maxPlayers = 4, countdown = 3, continuous = false, peer = false, backup, ui }) {
     this.host = !id;
     this.peer = peer;
     this.ui = ui;
     this.name = cleanName(name) || (this.host ? 'Host' : 'Guest');
+    this.hero = heroFor(hero).id;
     this.mode = mode;
     this.level = level;
     this.maxPlayers = maxPlayers;
@@ -67,7 +84,9 @@ export class Match {
     this.round = this.host ? 1 : 0;
     this.state = 'joining';
     this.pending = new Map();
-    this.players = this.host ? [player('host', this.name)] : [];
+    this.started = null;
+    this.finishBy = null;
+    this.players = this.host ? [player('host', this.name, this.hero)] : [];
     this.room = openRoom({
       id, peer, backup,
       onMessage: (message, from) => this.receive(message, from),
@@ -102,6 +121,11 @@ export class Match {
   clearRound(advancing = false) {
     clearTimeout(this.deadline);
     clearTimeout(this.flush);
+    clearTimeout(this.retry);
+    this.started = null;
+    this.finishBy = null;
+    this.unconfirmed = null;
+    this.snapshot = null;
     this.advancing = advancing;
     this.mine = null;
     this.lastSent = -Infinity;
@@ -128,7 +152,7 @@ export class Match {
       this.state = 'lobby';
       this.ui.lobby();
     } else if (status === 'connected') {
-      if (!this.send('join', { version, name: this.name })) return;
+      if (!this.send('join', { version, name: this.name, hero: this.hero })) return;
       this.deadline = setTimeout(() => this.fail('The host did not respond.'), 15_000);
     } else this.fail(reason);
   }
@@ -156,29 +180,35 @@ export class Match {
     if (message.version !== version) return this.room.drop(id, 'Game versions differ. Refresh both pages.');
     if (this.state !== 'lobby') return this.room.drop(id, 'A round is in progress. Try again when the host opens the lobby.');
     if (this.players.length >= this.maxPlayers) return this.room.drop(id, 'This room is full.');
-    this.players.push(player(id, this.uniqueName(message.name, id)));
+    if (!validHero(message.hero)) return this.room.drop(id, 'Unknown hero. Refresh the game and try again.');
+    this.players.push(player(id, this.uniqueName(message.name, id), message.hero));
     this.publish();
   }
-  publish(reason = '') {
+  lineup() {
     const { mode, level, maxPlayers, countdown, continuous, advancing } = this;
-    if (!this.send('lobby', {
-      version, level, mode, maxPlayers, countdown, continuous, advancing, reason,
-      players: this.players.map(({ id, name }) => ({ id, name })),
-    })) return false;
+    return {
+      version, level, mode, maxPlayers, countdown, continuous, advancing,
+      players: this.players.map(({ id, name, hero, wins }) => ({ id, name, hero, wins })),
+    };
+  }
+  publish(reason = '') {
+    if (!this.send('lobby', { ...this.lineup(), reason })) return false;
     this.ui.lobby(reason);
     return true;
   }
   configure(changes) {
-    if (this.state !== 'lobby') return false;
+    if (this.state !== 'lobby' || (changes.hero !== undefined && !validHero(changes.hero))) return false;
     if (!this.host) {
-      if (!cleanName(changes.name)) return false;
-      return this.send('rename', { name: cleanName(changes.name) });
+      const name = cleanName(changes.name);
+      if (!name && !changes.hero) return false;
+      return this.send('rename', { name, hero: changes.hero });
     }
     const { mode = this.mode, level = this.level, countdown = this.countdown,
       maxPlayers = this.maxPlayers, continuous = this.continuous } = changes;
     const next = { mode, level, countdown, maxPlayers, continuous };
     if (!validSettings(next) || maxPlayers < this.players.length) return false;
     Object.assign(this, next);
+    if (changes.hero) this.hero = this.players[0].hero = changes.hero;
     if (cleanName(changes.name)) this.name = this.players[0].name = this.uniqueName(changes.name, 'host');
     return this.publish();
   }
@@ -191,6 +221,7 @@ export class Match {
   depart(id) {
     clearTimeout(this.pending.get(id));
     this.pending.delete(id);
+    this.unconfirmed?.delete(id);
     const index = this.players.findIndex(p => p.id === id);
     if (index < 1 || this.players[index].left) return;
     const p = this.players[index];
@@ -200,8 +231,8 @@ export class Match {
       this.players.splice(index, 1);
       return this.publish(reason);
     }
-    if (this.advancing || this.state === 'sync' || (this.state === 'playing' && this.mode === 'coop' &&
-        p.score?.correct !== this.lengthFor(index))) {
+    if (this.advancing || this.state === 'sync' || (this.state === 'playing' &&
+        (performance.now() < this.started || (this.mode === 'coop' && p.score?.correct !== this.lengthFor(index))))) {
       return this.reset(this.level, reason + ' Start again with the remaining players.');
     }
     this.send('left', { id });
@@ -215,11 +246,14 @@ export class Match {
   // old score update arriving after a host reset or a co-op interruption.
   reset(level = this.level, reason = '', advancing = false) {
     if (!this.host || ['closed','joining'].includes(this.state) || !validLevel(level)) return false;
+    // An immediate rematch can beat the first retry. Replay any outstanding
+    // result before the lobby message changes the round number.
+    if (this.unconfirmed?.size && !this.replayResults()) return false;
     this.clearRound(advancing);
     this.level = level;
     this.round++;
     this.state = 'lobby';
-    this.players = this.players.filter(p => !p.left).map(p => player(p.id, p.name));
+    this.players = this.players.filter(p => !p.left).map(p => player(p.id, p.name, p.hero, p.wins));
     return this.publish(reason);
   }
   start() {
@@ -234,7 +268,9 @@ export class Match {
     this.transit = new Map();
     this.ui.lobby();
     this.pingAt = performance.now();
-    if (!this.send('sync')) return false;
+    // Reassert the final seats, heroes and passage before measuring delays.
+    // No client should start with a stale lobby or type the wrong co-op slice.
+    if (!this.send('sync', this.lineup())) return false;
     this.deadline = setTimeout(() => this.reset(this.level, 'A player did not respond. Check the roster and try again.'), 10_000);
     return true;
   }
@@ -258,6 +294,10 @@ export class Match {
   // always sending the final character and the first progress update promptly.
   update(metrics) {
     if (this.state !== 'playing' || this.mine || performance.now() < this.started) return;
+    if (this.finishBy && performance.now() >= this.finishBy) {
+      if (this.host) this.settle(true);
+      return;
+    }
     const me = this.players[this.index];
     const length = this.text.length;
     const score = readScore(metrics, length, me.score);
@@ -268,27 +308,120 @@ export class Match {
     clearTimeout(this.flush);
     const push = () => {
       this.lastSent = performance.now();
-      this.send('score', { id: me.id, score });
-      if (this.host) this.settle();
+      if (!this.send('score', { id: me.id, score })) return;
+      if (this.host) {
+        // The host may close the duel synchronously on its own last key.
+        // Paint the new guard and progress before handing over to results.
+        if (this.mine && this.mode === 'versus' && this.players.length > 1) this.ui.progress();
+        this.settle();
+      } else if (this.mine) this.resendFinal(me.id, score);
     };
     if (this.mine || wait <= 0) push();
     else this.flush = setTimeout(push, wait);
   }
+  // Ordered transports already retry. A final score is also confirmed at the
+  // match layer by the host's echo or the authoritative end-of-round snapshot.
+  resendFinal(id, score, delay = 1000) {
+    this.retry = setTimeout(() => {
+      if (this.state === 'playing' && this.mine === score && this.send('score', { id, score })) {
+        this.resendFinal(id, score, Math.min(delay * 2, 8000));
+      }
+    }, delay);
+  }
   score(id, metrics) {
+    if (this.state !== 'playing' || (this.host && performance.now() < this.started)) return;
     const index = this.players.findIndex(p => p.id === id);
-    if (index < 0 || index === this.index || this.players[index].left) return;
-    const score = readScore(metrics, this.lengthFor(index), this.players[index].score);
+    if (index < 0 || this.players[index].left) return;
+    const length = this.lengthFor(index);
+    if (index === this.index) {
+      if (!this.host && this.mine && metrics?.correct === length) clearTimeout(this.retry);
+      return;
+    }
+    if (this.host && this.finishBy && performance.now() >= this.finishBy) return this.settle(true);
+    const previous = this.players[index].score;
+    if (this.host && previous?.correct === length && metrics?.correct === length) {
+      // An echo was lost. Confirm only the already locked result.
+      return this.send('score', { id, score: previous }, id);
+    }
+    const score = readScore(metrics, length, previous);
     if (!score) return;
     this.players[index].score = score;
     if (this.host && !this.send('score', { id, score })) return;
     this.ui.progress();
     if (this.host) this.settle();
   }
-  settle() {
-    if (this.state !== 'playing' || !this.mine || !this.players.every((p, i) =>
-      (this.mode === 'versus' && p.left) || p.score?.correct === this.lengthFor(i))) return;
+  settle(expired = false) {
+    if (!this.host || this.state !== 'playing') return;
+    const complete = (p, i) => p.score?.correct === this.lengthFor(i);
+    if (!expired && !this.players.every((p, i) => (this.mode === 'versus' && p.left) || complete(p, i))) {
+      if (this.mode !== 'versus' || this.finishBy || this.players.length === 1) return;
+      const first = this.players.find(complete);
+      if (!first) return;
+      // Give everyone else one more run's worth of time. Only the host can
+      // close the round. Send an offset, since performance.now origins differ.
+      const grace = Math.max(30, Math.min(90, Math.ceil(first.score.elapsed / 1000))) * 1000;
+      this.finishBy = performance.now() + grace;
+      if (!this.send('grace', { until: this.finishBy - this.started })) return;
+      this.deadline = setTimeout(() => this.settle(true), grace);
+      return this.ui.progress();
+    }
+    const results = this.players.map(({ id, score, left }) => ({ id, score, left }));
+    const snapshot = { results, expired };
+    if (!this.send('done', snapshot)) return;
+    this.completeRound(snapshot);
+  }
+  replayResults() {
+    for (const id of this.unconfirmed) {
+      if (!this.send('done', this.snapshot, id)) return false;
+    }
+    return true;
+  }
+  confirmResults(delay = 1000) {
+    if (!this.unconfirmed?.size) return;
+    this.retry = setTimeout(() => {
+      if (this.state === 'done' && this.replayResults()) this.confirmResults(Math.min(delay * 2, 8000));
+    }, delay);
+  }
+  acceptResults({ results, expired }) {
+    if (!Array.isArray(results) || results.length !== this.players.length || typeof expired !== 'boolean' ||
+        (expired && (this.mode !== 'versus' || this.players.length < 2))) return;
+    // Validate all seats before mutating any of them. A missed progress packet
+    // is harmless and an unconfirmed last-second local edit cannot split ranks.
+    const seats = [];
+    let finished = 0;
+    for (const [i, row] of results.entries()) {
+      if (!row || row.id !== this.players[i].id || typeof row.left !== 'boolean' ||
+          (row.left && (i === this.index || i === 0))) return;
+      const length = this.lengthFor(i);
+      const score = row.score === null ? null : readScore(row.score, length);
+      if (score === undefined) return;
+      if (score?.correct === length) finished++;
+      else if (this.mode === 'coop' || (!expired && !row.left)) return;
+      seats.push({ ...this.players[i], score, left: row.left });
+    }
+    if (!finished || !this.send('received')) return;
+    this.players = seats;
+    this.mine = seats[this.index].score?.correct === this.text.length ? seats[this.index].score : null;
+    this.ui.progress();
+    this.completeRound();
+  }
+  completeRound(snapshot) {
+    clearTimeout(this.deadline);
+    clearTimeout(this.retry);
+    clearTimeout(this.flush);
+    this.finishBy = null;
     this.state = 'done';
-    if (this.host && !this.send('done')) return;
+    // The same accepted seats decide both the receipt and the room series.
+    // A replay of 'done' only sends an acknowledgement, never another win.
+    if (this.mode==='versus' && this.players.length>1) {
+      const {victor}=standings(this.players,this.text.length);
+      if (victor) victor.player.wins++;
+    }
+    if (snapshot) {
+      this.snapshot = snapshot;
+      this.unconfirmed = new Set(snapshot.results.filter(p => !p.left && p.id !== 'host').map(p => p.id));
+      this.confirmResults();
+    }
     this.advancing = this.continuous && validLevel(this.level + 1);
     // Only the host advances. A fresh lobby generation fences out old scores
     // while both sides keep the results visible until the new clock is set.
@@ -308,16 +441,20 @@ export class Match {
       if (m.action === 'join') return this.admit(from, m);
       const p = this.players.find(member => member.id === from && !member.left);
       if (!p || from === 'host' || m.round !== this.round) return;
-      if (m.action === 'rename' && this.state === 'lobby' && cleanName(m.name)) {
-        p.name = this.uniqueName(m.name, from);
+      if (m.action === 'rename' && this.state === 'lobby') {
+        if (m.hero !== undefined && !validHero(m.hero)) return;
+        if (!cleanName(m.name) && !m.hero) return;
+        if (cleanName(m.name)) p.name = this.uniqueName(m.name, from);
+        if (m.hero) p.hero = m.hero;
         this.publish();
       }
       if (m.action === 'pong' && this.state === 'sync') this.pong(from);
       if (m.action === 'score' && this.state === 'playing') this.score(from, m.score);
+      if (m.action === 'received' && this.state === 'done') this.unconfirmed?.delete(from);
       return;
     }
     if (from !== 'host' || !Number.isSafeInteger(m.round) || m.round < this.round) return;
-    if (m.action === 'lobby') {
+    if (m.action === 'lobby' || m.action === 'sync') {
       if (m.round === this.round && this.state !== 'lobby') return;
       if (m.version !== version || !validSettings(m) || typeof m.advancing !== 'boolean') {
         return this.fail('Incompatible room settings. Try a new invite.');
@@ -328,22 +465,23 @@ export class Match {
       if (this.advancing) this.waitForStart();
       this.players = roster;
       this.name = roster[this.index].name;
+      this.hero = roster[this.index].hero;
       this.mode = m.mode;
       this.maxPlayers = m.maxPlayers;
       this.countdown = m.countdown;
       this.continuous = m.continuous;
       this.level = m.level;
       this.round = m.round;
+      if (m.action === 'sync') {
+        this.state = 'sync';
+        if (!this.send('pong')) return;
+        this.waitForStart();
+        return this.ui.lobby();
+      }
       this.state = 'lobby';
       return this.ui.lobby(typeof m.reason === 'string' ? m.reason.slice(0, 140) : '');
     }
     if (m.round !== this.round) return;
-    if (m.action === 'sync' && this.state === 'lobby') {
-      this.state = 'sync';
-      if (!this.send('pong')) return;
-      this.waitForStart();
-      return this.ui.lobby();
-    }
     if (m.action === 'start' && this.state === 'sync') {
       const delay = m.delays?.[this.index];
       if (Number.isFinite(delay) && delay >= 0 && delay <= this.countdown * 1000) this.begin(delay);
@@ -354,8 +492,14 @@ export class Match {
       if (p) p.left = true;
       if (this.state === 'playing') this.ui.progress();
     }
+    if (m.action === 'done' && this.state === 'done') return this.send('received');
     if (this.state !== 'playing') return;
+    if (m.action === 'grace' && this.mode === 'versus' && !this.finishBy &&
+        Number.isFinite(m.until) && m.until >= 30_000 && m.until <= 86_490_000) {
+      this.finishBy = this.started + m.until;
+      this.ui.progress();
+    }
     if (m.action === 'score') this.score(m.id, m.score);
-    if (m.action === 'done') this.settle();
+    if (m.action === 'done') this.acceptResults(m);
   }
 }

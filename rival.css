@@ -1,0 +1,12 @@
+/* Same crop and pivot as the local hero. Mirror the complete layers so
+   the weapon, entrance, pedestal and foot seal stay together. */
+#rival-ground, #rival-actor {
+  position:absolute;
+  top:0;
+  right:0;
+  width:44%;
+  height:100%;
+  transform:scaleX(-1);
+  pointer-events:none;
+}
+#rival-actor:not([hidden]) ~ #arena {visibility:hidden}

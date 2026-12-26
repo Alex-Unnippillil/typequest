@@ -27,7 +27,7 @@ async function open(t, options = {}) {
     lobby(){}, progress(){},
     error(message){ problems.push(message); },
     start(i, clock){ starts.push({i, clock}); },
-    finish(me, roster){ finishes.push([me.correct, roster.map(p => p.score?.correct)]); },
+    finish(me, roster){ finishes.push([me?.correct ?? null, roster.map(p => p.score?.correct)]); },
   };
   const host = new Match({ countdown: 0, ...options, ui });
   t.after(() => {
@@ -39,8 +39,8 @@ async function open(t, options = {}) {
   });
   await until(() => host.state === 'lobby');
   const id = new URLSearchParams(new URL(host.invite).hash.slice(1)).get('room');
-  async function join(name) {
-    const guest = new Match({ id, ui, name });
+  async function join(name, hero) {
+    const guest = new Match({ id, ui, name, hero });
     peers.push(guest);
     await until(() => ['lobby','closed'].includes(guest.state));
     return guest;
@@ -327,6 +327,213 @@ test('aggregate points are optional, bounded and shared only on completion', asy
   }
 });
 
+test('hero selection follows the seat through renames and rematches, never accepting arbitrary IDs', async t => {
+  const {host, join} = await open(t,{hero:'arcanist'});
+  const a = await join('Rae','ranger'), b = await join('Cam','unknown');
+  const party = [host,a,b];
+  await until(() => party.every(m => m.players.length === 3));
+  const lineup = m => m.players.map(p => p.hero);
+  for (const m of party) assert.deepEqual(lineup(m), ['arcanist','ranger','vanguard']);
+  assert.equal(host.configure({hero:'unknown'}),false);
+  assert.equal(a.configure({hero:null}),false);
+  a.send('rename',{hero:'<script>',name:'Rejected'});
+  assert.ok(host.configure({hero:'ranger'}));
+  assert.ok(a.configure({hero:'vanguard'}));
+  assert.ok(b.configure({name:'Ellie',hero:'arcanist'}));
+  await until(() => party.every(m => lineup(m).join() === 'ranger,vanguard,arcanist'));
+  for (const m of party) {
+    assert.equal(m.players[1].name,'Rae');
+    assert.equal(m.players[2].name,'Ellie');
+    assert.equal(m.hero,m.players[m.index].hero);
+  }
+  a.configure({name:'Rowan'});
+  await until(() => party.every(m => m.players[1].name === 'Rowan'));
+  host.start();
+  await allIn(party,'playing');
+  assert.equal(a.configure({hero:'arcanist'}),false);
+  for (const m of party) m.update(score(m.text.length));
+  await allIn(party,'done');
+  assert.ok(host.start());
+  await allIn(party,'playing');
+  for (const m of party) assert.deepEqual(lineup(m), ['ranger','vanguard','arcanist']);
+});
+
+test('a mismatched protocol is rejected on admission without reserving a seat', async t => {
+  const {host,join,problems} = await open(t);
+  const send = Match.prototype.send;
+  const old = t.mock.method(Match.prototype,'send',function(action,fields,to) {
+    return send.call(this,action,action === 'join' ? {...fields,version:3} : fields,to);
+  });
+  const outdated = await join('Older page');
+  assert.equal(outdated.state,'closed');
+  assert.match(problems.pop(),/versions differ/);
+  assert.equal(host.pending.size,0);
+  assert.equal(host.players.length,1);
+  old.mock.restore();
+  assert.equal((await join('Refreshed')).state,'lobby');
+});
+
+test('derived duel metrics and cumulative combat cues cannot regress or be replaced by advertised values', async t => {
+  const {host,join} = await open(t);
+  const a = await join(), b = await join();
+  host.start();
+  await allIn([host,a,b],'playing');
+  const id = a.room.self;
+  host.score(id,score(a.text.length,0));
+  assert.equal(host.players[1].score,null);
+  const first = {...score(18,3000),errors:2,specials:2,overdrives:1,charged:true,erased:2,streak:3,
+    wpm:9999,accuracy:100,rawKeys:'private'};
+  a.update(first);
+  await until(() => b.players[1].score);
+  const expected = {correct:18,elapsed:3000,wpm:72,accuracy:90,errors:2,longest:18,streak:3,
+    specials:2,overdrives:1,charged:true,erased:2};
+  for (const m of [host,a,b]) assert.deepEqual(m.players[1].score,expected);
+  for (const change of [
+    {errors:1}, {errors:-1}, {erased:1}, {elapsed:2000}, {longest:10}, {specials:1},
+    {overdrives:0}, {specials:100}, {overdrives:Infinity}, {charged:'yes'}, {correct:18,elapsed:3200,streak:18},
+  ]) {
+    host.score(id,{...first,correct:19,...change});
+    assert.deepEqual(host.players[1].score,expected);
+  }
+  a.update({...score(17,3100),errors:2,erased:3,charged:false});
+  await until(() => b.players[1].score.correct === 17);
+  assert.equal(b.players[1].score.charged,false);
+  a.update({...score(a.text.length,12_000),errors:2,erased:3});
+  host.update(score(host.text.length));
+  b.update(score(b.text.length));
+  await allIn([host,a,b],'done');
+  for (const m of [host,a,b]) {
+    assert.equal(m.players[1].score.specials,2);
+    assert.equal(m.players[1].score.overdrives,1);
+    assert.equal(m.players[1].score.charged,false);
+    assert.deepEqual(m.players,host.players);
+  }
+});
+
+test('first versus finisher starts one shared grace clock, even with an unfinished host and an idle guest', async t => {
+  t.mock.timers.enable({apis:['setTimeout']});
+  const {host,join,finishes} = await open(t);
+  const a = await join(), b = await join();
+  const party = [host,a,b];
+  host.start();
+  await allIn(party,'playing');
+  host.update(score(4));
+  assert.ok(party.every(m => m.finishBy === null));
+  a.update(score(a.text.length));
+  await until(() => party.every(m => m.finishBy !== null));
+  for (const m of party) {
+    assert.ok(Math.abs((m.finishBy-m.started)-(host.finishBy-host.started)) < 1);
+  }
+  t.mock.timers.tick(29_999);
+  assert.equal(host.state,'playing');
+  t.mock.timers.tick(1);
+  await allIn(party,'done');
+  assert.equal(finishes.filter(([correct]) => correct === null).length,2);
+  assert.equal(finishes.length,3);
+  assert.equal(host.mine,null);
+  assert.equal(b.mine,null);
+  assert.equal(a.mine.correct,a.text.length);
+  for (const m of party) {
+    assert.equal(m.finishBy,null);
+    assert.equal(m.players[0].score.correct,4);
+    assert.equal(m.players[2].score,null);
+    assert.deepEqual(m.players,host.players);
+  }
+  const old = host.snapshot;
+  assert.ok(host.start());
+  await allIn(party,'playing');
+  for (const m of [a,b]) m.receive({action:'done',round:1,...old},'host');
+  assert.ok(party.every(m => m.round === 2 && !m.finishBy && m.players.every(p => !p.score)));
+  host.update(score(host.text.length,150_000));
+  await until(() => party.every(m => m.finishBy !== null));
+  // Keep LAN streams active across the 45s idle watchdog. Additional
+  // finishes must not reset the first finisher's deadline.
+  t.mock.timers.tick(30_000);
+  a.update(score(a.text.length,180_000));
+  await until(() => b.players[1].score);
+  t.mock.timers.tick(30_000);
+  b.update(score(6));
+  await until(() => a.players[2].score);
+  t.mock.timers.tick(29_999);
+  assert.equal(host.state,'playing');
+  t.mock.timers.tick(1);
+  await allIn(party,'done');
+  assert.equal(finishes.length,6);
+});
+
+test('final score and result retries recover dropped frames and finish exactly once', async t => {
+  const {host,join,finishes} = await open(t);
+  const guest = await join();
+  host.start();
+  await allIn([host,guest],'playing');
+  const hostSend = host.room.send, guestSend = guest.room.send;
+  let droppedScore = false, droppedResult = false;
+  t.mock.method(guest.room,'send',(packet,to) => {
+    if (!droppedScore && packet.action === 'score') {
+      droppedScore = true;
+      return true;
+    }
+    return guestSend(packet,to);
+  });
+  t.mock.method(host.room,'send',(packet,to) => {
+    if (packet.action === 'score') return true; // All relayed progress lost.
+    if (!droppedResult && packet.action === 'done') {
+      droppedResult = true;
+      return true;
+    }
+    return hostSend(packet,to);
+  });
+  guest.update(score(guest.text.length));
+  assert.ok(droppedScore);
+  host.update(score(host.text.length,8800));
+  await until(() => host.state === 'done');
+  assert.ok(droppedResult);
+  assert.equal(guest.players[0].score,null);
+  await allIn([host,guest],'done');
+  assert.deepEqual(guest.players,host.players);
+  guest.receive({action:'done',round:1,...host.snapshot},'host');
+  await until(() => host.unconfirmed.size === 0);
+  assert.equal(finishes.length,2);
+  host.start();
+  await allIn([host,guest],'playing');
+  assert.ok([host,guest].every(m => m.state === 'playing' && m.round === 2 && !m.finishBy));
+  assert.equal(finishes.length,2);
+});
+
+test('departures during countdown cancel the start and reject premature finishes', async t => {
+  const {host,join} = await open(t,{countdown:5});
+  const a = await join(), b = await join();
+  host.start();
+  await allIn([host,a,b],'playing');
+  host.score(a.room.self,score(a.text.length));
+  assert.equal(host.players[1].score,null);
+  b.close();
+  await allIn([host,a],'lobby');
+  assert.deepEqual(a.players,host.players);
+  assert.equal(host.started,null);
+  assert.equal(a.started,null);
+  assert.equal(host.round,2);
+  assert.ok(host.configure({countdown:0}));
+  host.start();
+  await allIn([host,a],'playing');
+  assert.equal(host.started <= performance.now(),true);
+  assert.equal(a.players.length,2);
+});
+
+test('clock sync repairs a dropped lobby configuration before the passage opens', async t => {
+  const {host,join} = await open(t);
+  const guest = await join('Guest','ranger');
+  const send = host.room.send;
+  t.mock.method(host.room,'send',(packet,to) => packet.action === 'lobby' || send(packet,to));
+  host.configure({hero:'arcanist',mode:'coop',level:5});
+  assert.equal(guest.mode,'versus');
+  host.start();
+  await allIn([host,guest],'playing');
+  assert.equal(guest.mode,'coop');
+  assert.equal(guest.players[0].hero,'arcanist');
+  assert.equal(host.text+' '+guest.text,quotes[5].text);
+});
+
 for (const mode of ['coop','versus']) {
   test(mode+' relays deletions, rejects stale updates and locks completed seats',async t=>{
     const {host,join}=await open(t,{mode});
@@ -354,3 +561,38 @@ for (const mode of ['coop','versus']) {
     await allIn(party,'done');
   });
 }
+
+test('room wins persist over rematches and renames, and exclude draws, departures and practice', async t => {
+  const {host,join}=await open(t);
+  const guest=await join('Rival','arcanist');
+  const length=host.text.length;
+  const wins=m=>m.players.map(p=>p.wins);
+  const play=async errors=>{
+    assert.ok(host.start());
+    await allIn([host,guest],'playing');
+    host.update({...score(length,10000),errors,charge:7});
+    guest.update(score(length,10000));
+    await allIn([host,guest],'done');
+    assert.deepEqual(wins(host),wins(guest));
+    assert.equal(guest.players[0].score.charge,7);
+  };
+  await play(2);
+  assert.deepEqual(wins(host),[0,1]);
+  guest.receive({action:'done',round:1,...host.snapshot},'host');
+  assert.deepEqual(wins(guest),[0,1]);
+  assert.ok(host.reset());
+  await allIn([host,guest],'lobby');
+  guest.configure({name:'Nova',hero:'ranger'});
+  await until(()=>host.players[1].name==='Nova');
+  await play(0);
+  assert.deepEqual(wins(host),[0,1]);
+  assert.ok(host.start());
+  await allIn([host,guest],'playing');
+  guest.close();
+  await until(()=>host.players[1].left);
+  host.update(score(length));
+  assert.equal(host.players[0].wins,0);
+  assert.ok(host.start());
+  host.update(score(length));
+  assert.deepEqual(wins(host),[0]);
+});
