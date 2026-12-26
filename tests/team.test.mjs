@@ -77,7 +77,7 @@ test('simultaneous awards survive undo and replay exactly once, and only complet
   assert.equal(hit.link.attack,a.attack);
   assert.equal(before.links.length,0);
   assert.equal(run.backspace(),'undo');
-  Object.assign(score,before);
+  score.rewind(before,run,a.lead);
   assert.equal(score.partner.start,7);
   assert.equal(key('a',rewards).gain,hit.gain);
   assert.equal(score.total,before.total+hit.gain);
@@ -88,6 +88,40 @@ test('simultaneous awards survive undo and replay exactly once, and only complet
   record(profile,run.metrics(),0,64,'versus',false,null,0,score);
   record(profile,run.metrics(),0,64,'coop',false,null,0,score);
   assert.deepEqual(profile.teams,{eclipse:1});
+});
+
+test('undo restores only a still-valid call and cannot revive one cancelled by switching away and back',()=>{
+  for (const lead of heroes) for (const choice of partners(lead)) {
+    const {run,score,type,call,key}=session();
+    const history=[];
+    const advance=()=>{history.push({...score});key();};
+    const undo=()=>{
+      assert.equal(run.backspace(),'undo');
+      score.rewind(history.pop(),run,lead);
+    };
+    type(5);
+    assert.ok(call(choice));
+    advance();
+    advance();
+    undo();
+    assert.equal(run.correct-score.partner.start,1);
+    score.equip(lead);
+    assert.ok(score.partner);
+    score.equip(choice.ally);
+    score.equip(lead);
+    undo();
+    assert.equal(score.partner,null);
+    assert.ok(call(choice));
+    advance();
+    advance();
+    key('#');
+    assert.equal(run.backspace(),'clear');
+    undo();
+    assert.equal(score.partner,null);
+    assert.equal(score.multiplier,1);
+    assert.equal(run.errors,1);
+    assert.equal(score.links.length,0);
+  }
 });
 
 test('both queued casts keep their contact beats around cut-ins, skips and resets',()=>{

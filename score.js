@@ -1,4 +1,4 @@
-import { resolvePartner, teamBonus } from './team.js';
+import { chargeKeys, resolvePartner, teamBonus } from './team.js';
 
 // Score the hit that reached a tier at its new rate. The same thresholds
 // drive the streak diamonds, the particle pool and the points display.
@@ -37,6 +37,27 @@ export class BattleScore {
   art = 0;
   links = [];
   partner = null;
+
+  // A pending call is shared by its three shallow checkpoints. Switching
+  // away cancels that specific call, even after switching straight back.
+  // This private history is deliberately outside the rewindable ledger.
+  #cancelled = new WeakSet();
+
+  equip(hero) {
+    if (this.partner && this.partner.lead!==hero) {
+      this.#cancelled.add(this.partner);
+      this.partner=null;
+    }
+  }
+
+  rewind(snapshot,run,hero) {
+    Object.assign(this,snapshot);
+    this.multiplier=tiers[streakTier(run.streak)][1];
+    this.equip(hero);
+    const pending=this.partner;
+    if (pending && (this.#cancelled.has(pending) ||
+        run.streak<chargeKeys+run.correct-pending.start)) this.partner=null;
+  }
 
   apply(run,{result,special,overdrive,stageArt}) {
     if (!result) return;
