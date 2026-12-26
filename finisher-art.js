@@ -475,3 +475,7 @@ export function drawFinisher(c,heroId,t,w,h,rich=true) {
   if (t>=hit) impact(c,heroId,t,w,h,r,rich);
   c.restore();
 }
+
+// The solo techniques reuse these weapon drawings on an independent
+// battle clock. drawFinisher and its verdict timeline remain private to VS.
+export {sunblade,orrery,bow,arrow,star,ring,bloom,ribbon};

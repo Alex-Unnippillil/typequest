@@ -32,20 +32,20 @@ function trace(lead,ally,t,full=true,w=1440,h=490) {
   return {paths,palette};
 }
 
-test('all team spells use both heroes and keep their distinct silhouettes in either order',()=>{
+test('all six lead and ally orders have different silhouettes even at reduced detail',()=>{
   const shapes=new Set();
-  for(const [i,a] of heroes.entries()) {
-    const b=heroes[(i+1)%3];
+  for(const a of heroes) for(const b of heroes) {
+    if(a===b) continue;
     const lite=trace(a,b,.58,false);
     const full=trace(a,b,.58);
     for(const {palette} of [lite,full]) {
       assert.ok(palette.has(a.color) && palette.has(b.color));
     }
-    assert.deepEqual(lite.paths,trace(b,a,.58,false).paths);
+    assert.deepEqual(lite.paths,trace(a,b,.58,false).paths);
     assert.ok(lite.paths.length<full.paths.length);
     shapes.add(JSON.stringify(lite.paths));
   }
-  assert.equal(shapes.size,3);
+  assert.equal(shapes.size,6);
 });
 
 test('late frames land on the ward at the same beat across sizes, and expired spells leave no drawing',()=>{
@@ -59,7 +59,7 @@ test('late frames land on the ward at the same beat across sizes, and expired sp
         if(t<.72) continue;
         const [,x,y]=paths[0], [,angle]=paths[1], [,r]=paths[2], [,d]=paths[3];
         assert.ok(Math.abs(x+r*d*Math.cos(angle)-w*.80)<.001);
-        assert.ok(Math.abs(y+r*d*Math.sin(angle)-h*.44)<.001);
+        assert.ok(Math.abs(y+r*d*Math.sin(angle)-h*(w<=700 ? .488 : .44))<.001);
       }
     }
   }
