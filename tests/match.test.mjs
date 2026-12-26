@@ -10,8 +10,18 @@ import { runeTargets } from '../runes.js';
 import { loadProfile, record } from '../profile.js';
 
 globalThis.crypto ??= webcrypto;
+let clock;
+function mockClock(t) {
+  t.mock.timers.enable({apis:['setTimeout']});
+  clock=t.mock.timers;
+  t.after(()=>{ clock=undefined; });
+}
+
 async function until(check) {
   for (let i = 0; i < 300; i++) {
+    // Node 24 can defer local fetch work to a zero-delay timeout. Flush
+    // just the current instant, keeping every match deadline under test.
+    clock?.tick(0);
     if (check()) return;
     await wait(10);
   }
@@ -198,7 +208,7 @@ test('a split passage cannot replace a full run, and a replay preserves each bes
 });
 
 test('continuous co-op counts every finish, hides rollover sync and stops on the final level', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
+  mockClock(t);
   const { host, join, starts, finishes, problems } = await open(t, {mode:'coop', level:quotes.length-2});
   const members = [host, await join('A'), await join('B'), await join('C')];
   assert.equal(host.continuous, false);
@@ -247,7 +257,7 @@ test('continuous co-op counts every finish, hides rollover sync and stops on the
 });
 
 test('solo room advances once, manual reset or close cancels pending starts', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
+  mockClock(t);
   const {host, starts} = await open(t,{continuous:true});
   host.start();
   host.update(score(host.text.length));
@@ -271,7 +281,7 @@ test('solo room advances once, manual reset or close cancels pending starts', as
 });
 
 test('a departing player or a stalled clock sync returns the party to the visible lobby', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
+  mockClock(t);
   const {host, join, starts, problems} = await open(t,{continuous:true});
   const a = await join('A'), b = await join('B');
   const members = [host,a,b];
@@ -302,7 +312,7 @@ test('a departing player or a stalled clock sync returns the party to the visibl
 });
 
 test('a failed transport during automatic rollover closes without a phantom start', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
+  mockClock(t);
   const {host, starts, problems} = await open(t,{continuous:true});
   host.start();
   host.update(score(host.text.length));
@@ -422,7 +432,7 @@ test('derived duel metrics and cumulative combat cues cannot regress or be repla
 });
 
 test('first versus finisher starts one shared grace clock, even with an unfinished host and an idle guest', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
+  mockClock(t);
   const {host,join,finishes} = await open(t);
   const a = await join(), b = await join();
   const party = [host,a,b];
@@ -693,7 +703,7 @@ test('Rune Clash validates each distinct word, coalesced edits, persistent misse
 });
 
 test('Rune Clash survives lost lobby, progress and result packets, resolves ties and resets on each start', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
+  mockClock(t);
   const {host,join,finishes} = await open(t);
   const guest = await join();
   const party = [host,guest];
@@ -810,7 +820,7 @@ for (const {format,clash,seats,sequence} of [
   {format:5,clash:false,seats:3,sequence:[2,2,2]},
 ]) {
   test((clash?'Rune Clash':'Versus')+' best of '+format+' settles once with '+seats+' players and keeps the invite', async t => {
-    t.mock.timers.enable({apis:['setTimeout']});
+    mockClock(t);
     const startLevel = quotes.length-1;
     const {host,join,finishes,problems} = await open(t,{format,clash,level:startLevel});
     const party = [host];
@@ -885,7 +895,7 @@ for (const {format,clash,seats,sequence} of [
 }
 
 test('a manual reset or departure drops the series and pending rollover, retaining earned room wins', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
+  mockClock(t);
   const {host,join,problems} = await open(t,{format:3});
   const a = await join('A'), b = await join('B');
   const party = [host,a,b];
@@ -924,7 +934,7 @@ test('a manual reset or departure drops the series and pending rollover, retaini
 });
 
 test('a timeout awards one round, dropped results recover once, and championship survives departure', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
+  mockClock(t);
   const {host,join,finishes} = await open(t,{format:3});
   const guest = await join();
   const party = [host,guest];
@@ -964,7 +974,7 @@ test('a timeout awards one round, dropped results recover once, and championship
 });
 
 test('advancing sync restores lost map receipts once, including a draw, level wrap and unfinished seat', async t => {
-  t.mock.timers.enable({apis:['setTimeout']});
+  mockClock(t);
   const {host,join,finishes,problems} = await open(t,{format:3,clash:true,level:63});
   const guest = await join('Rival','ranger');
   const party = [host,guest];
