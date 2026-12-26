@@ -113,7 +113,7 @@ Start typing the first passage. On a phone, tap the text to open the keyboard. E
 - **Campaign** unlocks the next passage on completion and takes you straight to the next boss. Collect 24 stars per chapter. A violet flag on replays tracks your best pace.
 - **Daily quest** is in the level map and leaderboard. Everyone gets the same passage at midnight UTC. Earn 100 extra XP for the first daily clear and build a streak on consecutive days.
 - **Leaderboard** lets you pick a published time and race a flag moving at that player's average pace. Try to finish before the flag reaches the end. The daily quest and pace races preserve your campaign position.
-- **Versus** gives each player an independent boss with the same HP and passage. Lowest elapsed time wins.
+- **Versus** puts your heroes on opposite sides of the same passage. [Finish with the most HP to win](#versus-duels).
 - **Co-op** divides a quote into sections at word boundaries. All players damage a single shared boss. Its HP equals the total number of assigned keys. Spaces between separate assignments are excluded. The team wins when the last section is complete.
 - **Stats** shows best speed, streaks, perfect passages, wins and recent results. The current browser saves progress and settings.
 
@@ -149,13 +149,44 @@ Clear all 64 levels to see the three heroes reunite at dawn. Reopen **Stats** to
 
 Turn off **Cutscenes** in Settings for immediate transitions. Turn off **Auto-advance** if you prefer to see results after every boss. Daily quests, pace races and the campaign finale keep their results screen. During solo play, **Esc** restarts the current passage. Use the speaker button to mute effects. The game respects the device’s reduced-motion setting.
 
+## Versus duels
+
+Both players see themselves on the left. The rival on the right uses their chosen hero, including their weapon, special attacks, companions and Overdrive. With three or four players, select any rival’s name on the progress strip to change who you see. That choice only changes the view. Each player attacks the entire field.
+
+| What happens | Effect on your 1,000 HP |
+| --- | --- |
+| You miss | You lose some of your 650 precision HP. The same mistake costs more on a shorter passage. |
+| You type correctly | You drain the other players’ gold guard. The farthest rival sets incoming damage, up to 350 HP in total, even in a four-player party. |
+| You press Backspace | Clearing a mistake keeps the penalty. Undoing a correct key reverses its pressure on rival guards. Retyping it cannot deal extra damage. |
+| You finish | Your remaining guard is replaced by your speed award. The fastest finish earns 350. Finishing at 80% of the fastest pace earns 280. |
+
+The first finish starts a final chase. The diamond shows the remaining seconds. Compare **Target** with the HP you could still earn if you finished now. Keep typing even when your guard is empty. Every finisher is ranked ahead of someone who leaves or runs out of time. Press **Enter** while typing to hear your position and both HP values with a screen reader.
+
+### How a duel is decided
+
+For a passage of `N` characters and `E` mistakes, add these two whole-number awards.
+
+- **Precision** is `round(650 × (N / (N + E))⁶)`. It uses the whole passage, so the first error has the same cost wherever it happens. The sixth power makes a small difference in accuracy count even at high speeds.
+- **Speed** is `round(350 × fastest finish time / your finish time)`. Both times use the round clock rounded to milliseconds. Displayed WPM, percentages and packet arrival order do not decide the winner.
+
+| Example over 100 characters | Precision | Speed | Final HP |
+| --- | ---: | ---: | ---: |
+| 90 WPM, clean | 650 | 315 | **965** |
+| 100 WPM, one mistake | 612 | 350 | 962 |
+
+If the second player reaches 120 WPM instead, the clean player earns 263 speed HP and finishes on 913. The faster player wins with 962. Different heroes can earn different **Style** bonuses but their duel rules are identical.
+
+Equal HP goes to fewer mistakes, then lower elapsed time. An exact tie for first is a draw. The room keeps a tally of wins across rematches and hero changes. An uncontested finish after all rivals leave early earns no win.
+
+After the first finish, everyone else gets that finisher’s elapsed time rounded up to seconds, with a minimum of 30 and a maximum of 90 seconds. An unfinished passage earns no XP or records. A completed passage keeps its result if the player disconnects afterwards. Starting alone is practice against a boss.
+
 ## Host a party
 
 1. Open [the game](https://alex-unnippillil.github.io/typequest/) and select **Multiplayer**.
-2. Choose a mode, nickname and passage. Leave **Prefer direct connection** off for the default encrypted room.
+2. Choose a mode, hero, nickname and passage. Leave **Prefer direct connection** off for the default encrypted room.
 3. Select **Create room**. Choose the party size limit from one to four and the countdown from off, three, five or ten seconds.
-4. Use **Copy invite** or the device share button to send a private link. Keep the host tab open. Guests open the link, enter a nickname and choose **Join room**.
-5. The host can start with any number of connected players, including just the host. A lobby can have open seats at the start.
+4. Use **Copy invite** or the device share button to send a private link. Keep the host tab open. Guests open the link, choose a hero and nickname and select **Join room**. They can also paste a link or the **Copy code** value into **Multiplayer**. Treat the code as private. Joining marks the player ready.
+5. Players can rename themselves and change heroes in the lobby. The host can start with any number of connected players, including just the host. A lobby can have open seats at the start.
 6. Rematch, go to the next level, or return to the lobby to switch modes, change settings or invite others using the same link. Use **Lobby** during play to end an unfinished round.
 
 Enable **Continuous rounds** in the lobby to move to the next boss automatically in Versus or Co-op. Once the party finishes, the host waits 3.4 seconds before synchronizing the next countdown. Skipping the scene reveals standings and keeps everyone on the same clock. The host can select **Lobby** to stop the sequence. The final stage always shows results. If the game reports a version mismatch, refresh the game on each device.
@@ -206,7 +237,7 @@ Battle points reward accurate streaks. The multiplier changes immediately on the
 - For example, a special at a streak of 20 scores 30 + 300 = 330 points. If it also activates Overdrive and the Stage Art, the hit scores 1,830. The next correct key earns 60.
 - Expand **Breakdown** on Results to audit each award. Stats sums your best full-passage scores. Each replay can improve your points, speed and stage collection independently.
 
-Battle scores are local records shared with your party at the finish. Versus still uses elapsed time, and the opt-in public board ranks WPM. XP tracks long-term progress.
+Battle scores are local records shared with your party at the finish. Versus labels battle points as Style and ranks finishers by HP. The opt-in public board ranks WPM. XP tracks long-term progress.
 
 | Measure | Rule |
 | --- | --- |
@@ -237,4 +268,4 @@ The client uses addressable event kind `39127` with the original game-specific `
 - The host browser manages the match. GitHub Pages serves static files. Room invitations use a random value in the URL fragment. Anyone with the link can try to join, so keep it private.
 - The default hosted mode uses the public [Metapage WebSocket Router](https://router.metapage.io/). The game derives a channel name from the invite and uses the browser’s Web Crypto API to encrypt game messages with AES-GCM. The relay can observe connection metadata, frame sizes and timing. Its availability depends on a third party.
 - **Prefer direct connection** uses [PeerJS](https://peerjs.com/) and its public discovery and WebRTC infrastructure. A direct connection may reveal your IP address to your friend. New direct invites also carry a separate random key for an encrypted relay room. If WebRTC fails to connect within 6.5 seconds, the guest joins that room automatically. The host can play with both kinds of guest at the same table. This fallback applies when joining. A failed direct channel during a round still requires a rejoin.
-- The built-in LAN server bypasses both online services. Rooms are held in memory. Rooms exchange display names, match controls and aggregate progress, timing metrics and final battle points. Raw typed characters and local profiles stay in the browser.
+- The built-in LAN server bypasses both online services. Rooms are held in memory. Rooms exchange display names, heroes, room wins, match controls, aggregate progress, animation cues, timing metrics and final battle points. Raw typed characters and local profiles stay in the browser.

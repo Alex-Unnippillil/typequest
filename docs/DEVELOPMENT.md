@@ -30,11 +30,22 @@ Run `node tests/guardian-atlas.browser.cjs` for image comparisons across all 64 
 
 Run `node tests/leaderboard.browser.cjs` with the same setup to check two independent profiles, an acknowledged write that was never stored, a reload and retry, and live rankings. The test intercepts all WebSockets in memory so no test score reaches a public board.
 
+### Versus and invites
+
+- Run `node tests/lobby.browser.cjs` for invite links, room codes, native and fallback copying, roster edits and an interrupted countdown. It opens its own ephemeral LAN server.
+- With `npm start` running, run `node tests/versus.browser.cjs` to play from isolated browser contexts. This covers reciprocal attacks and guard damage, corrections, ranking, rematches, switching among four players, shared wins and returning to co-op and solo. Set `VERSUS_TIMEOUT=1` to also wait for the real grace timer, check an unfinished result and advance to another passage. Use the local HTTP server for this test.
+- Run `node tests/rival.browser.cjs` against the same server to check leftward projectile flight and impact, mirrored hero actions, coalesced specials, resets and reduced motion at two sizes.
+- `tests/versus.test.mjs` covers the [HP formula](PLAYING.md#how-a-duel-is-decided) independently of animation and transport. The Match suite uses real local sockets. The encrypted router suite replaces the external broadcast service with a test double.
+
+Protocol v4 repeats the final roster at sync, transmits aggregate animation counters and uses host-confirmed results. The host retries outstanding results and guests acknowledge duplicates without counting another win. Peers calculate the standings from the same accepted snapshots. The host limits the chase and marks uncompleted seats. Clients still report their own counts and times. Use trusted invitations for friendly games. Refresh all open tabs after upgrading from an older protocol.
+
 ## Gameplay captures
 
 Run `node tests/gallery.browser.cjs` against the local server. Use `node tests/gallery.browser.cjs map settings` to refresh just the two menu screenshots. These capture the dialog bounds after the entrance animation. Chromium writes WebP screenshots directly to `docs/gameplay/`. The game loads none of these images during play.
 
-The script opens a clean browser context per shot, selects stages through a temporary save, types the real passage and checks HP against accepted input. It uses a 1600 × 980 viewport for desktop and a 430 × 932 portrait viewport at 2× density. It blocks sockets and never posts scores. Timing, particles and WPM vary. Use `node tests/gallery.browser.cjs eclipse ember moonbow` to capture the three joint attacks with Playwright’s clock paused during projectile flight. Review each frame before committing, especially short cut-ins and spell titles. Keep visible text intact and update the README captions if the scene changes.
+For the duel shot, set `CAPTURE_VERSUS` to an existing temporary directory when running the Versus browser test. Review `vs-arena.webp` and copy it to `docs/gameplay/versus.webp`. Keep the lobby capture private because it contains a test invite.
+
+The solo gallery script opens a clean browser context per shot, selects stages through a temporary save, types the real passage and checks HP against accepted input. It uses a 1600 × 980 viewport for desktop and a 430 × 932 portrait viewport at 2× density. It blocks sockets and never posts scores. Timing, particles and WPM vary. Use `node tests/gallery.browser.cjs eclipse ember moonbow` to capture the three joint attacks with Playwright’s clock paused during projectile flight. Review each frame before committing, especially short cut-ins and spell titles. Keep visible text intact and update the README captions if the scene changes.
 
 ## Measuring performance
 
@@ -92,6 +103,8 @@ For comparisons, repeat each run three times on the same machine with the same b
 | `finale.js` | Campaign celebration and replay |
 | `magic-early.js`, `magic-late.js` | 64 hand-coded pairs of animated spells |
 | `quotes.js` | Campaign text, authors, dates, context and sources |
+| `versus.js`, `versus-view.js`, `versus.css` | Guard pressure, accuracy, speed, chase timer and results |
+| `rival.js`, `rival.css`, `lobby.css` | Remote hero layers, attack playback and party controls |
 | `matches.js`, `rooms.js`, `socket.js` | Round state, room membership and online transports |
 | `server.mjs` | Static server and four-seat LAN relay |
 | `scenery.js`, `panorama.js`, `detail-worker.js`, `assets/scenes/` | 64 original panoramas, device-scale framing and off-thread sharpening |

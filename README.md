@@ -2,7 +2,7 @@
 
 **[Play in your browser](https://alex-unnippillil.github.io/typequest/)** · [Player guide](docs/PLAYING.md) · [Multiplayer](#host-a-party) · [Development](docs/DEVELOPMENT.md)
 
-Battle 64 guardians across eight illustrated chapters by typing historical passages. Every correct key lands a hit, including spaces and punctuation. Collect three rune words to fire twin shots, or challenge up to three friends to finish the passage first.
+Battle 64 guardians across eight illustrated chapters by typing historical passages. Every correct key lands a hit, including spaces and punctuation. Collect three rune words to fire twin shots, or challenge up to three friends to an accuracy-first duel.
 
 ![Vanguard casts Solar Cleave during Mary Shelley’s Castle of Storms encounter. Red blades cross the lightning-lit castle as the streak hits ten.](docs/gameplay/cleave.webp)
 
@@ -110,12 +110,23 @@ Open **Level map → Chronicle** to browse recovered pages. Use the arrow keys t
 
 The FPS meter is off by default. To check performance, enable **Settings → Effects → Combat FPS**. Your browser remembers that choice. Type continuously for a second to see the readout. On desktop, it shows the viewport in device pixels, the rate of combat frames and the 95th percentile frame interval. At 60 FPS, each frame gets about 16.7 ms. [Run the repeatable 4K benchmark](docs/DEVELOPMENT.md#measuring-performance).
 
+## Versus duels
+
+![A Vanguard and Ranger trade Solar Cleave and Gale Volley in Rome. Twin health bars show each player’s precision and guard. Both charge meters and the typing progress of each player are visible.](docs/gameplay/versus.webp)
+
+*Rome at Sunset · Versus.* Your hero fights on the left. The other player sees the fight from their side. In a three- or four-player room, select a rival’s name to watch their attacks.
+
+**Finish the passage with the most HP to win.** You start with 650 precision HP and 350 guard. Mistakes cost precision. Your keystrokes chip away at your opponent’s guard. At the finish, your speed relative to the fastest player determines how much guard you recover.
+
+On a 100-key passage, a clean 90 WPM beats 100 WPM with one mistake by 3 HP. At 120 WPM, the faster player can absorb that same mistake and win. [See the formula, time limit and tie rules](docs/PLAYING.md#versus-duels).
+
 ## Host a party
 
 1. Open [TypeQuest](https://alex-unnippillil.github.io/typequest/) and select **Multiplayer**.
-2. Choose **Versus** to race the same passage or **Co-op** to share one health bar. Enter a nickname and choose a level.
+2. Choose **Versus** to duel on the same passage or **Co-op** to share one boss. Pick your hero, nickname and level.
 3. Select **Create room**, choose a limit of one to four players and set the countdown.
-4. Use **Copy invite** and send the private link to your friends. Keep the host tab open. Start whenever you’re ready, even with open seats.
+4. Use **Copy invite** to send the private link. Guests can open it directly or paste the invite or room code into **Multiplayer**.
+5. Keep the host tab open. Start whenever you’re ready, even with open seats. Use **Rematch** to play again and keep the room’s win tally.
 
 [Room settings, rematches and reconnects](docs/PLAYING.md#host-a-party) · [LAN setup](docs/PLAYING.md#run-a-lan-server) · [Connection and privacy details](docs/PLAYING.md#how-rooms-work)
 
