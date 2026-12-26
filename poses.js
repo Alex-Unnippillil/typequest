@@ -1,4 +1,4 @@
-import { spriteManifest, spriteChoices, registerDensity, drawSprite } from './sprite-manifest.js';
+import { spriteManifest, spriteChoices, spriteDensity, registerDensity, drawSprite } from './sprite-manifest.js';
 
 // Each combat cell is [left, top, width, height, foot pivot, reference height].
 // The pivot follows the weight-bearing foot, not the bounding box of the
@@ -30,19 +30,27 @@ export const strides = {
 const sheets = new Map();
 export const poseImage = id => sheets.get(id)?.image;
 
-// Decode once, off the input path. Preserve the vector rig as a fallback
-// for data-saving browsers, missing art and the first frame on slow links.
-export function warmPoses(id) {
-  if (sheets.has(id)) return sheets.get(id).ready;
+// One slot per known sheet. Keep drawing the last good image during a
+// monitor change. Failed upgrades reuse a cached 1x sheet, including on
+// repeat calls, and late completions must never overwrite a newer request.
+export function warmPoses(id,{preview=false}={}) {
+  if (typeof id!=='string' || !Object.hasOwn(spriteManifest,id)) return Promise.resolve(false);
   const spec=spriteManifest[id];
-  if (!spec) return Promise.resolve(false);
-  const entry = {};
+  const prior=sheets.get(id);
+  // A tiny roster companion can use any existing plate. Don't allocate
+  // 24 MiB for every portrait the pointer crosses on its way to a card.
+  if (preview && prior) return prior.ready;
+  const choices=preview ? [1] : spriteChoices(spec);
+  if (prior?.target===choices[0]) return prior.ready;
+  const entry={target:choices[0],image:prior?.image};
   sheets.set(id,entry);
   entry.ready=(async()=>{
-    for (const density of spriteChoices(spec)) {
+    for (const density of choices) {
+      if (entry.image && spriteDensity(entry.image)===density) return true;
       if (await decodePlate(entry,id,spec,density)) return true;
+      if (sheets.get(id)!==entry) return false;
     }
-    return false;
+    return !!entry.image;
   })();
   return entry.ready;
 }
@@ -55,7 +63,8 @@ function decodePlate(entry,id,spec,density) {
     img.onload = async () => {
       try {
         await img.decode?.();
-        if (img.naturalWidth!==spec.width*density || img.naturalHeight!==spec.height*density) return resolve(false);
+        if (sheets.get(id)!==entry || img.naturalWidth!==spec.width*density ||
+            img.naturalHeight!==spec.height*density) return resolve(false);
         // The map has no alpha matte. Draw the decoded plate directly
         // instead of retaining a second six-megabyte copy in a canvas.
         if (id==='grimoire') {

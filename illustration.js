@@ -1,7 +1,6 @@
 // Render each costume once at atlas resolution. Drawing in the animation
 // loop then costs one blit, even when the display has a high pixel density.
 const tau = 2*Math.PI;
-const pad = 12;
 
 // At 3840 x 2160 the actor and portrait panels still fit at native scale.
 // Bound the two animated surfaces separately from the single still panel.
@@ -9,7 +8,7 @@ export function panelScale(width,height,density,animated=false) {
   return Math.min(density || 1,3,Math.sqrt((animated ? 1450000 : 2500000)/(width*height)));
 }
 
-function layer(w,h) {
+function layer(w,h,pad) {
   if (typeof document==='undefined') return null;
   const canvas=document.createElement('canvas');
   canvas.width=w+2*pad;
@@ -19,7 +18,9 @@ function layer(w,h) {
 
 export function lightCostume(w,h,tint,facing,paint,detail,density=1) {
   w*=density; h*=density;
-  const c=layer(w,h), mask=layer(w,h);
+  // The ink rim, gem tips and their allowance scale with the plate.
+  const pad=12*density;
+  const c=layer(w,h,pad), mask=layer(w,h,pad);
   if (!c || !mask) return null;
   c.save();
   c.translate(pad,pad);
@@ -54,6 +55,8 @@ export function lightCostume(w,h,tint,facing,paint,detail,density=1) {
   c.globalCompositeOperation='source-atop';
   c.globalAlpha=.34;
   c.drawImage(mask.canvas,-facing*edge*.75,edge*.65);
+  // Release the temporary backing store as soon as the composite is baked.
+  mask.canvas.width=0;
   c.globalAlpha=1;
   c.globalCompositeOperation='source-over';
   if (detail) {

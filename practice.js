@@ -9,6 +9,7 @@ import { drawHero } from './player.js';
 import { actionCostume } from './flourish.js';
 import { costumeSet } from './armaments.js';
 import { warmPoses } from './poses.js';
+import { spriteDemand } from './sprite-manifest.js';
 import { panelScale } from './illustration.js';
 import { spellTrails } from './spell-trails.js';
 import { weaponEffects } from './techniques.js';
@@ -64,7 +65,7 @@ export function practiceRange(panel,selected,heroStyle,menuPainting,level,motion
   const cap=root.querySelector('kbd'), title=root.querySelector('strong');
   const combat=combatMotion(), shots=[], keys=new Map(), tried=new Map();
   let w,h,hero,alternate,costume,latest,frame,stopped=false,shift=false,beat=0;
-  let last=0, flash=0;
+  let last=0, flash=0, demand;
   const time=()=>performance.now()*.64;
 
   function paint() {
@@ -163,12 +164,22 @@ export function practiceRange(panel,selected,heroStyle,menuPainting,level,motion
     latest=keyMove(id,char);
     reflect();
     schedule();
+    loadCostumes();
+  }
+  function loadCostumes() {
+    const {id}=hero;
+    demand=spriteDemand();
     Promise.all([warmPoses(id),warmPoses(id+'-arts')]).then(([base,arts])=>{
       if (stopped || hero.id!==id) return;
-      if (base) costume=costumeSet(hero);
-      if (arts) alternate=actionCostume(hero);
+      if (base) costume=costumeSet(hero,costume);
+      if (arts) alternate=actionCostume(hero,alternate);
       schedule();
     });
+  }
+  function refreshDensity() {
+    if (demand===spriteDemand()) return;
+    loadCostumes();
+    resize();
   }
   function keydown(e) {
     if (e.ctrlKey || e.altKey || e.metaKey || e.isComposing || !keyMove(hero.id,e.key)) return;
@@ -198,10 +209,12 @@ export function practiceRange(panel,selected,heroStyle,menuPainting,level,motion
   panel.addEventListener('keydown',keydown);
   const observer=new ResizeObserver(resize);
   observer.observe(canvas);
+  window.addEventListener('resize',refreshDensity);
   resize();
   return ()=>{
     stopped=true;
     observer.disconnect();
+    window.removeEventListener('resize',refreshDensity);
     panel.removeEventListener('keydown',keydown);
     cancelAnimationFrame(frame);
   };

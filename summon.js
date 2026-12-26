@@ -1,4 +1,5 @@
 import {poseImage} from './poses.js';
+import {drawSprite} from './sprite-manifest.js';
 
 const {PI,sin,cos,max,min} = Math;
 const tau=PI*2;
@@ -22,7 +23,7 @@ export function spiritSprite(c,hero,seconds,x,y,size,alpha) {
   c.save();
   c.globalAlpha=alpha;
   c.imageSmoothingEnabled=true;
-  c.drawImage(sheet,frame.x,frame.y,frame.w,frame.h,x-size/2,y-size/2,size,size);
+  drawSprite(c,sheet,frame.x,frame.y,frame.w,frame.h,x-size/2,y-size/2,size,size);
   c.restore();
 }
 

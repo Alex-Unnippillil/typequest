@@ -1,11 +1,12 @@
 // The authored frame rectangles, pivots, pins and weapon sockets always
-// refer to this logical grid. Register only real exports, e.g.
-// spriteManifest['ranger-arts'].sources[2]='ranger-arts@2x.webp'.
-// Missing or invalid larger sheets fall through to the original artwork.
-const entry=(id,width=1536,height=1024)=>({width,height,sources:{1:id+'.webp'}});
+// refer to this logical grid. Missing or invalid larger sheets fall
+// through to the original artwork.
+const entry=(id,width=1536,height=1024)=>({
+  width,height,sources:{1:id+'.webp',2:id+'-2x.webp'},
+});
 export const spriteManifest={
   stride:entry('stride'),
-  grimoire:{...entry('grimoire'),sources:{1:'grimoire.webp?folio=2'}},
+  grimoire:{width:1536,height:1024,sources:{1:'grimoire.webp?folio=2'}},
 };
 for (const id of ['vanguard','arcanist','ranger']) {
   spriteManifest[id]=entry(id);
@@ -15,9 +16,12 @@ for (const id of ['vanguard','arcanist','ranger']) {
 
 // Select the smallest adequate plate. A 2x 1536 x 1024 atlas already
 // decodes to 24 MiB, so bound upgrades and opt out on constrained devices.
-export function spriteChoices(entry,dpr=globalThis.devicePixelRatio || 1) {
-  const nav=globalThis.navigator;
-  const target=nav?.connection?.saveData || nav?.deviceMemory<=2 ? 1 : Math.min(2,Math.max(1,dpr));
+export function spriteDemand(dpr=globalThis.devicePixelRatio || 1,width=globalThis.innerWidth,nav=globalThis.navigator) {
+  if (nav?.connection?.saveData || nav?.deviceMemory<=4) return 1;
+  return width>=3000 ? 2 : Math.min(2,Math.max(1,dpr));
+}
+export function spriteChoices(entry,dpr,width,nav) {
+  const target=spriteDemand(dpr,width,nav);
   const densities=Object.keys(entry.sources).map(Number).filter(n=>n>=1 && n<=2).sort((a,b)=>a-b);
   const best=densities.find(n=>n>=target) ?? densities.at(-1);
   return densities.filter(n=>n<=best).reverse();

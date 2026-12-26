@@ -85,8 +85,8 @@ export function illustrateRoster(panel, motion, full) {
   const select=card=>{
     if (!motion() || !full() || hero?.id===card.dataset.hero) return;
     hero=heroFor(card.dataset.hero);
-    warmPoses(hero.id+'-spirit');
-    warmPoses(hero.id);
+    warmPoses(hero.id+'-spirit',{preview:true});
+    warmPoses(hero.id,{preview:true});
     card.append(preview);
     start=performance.now();
   };

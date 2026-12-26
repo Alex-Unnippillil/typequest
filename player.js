@@ -8,6 +8,7 @@ import { impactAt } from './boss-combat.js';
 import { actionCostume } from './flourish.js';
 import { arrivalEffects, weaponEffects } from './techniques.js';
 import { paintPose, warmPoses } from './poses.js';
+import { spriteDensity, spriteDemand } from './sprite-manifest.js';
 import { costumeSet } from './armaments.js';
 import { footSeal, heroCrest, panelScale } from './illustration.js';
 import { plant, mantle } from './mantle.js';
@@ -238,18 +239,34 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
     });
   }
 
-  function prepare() {
-    if (!motion()) return;
+  let selected=false, demand;
+  function loadCostumes() {
     const id = hero.id;
-    if (fullEffects()) warmPoses(hero.id+'-spirit');
+    demand=spriteDemand();
+    warmPoses(id).then(ok=>{
+      if (ok && hero.id===id) {
+        costume=costumeSet(hero,costume);
+        actor.dataset.art='sprite';
+        actor.dataset.density=String(spriteDensity(costume.sheet));
+        if (selected) warmCostumes();
+        paint(performance.now());
+      }
+    });
+    if (!selected || !motion()) return;
+    if (fullEffects()) warmPoses(id+'-spirit');
     if (costume || alternate) warmCostumes();
-    if (!alternate) warmPoses(hero.id+'-arts').then(ok=>{
+    warmPoses(id+'-arts').then(ok=>{
       if(ok && hero.id===id) {
-        alternate ??= actionCostume(hero);
+        alternate=actionCostume(hero,alternate);
         actor.dataset.arts='ready';
         warmCostumes();
       }
     });
+  }
+
+  function prepare() {
+    selected=true;
+    loadCostumes();
   }
 
   function equip(id, chosen = true) {
@@ -258,21 +275,15 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
       pending=null;
       costume = alternate = null;
       delete actor.dataset.arts;
+      delete actor.dataset.density;
     }
     hero = heroFor(id);
     combat.reset();
     overdrive = false;
     actor.dataset.hero = hero.id;
-    actor.dataset.art = 'vector';
-    if (chosen) prepare();
-    warmPoses(hero.id).then(ok=>{
-      if (ok && hero.id===id) {
-        costume ??= costumeSet(hero);
-        actor.dataset.art = 'sprite';
-        if (chosen) warmCostumes();
-        paint(performance.now());
-      }
-    });
+    actor.dataset.art = costume ? 'sprite' : 'vector';
+    selected=chosen;
+    loadCostumes();
     resize();
   }
 
@@ -286,8 +297,15 @@ export function createPlayer(ground, actor, motion, fullEffects = () => true) {
 
   island.onload = resize;
   island.src = new URL('./assets/pedestals.webp',import.meta.url);
-  if (typeof ResizeObserver !== 'undefined') new ResizeObserver(resize).observe(actor);
-  else window.addEventListener('resize',resize);
+  const observed = typeof ResizeObserver !== 'undefined';
+  if (observed) new ResizeObserver(resize).observe(actor);
+  // The actor's CSS box can stay fixed across a change of monitor.
+  window.addEventListener('resize',()=>{
+    if (actor.hidden || demand===undefined) return;
+    const changed=demand!==spriteDemand();
+    if (changed) loadCostumes();
+    if (!observed || changed) resize();
+  });
   return { equip, prepare, paint, hit, entrance,
     recall(now) { if (motion()) combat.recall(now); },
     charge(active) {

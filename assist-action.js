@@ -147,7 +147,7 @@ function stamp(c,hero,p,t) {
   }
   if (!plate) return drawSprite(c,sheet,x,y,w,h,left,top,w*s,h*s);
   const density=spriteDensity(sheet);
-  if (cached!==cell) {
+  if (cached!==cell || plate.canvas.width!==432*density) {
     if (plate.canvas.width!==432*density) {
       plate.canvas.width=432*density;
       plate.canvas.height=360*density;

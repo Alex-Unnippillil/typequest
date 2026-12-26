@@ -1,5 +1,5 @@
-import { poses, paintPose, poseImage } from './poses.js';
-import { spriteDensity } from './sprite-manifest.js';
+import { poses, poseImage } from './poses.js';
+import { spriteDensity, drawSprite } from './sprite-manifest.js';
 import { lightCostume } from './illustration.js';
 
 // Attachment coordinates in each 1536 x 1024 combat sheet. The sword
@@ -302,12 +302,17 @@ export function litCels(cels,light) {
 
 // One equipped set, at most twelve cels. Store the actor about its foot
 // pivot so stepping, jumping and airborne interrupts retain subpixel motion.
-export function costumeSet(hero) {
+export function costumeSet(hero,previous) {
   const cels=poses[hero.id];
-  const density=spriteDensity(poseImage(hero.id));
+  const sheet=poseImage(hero.id);
+  if (!sheet || previous?.sheet===sheet) return previous;
+  const density=spriteDensity(sheet);
   const lit=litCels(cels,frame=>{
-    const [,,w,h,pivot,ref]=cels[frame];
-    const draw=ctx=>paintPose(ctx,hero.id,{x:pivot,y:h,height:ref,body:{frame,dx:0,lift:0}});
+    const [u,v,w,h]=cels[frame];
+    const draw=ctx=>{
+      drawSprite(ctx,sheet,u,v,w,h,0,0,w,h);
+      return true;
+    };
     return lightCostume(w,h,hero.color,1,draw,ctx=>fitCostume(ctx,hero,frame),density);
   });
   function paint(c,rig,body) {
@@ -320,5 +325,6 @@ export function costumeSet(hero) {
     return true;
   }
   paint.warm=lit.warm;
+  paint.sheet=sheet;
   return paint;
 }

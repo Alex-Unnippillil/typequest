@@ -87,9 +87,9 @@ function string(c,rig,state) {
   c.stroke();
   c.restore();
 }
-export function actionCostume(hero) {
+export function actionCostume(hero,previous) {
   const sheet = poseImage(hero.id+'-arts');
-  if (!sheet) return;
+  if (!sheet || previous?.sheet===sheet) return previous;
   const cels = actionCels[hero.id];
   // As with the base costume, each drawn silhouette gets its own rim
   // light. The following frames reuse that composite, including echoes.
@@ -164,5 +164,6 @@ export function actionCostume(hero) {
     return true;
   }
   paint.warm=lit.warm;
+  paint.sheet=sheet;
   return paint;
 }
