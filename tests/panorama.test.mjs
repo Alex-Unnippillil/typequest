@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {existsSync} from 'node:fs';
+import {closeSync,existsSync,openSync,readSync} from 'node:fs';
 import {panorama,surface,sceneDensity,sceneSource} from '../panorama.js';
 import {sceneKey} from '../preload.js';
 
@@ -28,14 +28,34 @@ test('the plate includes room for motion and uses the physical screen resolution
   }
 });
 
-test('both sheet densities have identical framing, seam clearance and animated landmark coordinates',()=>{
+test('all 33 shipped 2× panoramas double both source dimensions',()=>{
+  // Only read the VP8 keyframe header, even for multi-megabyte WebPs.
+  const header=Buffer.alloc(30);
+  function dimensions(file) {
+    const fd=openSync(new URL('../assets/'+file+'.webp',import.meta.url),'r');
+    try {
+      assert.equal(readSync(fd,header,0,header.length,0),header.length,file);
+      assert.equal(header.toString('ascii',8,16),'WEBPVP8 ',file);
+      return [header.readUInt16LE(26)&0x3fff,header.readUInt16LE(28)&0x3fff];
+    } finally { closeSync(fd); }
+  }
   const files=new Set();
+  for (let i=0;i<64;i++) {
+    const file=sceneKey(i,2);
+    if(files.has(file)) continue;
+    files.add(file);
+    const [width,height]=dimensions(sceneKey(i));
+    assert.deepEqual(dimensions(file),[width*2,height*2],file);
+  }
+  assert.equal(files.size,33);
+});
+
+test('both sheet densities have identical framing, seam clearance and animated landmark coordinates',()=>{
   for (let i=0;i<64;i++) {
     const base=sceneSource(i);
     const double={naturalWidth:base.naturalWidth*2,naturalHeight:base.naturalHeight*2};
     const file=sceneKey(i,2);
     assert.equal(file,sceneKey(i)+'-2x');
-    files.add(file);
     for (const [w,h,focus] of [[390,220,.1],[1920,594,.5],[3840,790,.89]]) {
       const crop=panorama(i,base,w,h,false,focus);
       const dense=panorama(i,double,w,h,false,focus);
@@ -44,7 +64,6 @@ test('both sheet densities have identical framing, seam clearance and animated l
       assert.ok(dense.sy+dense.sh<=double.naturalHeight);
     }
   }
-  assert.equal(files.size,33);
 });
 
 test('landscape selection follows physical crop demand, Save Data and available memory',()=>{
